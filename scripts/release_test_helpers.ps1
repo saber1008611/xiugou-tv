@@ -131,9 +131,14 @@ function New-ReleaseWindowFixture([string]$Root, [string]$SmokeRoot) {
     $config = Join-Path $profile 'desktop_window.json'
     $poison = '{"width":158.0,"height":26.0,"posX":-32000.0,"posY":-32000.0,"isMaximized":false,"isFullScreen":false,"alwaysOnTop":false}'
     [System.IO.File]::WriteAllText($config, $poison, (New-Object System.Text.UTF8Encoding($false)))
-    # WM_CLOSE must exercise the exit path in this unattended profile.
-    [System.IO.File]::WriteAllText((Join-Path $profile 'desktop_controls_preferences.json'),
-        '{"version":1,"closeBehavior":"exit"}', (New-Object System.Text.UTF8Encoding($false)))
+    # The automatic smoke sends WM_CLOSE and expects the process to exit. A fresh
+    # profile deliberately defaults to asking first, which would leave the exit
+    # dialog open in a fully automated run. Preselect the real "exit" preference
+    # so the same close chain (hotkey cleanup → hooks → geometry flush → destroy)
+    # is exercised without a human click.
+    $preferences = Join-Path $profile 'desktop_controls_preferences.json'
+    $preferenceJson = '{"version":1,"minimizeToTray":false,"closeBehavior":"exit","globalHotkeysEnabled":false}'
+    [System.IO.File]::WriteAllText($preferences, $preferenceJson, (New-Object System.Text.UTF8Encoding($false)))
     return $config
 }
 

@@ -81,6 +81,8 @@ public class SpiderServer {
         server.createContext(JavaProxyHandler.PREFIX, new JavaProxyHandler(loader.javaProxies(), callPool));
         loader.setScriptProxyBase("http://127.0.0.1:" + boundPort + "/script-proxy");
         server.createContext("/script-proxy", new ScriptProxyHandler(loader, callPool));
+        loader.setFongMiProxyBase("http://127.0.0.1:" + boundPort + "/fongmi-proxy");
+        server.createContext("/fongmi-proxy", new FongMiProxyHandler(callPool));
         String danmakuBase = "http://127.0.0.1:" + boundPort + "/script-danmaku";
         loader.setScriptDanmakuBase(danmakuBase + "/start");
         server.createContext("/script-danmaku", new ScriptDanmakuHandler(loader, danmaku, callPool, danmakuBase));

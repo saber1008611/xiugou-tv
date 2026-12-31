@@ -43,7 +43,16 @@ New-Item -ItemType Directory -Path $stage | Out-Null
 Push-Location -LiteralPath $stage
 try {
     & tar.exe -xf $archive
-    if ($LASTEXITCODE -ne 0) { throw 'Cannot extract libudfread source' }
+    if (!(Test-Path -LiteralPath (Join-Path $stage 'libudfread-1.2.0\src\udfread.c') -PathType Leaf)) {
+        # Windows 自带的 tar.exe 在部分机器上没有 xz 解码器，退出码非零后可能没解出任何文件。
+        # 内置 CPython 的 tarfile/lzma 不依赖系统工具，作为同一份已校验归档的解压后备。
+        $python = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\pyruntime\python.exe'))
+        if (!(Test-Path -LiteralPath $python -PathType Leaf)) { throw 'Cannot extract libudfread source (no bundled Python)' }
+        & $python -B -c "import sys,tarfile; tarfile.open(sys.argv[1], 'r:xz').extractall(sys.argv[2])" $archive $stage
+        if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath (Join-Path $stage 'libudfread-1.2.0\src\udfread.c') -PathType Leaf)) {
+            throw 'Cannot extract libudfread source with bundled Python'
+        }
+    }
     $src = 'libudfread-1.2.0\src'
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'udf_main.c'), (Join-Path $PSScriptRoot 'udf_msvc.h') -Destination $stage
     $command = 'call "{0}" >nul && cl.exe /nologo /O2 /MT /std:c11 /W2 /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_DEPRECATE /DHAVE_FCNTL_H /FIudf_msvc.h /I. /I{1} udf_main.c {1}\udfread.c {1}\ecma167.c {1}\default_blockinput.c /link /OUT:xiugou-udf.exe /MACHINE:X64 /INCREMENTAL:NO /Brepro' -f $vars, $src

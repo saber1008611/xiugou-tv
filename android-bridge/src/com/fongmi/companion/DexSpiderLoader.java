@@ -14,6 +14,7 @@ import com.fongmi.companion.guard.GuardCryptoService;
 import com.fongmi.companion.source.SourceRules;
 import com.fongmi.companion.source.SpiderFactoryRegistry;
 import com.fongmi.companion.source.SpiderRequest;
+import com.fongmi.quickjs.compat.FongMiQuickJsSpider;
 
 import java.io.*;
 import java.lang.reflect.Method;
@@ -73,9 +74,11 @@ public class DexSpiderLoader {
             Collections.synchronizedMap(new WeakHashMap<>());
     private volatile String scriptProxyBase = "";
     private volatile String scriptDanmakuBase = "";
+    private volatile String fongmiProxyBase = "";
 
     public void setScriptProxyBase(String base) { scriptProxyBase = base; }
     public void setScriptDanmakuBase(String base) { scriptDanmakuBase = base; }
+    public void setFongMiProxyBase(String base) { fongmiProxyBase = base == null ? "" : base; }
 
     /** Lookup only; an HTTP parameter can never create or select a script descriptor. */
     public PySpider registeredScript(String token, String siteKey) {
@@ -209,6 +212,9 @@ public class DexSpiderLoader {
                 r -> JavaScriptSpider.supports(r.ext()) ? new JavaScriptSpider(r.api(), r.ext()) : null);
         // drpy2 引擎：api 指向 drpy2(.min).js，ext 是规则；ES 模块图由 DrpySpider 下载改写后求值
         factories.register("drpy", 205, r -> DrpySpider.create(r.api(), r.ext(), cacheDir));
+        // FongMi TV type3: the api is an ES module and catvod:host is backed by FongMi's QuickJS.
+        factories.register("fongmi-quickjs", 207,
+                r -> FongMiQuickJsSpider.supports(r.api()) ? new FongMiQuickJsSpider(r.api(), r.ext(), r.siteKey(), fongmiProxyBase) : null);
         // XPTV / NowShowTime：ext 是脚本 .js 地址（api 为 csp_xxx 占位），脚本内容符合契约才接管
         factories.register("xptv", 210, r -> XptvSpider.create(r.api(), r.ext(), cacheDir));
         factories.register("bili-standalone-catalog", 240,
@@ -436,7 +442,7 @@ public class DexSpiderLoader {
 
     // 未声明可执行契约的本地脚本不能落入继承的全局 JAR 工厂。
     private static boolean unsupportedLocalScript(String api, String ext) {
-        if (api == null || DrpySpider.isDrpyApi(api) || JavaScriptSpider.supports(ext)) return false;
+        if (api == null || DrpySpider.isDrpyApi(api) || FongMiQuickJsSpider.supports(api) || JavaScriptSpider.supports(ext)) return false;
         try {
             URI entry = URI.create(api.trim());
             if (entry.getRawAuthority() != null || (entry.isAbsolute() && !"file".equalsIgnoreCase(entry.getScheme()))) return false;

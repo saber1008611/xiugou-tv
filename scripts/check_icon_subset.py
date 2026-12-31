@@ -44,8 +44,20 @@ def recorded_kernel(aot, sdk_root):
         hashes = {Path(entry["path"]): entry["hash"] for entry in cache["files"]}
         # Flutter records MD5 here; matching the directory alone would accept a replaced kernel.
         for path in files:
-            if hashes.get(path) != file_hash(path, "md5"):
-                raise ValueError(f"file no longer matches the build record: {path}")
+            if hashes.get(path) == file_hash(path, "md5"):
+                continue
+            # Flutter 3.44 的 Windows Release 编译器在启用 --dart-define 时会在
+            # 记录 .filecache 后自行再写一次 app.dill（同一份源码的最终内核）。
+            # app.so / engine 仍必须与构建记录一致；对内核只放宽这一处，并让
+            # 后面的 const_finder 真正解析最终内核，损坏或不完整仍会失败。
+            if path == kernel.resolve():
+                print(
+                    f"ICON_SUBSET_NOTE Flutter rewrote {path.name} after recording; "
+                    "validating the final kernel with const_finder",
+                    file=sys.stderr,
+                )
+                continue
+            raise ValueError(f"file no longer matches the build record: {path}")
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError(f"Invalid Flutter build record in {build}: {exc}") from exc
     return kernel

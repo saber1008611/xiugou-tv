@@ -568,7 +568,8 @@ class _ConfigSourcesPanelState extends State<ConfigSourcesPanel> {
                           currentLocation,
                           style: TextStyle(
                             fontSize: AppType.caption,
-                            fontFamily: context.isGlass ? 'Consolas' : null,
+                            fontFamily: AppType.family,
+                            fontFamilyFallback: AppType.fallback,
                             color: p.t2,
                           ),
                         ),

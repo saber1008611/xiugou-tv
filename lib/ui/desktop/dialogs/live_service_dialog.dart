@@ -10,6 +10,7 @@ import '../../../core/live/live_source.dart';
 import '../../../core/live/live_text_loader.dart';
 import '../../../core/live/local_live_services.dart';
 import '../../theme/app_palette.dart';
+import '../../theme/app_tokens.dart';
 import '../components/curtain_button.dart';
 import 'app_dialog.dart';
 import 'escape_closable.dart';
@@ -600,7 +601,10 @@ class _LiveServiceDialogState extends State<LiveServiceDialog> {
                       primary: false,
                       child: SelectableText(
                         preview.text,
-                        style: const TextStyle(fontFamily: 'monospace'),
+                        style: const TextStyle(
+                          fontFamily: AppType.family,
+                          fontFamilyFallback: AppType.fallback,
+                        ),
                       ),
                     ),
                   ),

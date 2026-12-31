@@ -107,6 +107,19 @@ class DesktopWindowManager with WindowListener {
       _configRepository.currentWindowConfig,
       await _displayWorkAreas(),
     );
+    // 清洗过的几何要立即写回，不能等用户拖动 / 关闭窗口才落盘：
+    // 最小化到托盘、进程被结束或关闭钩子失败时，旧配置会一直留在磁盘上。
+    // 写回的是实际用于开窗的 initialConfig，避免下次又把坏的几何读一遍。
+    if (initialConfig != _configRepository.currentWindowConfig) {
+      unawaited(
+        _configRepository.updateWindowConfig(initialConfig).catchError((
+          Object error,
+          StackTrace stack,
+        ) {
+          debugPrint('[xiugou-tv] repaired window geometry save failed: $error');
+        }),
+      );
+    }
 
     final region = await _setRegionBackground(backgroundColor);
     if (region) {

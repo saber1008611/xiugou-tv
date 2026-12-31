@@ -62,3 +62,8 @@ flutter:
     - assets/about_easter_egg/
     - assets/config_loading/load01.gif
     - assets/config_loading/load02.gif
+
+  fonts:
+    - family: MiSans
+      fonts:
+        - asset: assets/fonts/MiSans-Regular.otf

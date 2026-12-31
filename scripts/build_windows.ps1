@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     修狗TV Windows x64 Automated Build and Packaging Script.
 .DESCRIPTION
@@ -151,7 +151,9 @@ Write-Host "[3/5] Building Windows x64 Release binary..." -ForegroundColor Yello
 # 测试包和正式包使用同一套客户端配置；不把原始配置文件复制进包。
 $BuildArgs = @("build", "windows", "--release")
 # 关于页「Build Time / Commit Hash」：打包时注入（工作区有已跟踪改动时哈希带 -dirty）
-$BuildTime = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+# 固定本次发布时间；显式传入后可在校验/打包失败时用同一值重试，
+# 复用 Flutter 的增量缓存，避免每次重试都生成一套冷构建目录。
+$BuildTime = if ($env:XIUGOU_BUILD_TIME) { $env:XIUGOU_BUILD_TIME } else { Get-Date -Format "yyyy-MM-dd HH:mm:ss" }
 $Commit = ""
 try {
     $Commit = (& git -C $ProjectRoot rev-parse --short=8 HEAD 2>$null).Trim()

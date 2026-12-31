@@ -12,12 +12,16 @@ const String defaultPlaybackUserAgent =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
     '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
-/// 给播放请求补 `User-Agent` / `Referer`。
+/// 给播放请求补浏览器 `User-Agent`。
 ///
 /// 约束：
 /// - 只有 [enabled] 时才动；关闭后完全按站点原始请求头播放。
 /// - 只对远程 http(s) 生效：回环 / 局域网（本机网盘代理）不加头。
 /// - 大小写不敏感判断是否已存在，已有一律不覆盖。
+/// - 不凭空补 `Referer`：它不是通用浏览器头，而是请求来源。播放地址只能从
+///   媒体 URL 推出媒体自己的 origin，把它当作 Referer 会被部分 CDN 当成盗链
+///   （GetAV 实测：同源 Referer 返回 403，而源站只给 UA 时正常返回 206）。
+///   确需校验来源的站点应由 spider 的 header 显式给出，原样透传。
 Map<String, String>? withBrowserHeaderFallbacks(
   Map<String, String>? headers,
   String url, {
@@ -31,10 +35,6 @@ Map<String, String>? withBrowserHeaderFallbacks(
   final merged = <String, String>{if (headers != null) ...headers};
   bool has(String name) => merged.keys.any((k) => k.toLowerCase() == name);
   if (!has('user-agent')) merged['User-Agent'] = defaultPlaybackUserAgent;
-  if (!has('referer')) {
-    final port = uri.hasPort ? ':${uri.port}' : '';
-    merged['Referer'] = '${uri.scheme}://${uri.host}$port/';
-  }
   return merged;
 }
 

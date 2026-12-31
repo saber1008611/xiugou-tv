@@ -9,6 +9,7 @@ import '../../../core/settings/settings_repository.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/app_theme_style.dart';
+import '../../theme/app_tokens.dart';
 import '../../theme/liquid_glass.dart';
 import '../components/curtain_panels.dart';
 import 'settings_search.dart';
@@ -217,7 +218,8 @@ class _CustomThemeSettingsCardState extends State<CustomThemeSettingsCard> {
                           maxLines: 20,
                           keyboardType: TextInputType.multiline,
                           style: const TextStyle(
-                            fontFamily: 'Consolas',
+                            fontFamily: AppType.family,
+                            fontFamilyFallback: AppType.fallback,
                             fontSize: 12,
                             height: 1.5,
                           ),

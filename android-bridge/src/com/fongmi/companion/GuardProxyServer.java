@@ -800,7 +800,7 @@ public final class GuardProxyServer {
         String range = requestedRange(exchange);
         String rangeForQuark = range;
         boolean fishMedia = (head || "GET".equalsIgnoreCase(exchange.getRequestMethod()))
-                && "proxy".equals(params.get("do")) && params.getOrDefault("key", "").startsWith("java_quark_vip_");
+                && "proxy".equals(params.get("do")) && isFishStyleKey(params.getOrDefault("key", ""));
         boolean suffix = false;
         if (fishMedia) {
             // Only the player's validated Range may replace the downloader's range input.
@@ -889,6 +889,23 @@ public final class GuardProxyServer {
 
     private static IOException invalidPartial() {
         return new IOException("Unverified partial proxy response");
+    }
+
+    /**
+     * 载荷自带 206 流式下载器的 key 前缀。
+     *
+     * <p>同一套「分块并发下载 + 206 Content-Range」协议在载荷里有多种 key 变体，后缀区分线程数与直链 hash：
+     * {@code java_quark_vip_}（网盘会员直链）、{@code java_quark_32t_}、{@code java_quark_64t_}。
+     * 只认 {@code vip} 会让 32t / 64t 的响应在 206 分支被判为「未验证的部分响应」直接 502，
+     * 表现为播放器报 {@code HTTP error 502}、正文 {@code Unverified partial proxy response}。
+     *
+     * <p>放行前缀不影响安全性：{@link #fishMediaRange} 仍逐项校验 mime、Content-Encoding、
+     * Content-Range 与 Content-Length，任何不合规的响应照样走 {@link #invalidPartial()}。
+     */
+    private static boolean isFishStyleKey(String key) {
+        return key.startsWith("java_quark_vip_")
+                || key.startsWith("java_quark_32t_")
+                || key.startsWith("java_quark_64t_");
     }
 
     private static MediaRange fishMediaRange(Object[] response, String type) throws IOException {

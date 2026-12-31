@@ -6,7 +6,7 @@ import 'app_appearance.dart';
 import 'app_palette.dart';
 import 'app_tokens.dart';
 
-/// 适配 v1.2.0 d57c239 的 AppTheme；保留旧 Material 尺寸与 Segoe UI 字体。
+/// 适配 v1.2.0 d57c239 的 AppTheme；保留旧 Material 尺寸，字体跟随 AppType。
 ThemeData buildClassicAppTheme({
   required Brightness brightness,
   AppPalette? paletteOverride,

@@ -54,16 +54,16 @@ abstract final class AppType {
   static const double h2 = heading;
   static const double h1 = 26;
   static const double display = 40;
-  static const String family = 'Segoe UI';
+  /// 随应用打包的 MiSans Regular；缺字时回退到系统字体。
+  static const String family = 'MiSans';
   static const List<String> fallback = [
     'Microsoft YaHei UI',
     'Microsoft YaHei',
+    'Segoe UI',
     'sans-serif',
   ];
-  static const String monoFamily = 'Cascadia Mono';
-  static const List<String> monoFallback = [
-    'Consolas', 'Microsoft YaHei UI', 'Microsoft YaHei', 'monospace',
-  ];
+  static const String monoFamily = family;
+  static const List<String> monoFallback = fallback;
   static const List<FontFeature> numbers = [FontFeature.tabularFigures()];
 }
 
