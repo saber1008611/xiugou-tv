@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/api/models/vod_models.dart';
@@ -10,12 +11,12 @@ import '../../theme/liquid_glass.dart';
 import '../components/curtain_components.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/desktop_config_loading.dart';
+import '../widgets/desktop_window_frame.dart';
 import '../widgets/horizontal_scroll_area.dart';
 import '../widgets/focus_ring.dart';
 import 'category_filter_bar.dart';
 import 'classic_catalog_grid.dart';
 import 'classic_filter_pill.dart';
-import 'curtain_catalog_header.dart';
 import 'search_site_bar.dart';
 import 'search_site_groups.dart';
 import 'vod_grid_skeleton.dart';
@@ -45,6 +46,7 @@ class CurtainBrowsePage extends StatelessWidget {
     this.beforeCategories,
     this.beforeResults,
     this.onBackToRecommendations,
+    this.onBackToGallery,
   });
   final String? sourceName, categoryId;
   final List<VodCategory> categories;
@@ -56,6 +58,7 @@ class CurtainBrowsePage extends StatelessWidget {
   final VoidCallback onToggleFilters, onRefresh;
   final ValueChanged<BuildContext>? onSource;
   final VoidCallback? onBackToRecommendations;
+  final VoidCallback? onBackToGallery;
   final ValueChanged<Map<String, String>> onFilters;
   final CurtainCatalogResults results;
   final Widget ratingPick;
@@ -72,17 +75,16 @@ class CurtainBrowsePage extends StatelessWidget {
           header: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              CurtainCatalogHeader(
-                sourceName: sourceName,
-                onSource: onSource,
-                list: results.list,
-                onListChanged: results.onListChanged,
-                ratingPick: ratingPick,
-                sourceControl: sourceControl,
-                onRefresh: results.loading ? null : onRefresh,
-              ),
+              const SizedBox(height: 10),
+              if (sourceControl case final control?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Align(alignment: Alignment.centerLeft, child: control),
+                ),
               if (beforeCategories case final topBanner?) topBanner,
-              if (categories.isNotEmpty || filters.isNotEmpty)
+              if (categories.isNotEmpty ||
+                  filters.isNotEmpty ||
+                  onBackToGallery != null)
                 Column(
                   key: const ValueKey('category-filter-section'),
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -97,9 +99,34 @@ class CurtainBrowsePage extends StatelessWidget {
                         ),
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.only(bottom: 1),
+                        padding: const EdgeInsets.only(bottom: 2),
                         child: Row(
                           children: [
+                            if (onBackToGallery != null) ...[
+                              TextButton.icon(
+                                key: const ValueKey('catalog-back-to-gallery'),
+                                onPressed: onBackToGallery,
+                                icon: const Icon(
+                                  CupertinoIcons.back,
+                                  size: 16,
+                                ),
+                                label: const Text('返回'),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  minimumSize: const Size(0, 34),
+                                  backgroundColor: context.palette.s1,
+                                  foregroundColor: context.palette.t1,
+                                  side: BorderSide(
+                                    color: context.palette.line,
+                                    width: 0.5,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                            ],
                             Expanded(
                               child: SizedBox(
                                 height: 40,
@@ -111,7 +138,7 @@ class CurtainBrowsePage extends StatelessWidget {
                                     scrollDirection: Axis.horizontal,
                                     itemCount: categories.length,
                                     separatorBuilder: (_, _) =>
-                                        const SizedBox(width: 28),
+                                        const SizedBox(width: 24),
                                     itemBuilder: (context, index) {
                                       final category = categories[index];
                                       return CurtainTab(
@@ -421,7 +448,13 @@ class CurtainCatalogResults {
                 searchQuery: query,
               ),
             if (!loading && error == null && items.isNotEmpty)
-              SliverToBoxAdapter(child: SizedBox(height: glass ? 54 : 40)),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height:
+                      (glass ? 54 : 40) +
+                      DesktopWindowFrame.bottomDockInsetOf(context),
+                ),
+              ),
           ],
         );
         final viewport = Stack(
@@ -455,7 +488,9 @@ class CurtainCatalogResults {
                     items.isNotEmpty)
               PositionedDirectional(
                 end: glass ? 24 : AppSpacing.xl,
-                bottom: glass ? 24 : AppSpacing.lg,
+                bottom:
+                    (glass ? 24 : AppSpacing.lg) +
+                    DesktopWindowFrame.bottomDockInsetOf(context),
                 child: _CatalogBackToTop(controller: controller),
               ),
           ],

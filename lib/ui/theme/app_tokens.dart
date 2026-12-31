@@ -44,16 +44,16 @@ abstract final class AppMotion {
 }
 
 abstract final class AppType {
-  static const double caption = 12;
+  static const double caption = 12.5;
   static const double micro = caption;
-  static const double label = 13;
-  static const double body = 14;
-  static const double title = 15;
+  static const double label = 14;
+  static const double body = 15;
+  static const double title = 16.5;
   static const double lead = title;
-  static const double heading = 18;
+  static const double heading = 20;
   static const double h2 = heading;
   static const double h1 = 26;
-  static const double display = 40;
+  static const double display = 38;
   /// 随应用打包的 MiSans Regular；缺字时回退到系统字体。
   static const String family = 'MiSans';
   static const List<String> fallback = [

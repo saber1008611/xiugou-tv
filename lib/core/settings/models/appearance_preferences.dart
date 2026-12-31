@@ -41,6 +41,42 @@ enum AppearanceProfile {
   }
 }
 
+/// Horizontal alignment for the floating bottom navigation capsule.
+enum NavBarAlignment {
+  left('靠左'),
+  center('居中'),
+  right('靠右');
+
+  const NavBarAlignment(this.label);
+  final String label;
+
+  static NavBarAlignment? tryParse(Object? raw) {
+    if (raw is! String) return null;
+    for (final value in values) {
+      if (value.name == raw) return value;
+    }
+    return null;
+  }
+}
+
+/// VeneraX-inspired 3-tier frosted glass mode (lives in core without UI imports).
+enum GlassEffectMode {
+  clear('高透'),
+  semi('半透'),
+  off('关闭');
+
+  const GlassEffectMode(this.label);
+  final String label;
+
+  static GlassEffectMode? tryParse(Object? raw) {
+    if (raw is! String) return null;
+    for (final value in values) {
+      if (value.name == raw) return value;
+    }
+    return null;
+  }
+}
+
 /// 外观偏好：样式、主题、壁纸与 TMDB。
 ///
 /// 持久化于应用数据目录的 `appearance_preferences.json`。
@@ -75,6 +111,8 @@ class AppearancePreferences {
   final TmdbPreferences tmdb;
   final AppThemeSelection themeSelection;
   final CustomThemeStyle? customTheme;
+  final NavBarAlignment navBarAlignment;
+  final GlassEffectMode glassEffectMode;
 
   /// Damaged inline theme data is retained through unrelated preference edits.
   /// Only an explicit theme save/reset replaces it; reading never rewrites files.
@@ -91,6 +129,8 @@ class AppearancePreferences {
     this.mdblist = const MdblistPreferences(),
     this.themeSelection = AppThemeSelection.defaultTheme,
     this.customTheme,
+    this.navBarAlignment = NavBarAlignment.center,
+    this.glassEffectMode = GlassEffectMode.semi,
     this.damagedThemeFields,
     this.themeWarning,
   });
@@ -111,6 +151,8 @@ class AppearancePreferences {
         embyContinueExpanded: embyContinueExpanded,
         themeSelection: themeSelection,
         customTheme: customTheme,
+        navBarAlignment: navBarAlignment,
+        glassEffectMode: glassEffectMode,
         damagedThemeFields: damagedThemeFields,
         themeWarning: themeWarning,
       );
@@ -126,6 +168,8 @@ class AppearancePreferences {
         embyContinueExpanded: embyContinueExpanded,
         themeSelection: themeSelection,
         customTheme: customTheme,
+        navBarAlignment: navBarAlignment,
+        glassEffectMode: glassEffectMode,
         damagedThemeFields: damagedThemeFields,
         themeWarning: themeWarning,
       );
@@ -141,6 +185,8 @@ class AppearancePreferences {
         mdblist: mdblist,
         themeSelection: themeSelection,
         customTheme: customTheme,
+        navBarAlignment: navBarAlignment,
+        glassEffectMode: glassEffectMode,
         damagedThemeFields: damagedThemeFields,
         themeWarning: themeWarning,
       );
@@ -156,6 +202,8 @@ class AppearancePreferences {
         mdblist: mdblist,
         themeSelection: themeSelection,
         customTheme: customTheme,
+        navBarAlignment: navBarAlignment,
+        glassEffectMode: glassEffectMode,
         damagedThemeFields: damagedThemeFields,
         themeWarning: themeWarning,
       );
@@ -171,6 +219,8 @@ class AppearancePreferences {
         mdblist: mdblist,
         themeSelection: themeSelection,
         customTheme: customTheme,
+        navBarAlignment: navBarAlignment,
+        glassEffectMode: glassEffectMode,
         damagedThemeFields: damagedThemeFields,
         themeWarning: themeWarning,
       );
@@ -185,6 +235,8 @@ class AppearancePreferences {
         mdblist: value,
         themeSelection: themeSelection,
         customTheme: customTheme,
+        navBarAlignment: navBarAlignment,
+        glassEffectMode: glassEffectMode,
         damagedThemeFields: damagedThemeFields,
         themeWarning: themeWarning,
       );
@@ -200,6 +252,42 @@ class AppearancePreferences {
         mdblist: mdblist,
         themeSelection: themeSelection,
         customTheme: customTheme,
+        navBarAlignment: navBarAlignment,
+        glassEffectMode: glassEffectMode,
+        damagedThemeFields: damagedThemeFields,
+        themeWarning: themeWarning,
+      );
+
+  AppearancePreferences withNavBarAlignment(NavBarAlignment value) =>
+      AppearancePreferences(
+        wallpaperFileName: wallpaperFileName,
+        themeMode: themeMode,
+        profile: profile,
+        sidebarCollapsed: sidebarCollapsed,
+        embyContinueExpanded: embyContinueExpanded,
+        tmdb: tmdb,
+        mdblist: mdblist,
+        themeSelection: themeSelection,
+        customTheme: customTheme,
+        navBarAlignment: value,
+        glassEffectMode: glassEffectMode,
+        damagedThemeFields: damagedThemeFields,
+        themeWarning: themeWarning,
+      );
+
+  AppearancePreferences withGlassEffectMode(GlassEffectMode value) =>
+      AppearancePreferences(
+        wallpaperFileName: wallpaperFileName,
+        themeMode: themeMode,
+        profile: profile,
+        sidebarCollapsed: sidebarCollapsed,
+        embyContinueExpanded: embyContinueExpanded,
+        tmdb: tmdb,
+        mdblist: mdblist,
+        themeSelection: themeSelection,
+        customTheme: customTheme,
+        navBarAlignment: navBarAlignment,
+        glassEffectMode: value,
         damagedThemeFields: damagedThemeFields,
         themeWarning: themeWarning,
       );
@@ -218,6 +306,8 @@ class AppearancePreferences {
     mdblist: mdblist,
     themeSelection: selection,
     customTheme: style,
+    navBarAlignment: navBarAlignment,
+    glassEffectMode: glassEffectMode,
   );
   /// Rebase just theme fields while an unrelated appearance save is queued.
   AppearancePreferences withThemeFrom(AppearancePreferences source) =>
@@ -231,6 +321,8 @@ class AppearancePreferences {
         mdblist: mdblist,
         themeSelection: source.themeSelection,
         customTheme: source.customTheme,
+        navBarAlignment: navBarAlignment,
+        glassEffectMode: glassEffectMode,
         damagedThemeFields: source.damagedThemeFields,
         themeWarning: source.themeWarning,
       );
@@ -305,6 +397,20 @@ class AppearancePreferences {
       });
       themeWarning = '主题配置损坏，已使用默认主题。${error.message}。原始代码已保留，可编辑后重新保存或恢复默认。';
     }
+    final rawNavAlign = json['navBarAlignment'];
+    NavBarAlignment navBarAlignment = NavBarAlignment.center;
+    if (rawNavAlign != null) {
+      final parsed = NavBarAlignment.tryParse(rawNavAlign);
+      if (parsed == null) throw const FormatException('外观偏好格式无效');
+      navBarAlignment = parsed;
+    }
+    final rawGlassMode = json['glassEffectMode'];
+    GlassEffectMode glassEffectMode = GlassEffectMode.semi;
+    if (rawGlassMode != null) {
+      final parsed = GlassEffectMode.tryParse(rawGlassMode);
+      if (parsed == null) throw const FormatException('外观偏好格式无效');
+      glassEffectMode = parsed;
+    }
     return AppearancePreferences(
       wallpaperFileName: name.isEmpty ? null : name,
       themeMode: themeMode,
@@ -315,6 +421,8 @@ class AppearancePreferences {
       mdblist: MdblistPreferences.fromJson(json['mdblist']),
       themeSelection: selection,
       customTheme: customTheme,
+      navBarAlignment: navBarAlignment,
+      glassEffectMode: glassEffectMode,
       damagedThemeFields: damagedThemeFields,
       themeWarning: themeWarning,
     );
@@ -327,6 +435,10 @@ class AppearancePreferences {
     'profile': profile.name,
     'sidebarCollapsed': sidebarCollapsed,
     if (embyContinueExpanded) 'embyContinueExpanded': true,
+    if (navBarAlignment != NavBarAlignment.center)
+      'navBarAlignment': navBarAlignment.name,
+    if (glassEffectMode != GlassEffectMode.semi)
+      'glassEffectMode': glassEffectMode.name,
     if (damagedThemeFields != null) ...damagedThemeFields!
     else ...{
       if (themeSelection != AppThemeSelection.defaultTheme) 'themeSelection': themeSelection.name,
@@ -346,6 +458,8 @@ class AppearancePreferences {
       other.embyContinueExpanded == embyContinueExpanded &&
       other.themeSelection == themeSelection &&
       other.customTheme == customTheme &&
+      other.navBarAlignment == navBarAlignment &&
+      other.glassEffectMode == glassEffectMode &&
       _damageCode(other.damagedThemeFields) == _damageCode(damagedThemeFields) &&
       other.tmdb == tmdb &&
       other.mdblist == mdblist;
@@ -359,6 +473,8 @@ class AppearancePreferences {
     embyContinueExpanded,
     themeSelection,
     customTheme,
+    navBarAlignment,
+    glassEffectMode,
     _damageCode(damagedThemeFields),
     tmdb,
     mdblist,
@@ -367,7 +483,7 @@ class AppearancePreferences {
   @override
   String toString() =>
       'AppearancePreferences(wallpaperFileName: $wallpaperFileName, '
-      'themeMode: ${themeMode.name}, profile: ${profile.name}, sidebarCollapsed: $sidebarCollapsed, embyContinueExpanded: $embyContinueExpanded)';
+      'themeMode: ${themeMode.name}, profile: ${profile.name}, sidebarCollapsed: $sidebarCollapsed, embyContinueExpanded: $embyContinueExpanded, navBarAlignment: ${navBarAlignment.name}, glassEffectMode: ${glassEffectMode.name})';
 }
 
 String _damageCode(Object? value) => jsonEncode(value, toEncodable: (raw) => raw.toString());

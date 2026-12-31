@@ -129,7 +129,6 @@ import 'ui/desktop/catalog/category_filter_bar.dart';
 import 'ui/desktop/catalog/catalog_folder_browser.dart';
 import 'ui/desktop/catalog/douban_poster_image.dart';
 import 'ui/desktop/catalog/poster_image.dart';
-import 'ui/desktop/catalog/rating_pick_button.dart';
 import 'ui/desktop/catalog/site_information_dialog.dart';
 import 'ui/desktop/catalog/vod_detail_dialog.dart';
 import 'ui/desktop/home/home_resume_posters.dart';
@@ -161,6 +160,7 @@ import 'ui/desktop/settings/settings_page.dart';
 import 'ui/desktop/shell/classic_desktop_layout.dart';
 import 'ui/desktop/shell/curtain_navigation.dart';
 import 'ui/desktop/shell/curtain_welcome.dart';
+import 'ui/desktop/shell/ios_floating_nav_bar.dart';
 import 'ui/desktop/widgets/artwork_title_bar_style.dart';
 import 'ui/desktop/widgets/desktop_title_bar.dart'
     show desktopTitleBarHeightOf;
@@ -178,6 +178,7 @@ import 'ui/desktop/window/desktop_window_manager.dart';
 import 'ui/desktop/window/mac_desktop_menu.dart';
 import 'ui/theme/app_appearance.dart';
 import 'ui/theme/app_palette.dart';
+import 'ui/theme/ios_glass.dart';
 import 'ui/theme/liquid_glass.dart';
 import 'ui/theme/app_tokens.dart';
 import 'ui/theme/app_theme.dart';
@@ -254,6 +255,20 @@ final themeModeProvider = Provider<AppThemeMode>((ref) {
       ref.read(settingsRepositoryProvider).appearancePreferences;
   return preferences.themeMode;
 });
+
+final navBarAlignmentProvider = Provider<NavBarAlignment>((ref) {
+  final preferences = ref.watch(appearancePreferencesProvider).valueOrNull ??
+      ref.read(settingsRepositoryProvider).appearancePreferences;
+  return preferences.navBarAlignment;
+});
+
+final glassEffectModeProvider = Provider<GlassEffectMode>((ref) {
+  final preferences = ref.watch(appearancePreferencesProvider).valueOrNull ??
+      ref.read(settingsRepositoryProvider).appearancePreferences;
+  return preferences.glassEffectMode;
+});
+
+final _iosSearchOpenProvider = StateProvider<bool>((ref) => false);
 
 Future<void> _setTitleTheme(WidgetRef ref, AppThemeMode mode) async {
   final repository = ref.read(settingsRepositoryProvider);
@@ -4704,7 +4719,9 @@ class XiugouTvApp extends ConsumerWidget {
         ref.read(settingsRepositoryProvider).activeThemePreferences;
     final themeStyle = resolveThemeStyle(activeTheme, profile: profile);
     final classic = profile == AppearanceProfile.classic;
-    final sidebarCollapsed = classic && ref.watch(_classicSidebarCollapsedProvider);
+    final glassStyle = IosGlassStyle.fromMode(ref.watch(glassEffectModeProvider));
+    final navBarAlignment = ref.watch(navBarAlignmentProvider);
+    final iosSearchOpen = ref.watch(_iosSearchOpenProvider);
 
     return MaterialApp(
       navigatorKey: desktopCloseNavigatorKey,
@@ -4713,11 +4730,11 @@ class XiugouTvApp extends ConsumerWidget {
       themeAnimationDuration: Duration.zero,
       theme: buildAppTheme(
         brightness: Brightness.light, palette: AppPalette.light, profile: profile,
-        style: themeStyle,
+        style: themeStyle, glassStyle: glassStyle,
       ),
       darkTheme: buildAppTheme(
         brightness: Brightness.dark, palette: AppPalette.dark, profile: profile,
-        style: themeStyle,
+        style: themeStyle, glassStyle: glassStyle,
       ),
       themeMode: switch (ref.watch(themeModeProvider)) {
         AppThemeMode.dark => ThemeMode.dark,
@@ -4795,27 +4812,76 @@ class XiugouTvApp extends ConsumerWidget {
                 final settingsNavigation = settingsMounted
                     ? ref.watch(_settingsNavigationProvider)
                     : null;
+                final searchExpanded =
+                    mainVisible && (iosSearchOpen || searchBridge.isSearching);
+                final IosDockTab? activeDockTab = showSettings
+                    ? IosDockTab.settings
+                    : searchExpanded
+                    ? IosDockTab.search
+                    : switch (searchBridge.destination) {
+                        CurtainDestination.catalog => IosDockTab.catalog,
+                        CurtainDestination.home => IosDockTab.home,
+                        CurtainDestination.library => IosDockTab.library,
+                        CurtainDestination.live => null,
+                      };
+                void selectDockTab(IosDockTab tab) {
+                  if (tab == IosDockTab.search) {
+                    if (showSettings) _closeSettingsPage(ref);
+                    ref.read(_iosSearchOpenProvider.notifier).state = true;
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      searchBridge.searchFocusNode?.requestFocus();
+                    });
+                    return;
+                  }
+                  ref.read(_iosSearchOpenProvider.notifier).state = false;
+                  if (tab == IosDockTab.settings) {
+                    openSettingsPage(ref);
+                    return;
+                  }
+                  if (showSettings) _closeSettingsPage(ref);
+                  final target = switch (tab) {
+                    IosDockTab.catalog => CurtainDestination.catalog,
+                    IosDockTab.home => CurtainDestination.home,
+                    IosDockTab.library => CurtainDestination.library,
+                    IosDockTab.search => CurtainDestination.catalog,
+                    IosDockTab.settings => CurtainDestination.catalog,
+                  };
+                  searchBridge.onNavigate?.call(target);
+                }
+                void closeSearch() {
+                  ref.read(_iosSearchOpenProvider.notifier).state = false;
+                  if (searchBridge.isSearching) {
+                    searchBridge.onSearchBack?.call();
+                  } else {
+                    searchBridge.searchFocusNode?.unfocus();
+                  }
+                }
+                final showDock =
+                    !showPlayer &&
+                    (showSettings || searchBridge.onDetailBack == null);
+                final configEntries =
+                    ref.watch(configSourcesProvider).valueOrNull ??
+                    ref.read(settingsRepositoryProvider).configSources;
+                final configSummary = ref.watch(configSourceSummaryProvider);
+                final configBusy = ref.watch(_desktopConfigSwitchBusyProvider);
                 return DesktopWindowFrame(
                   windowManager: windowMgr,
                   onDetailBack: showSettings || showPlayer ? null : searchBridge.onDetailBack,
                   welcome: welcome,
-                  onSettingsBack: showSettings ? () => _closeSettingsPage(ref) : null,
-                  navigation: !classic && mainVisible && searchBridge.onNavigate != null
-                      ? CurtainNavigation(current: searchBridge.destination, onSelect: searchBridge.onNavigate!) : null,
-                  sidebarCollapsed: sidebarCollapsed,
-                  onSidebarToggle: classic && mainVisible ? () {
-                    final sidebar = ref.read(_classicSidebarCollapsedProvider.notifier);
-                    sidebar.state = !sidebar.state;
-                  } : null,
-                  onFocusSearch: searchBridge.searchFocusNode?.requestFocus,
-                  onClassicCatalog: classic && mainVisible && searchBridge.onNavigate != null
-                      ? () => searchBridge.onNavigate!(CurtainDestination.catalog)
+                  isSettingsPage: showSettings,
+                  searchExpanded: searchExpanded,
+                  onCloseSearch: closeSearch,
+                  floatingBottomBar: showDock
+                      ? IosFloatingNavBar(
+                          current: activeDockTab,
+                          alignment: navBarAlignment,
+                          onSelect: selectDockTab,
+                        )
                       : null,
-                  onSiteSelectorPressed: classic && mainVisible
+                  onFocusSearch: () => selectDockTab(IosDockTab.search),
+                  onSiteSelectorPressed: mainVisible
                       ? () => showSiteSelectorDialog(innerContext, ref)
                       : null,
-                  onRefresh: classic && mainVisible ? searchBridge.onRefresh : null,
-                  refreshBusy: classic && searchBridge.refreshBusy,
                   onPush: mainVisible ? () => _showPushStreamDialog(ctx, ref) : null,
                   underlay: !classic && mainVisible && searchBridge.underlay,
                   overArtwork: !classic && mainVisible && searchBridge.overArtwork,
@@ -4828,24 +4894,16 @@ class XiugouTvApp extends ConsumerWidget {
                   activeSiteName: activeSiteName,
                   activeSiteIcon: activeSiteIcon,
                   activeSiteHeaders: currentSite?.header,
-                  configSourceMenu: showSettings
-                      ? null
-                      : DesktopConfigSourceMenu(
+                  configIconTrigger: mainVisible
+                      ? DesktopConfigSourceMenu(
+                          displayMode: SourceMenuDisplayMode.configIconOnly,
                           overArtwork: !classic && mainVisible && searchBridge.overArtwork,
-                          key: const ValueKey('desktop-config-source-menu'),
-                          summary: ref.watch(configSourceSummaryProvider),
-                          entries: ref.watch(configSourcesProvider).valueOrNull ??
-                              ref.read(settingsRepositoryProvider).configSources,
-                          busy: ref.watch(_desktopConfigSwitchBusyProvider),
+                          key: const ValueKey('desktop-config-icon-menu'),
+                          summary: configSummary,
+                          entries: configEntries,
+                          busy: configBusy,
                           playbackActive: showPlayer || inlineLive,
-                          siteName: activeSiteName ?? '选择站源',
-                          siteIcon: activeSiteIcon,
                           siteHeaders: currentSite?.header,
-                          onSelectSite: () => showSiteSelectorDialog(innerContext, ref),
-                          liveSourceNav: mainVisible ? _buildLiveSourceNav(ref) : null,
-                          embySourceNav: mainVisible ? _buildEmbySourceNav(ref) : null,
-                          onDefaultHome: searchBridge.onDefaultHome,
-                          onRefreshContent: searchBridge.refreshBusy ? null : searchBridge.onRefresh,
                           onSelect: (entry, {required navigateDepot, required tryBeginCommit, required cancelToken}) =>
                               _switchDesktopConfig(
                                 ctx, ref, entry,
@@ -4854,7 +4912,34 @@ class XiugouTvApp extends ConsumerWidget {
                                 cancelToken: cancelToken,
                               ),
                           onManage: () => openSettingsPage(ref),
-                        ),
+                        )
+                      : null,
+                  overflowMenuTrigger: !showPlayer && !showSettings
+                      ? DesktopConfigSourceMenu(
+                          displayMode: SourceMenuDisplayMode.overflowMoreButton,
+                          overArtwork: !classic && mainVisible && searchBridge.overArtwork,
+                          key: const ValueKey('desktop-overflow-more-menu'),
+                          summary: configSummary,
+                          entries: configEntries,
+                          busy: configBusy,
+                          playbackActive: showPlayer || inlineLive,
+                          isLiveActive: searchBridge.destination == CurtainDestination.live,
+                          onOpenLive: () => searchBridge.onNavigate?.call(CurtainDestination.live),
+                          embySourceNav: mainVisible ? _buildEmbySourceNav(ref) : null,
+                          onPush: mainVisible ? () => _showPushStreamDialog(ctx, ref) : null,
+                          onRefreshContent: mainVisible && !searchBridge.refreshBusy ? searchBridge.onRefresh : null,
+                          themeMode: ref.watch(themeModeProvider),
+                          onThemeChanged: (mode) => unawaited(_setTitleTheme(ref, mode)),
+                          onSelect: (entry, {required navigateDepot, required tryBeginCommit, required cancelToken}) =>
+                              _switchDesktopConfig(
+                                ctx, ref, entry,
+                                navigateDepot: navigateDepot,
+                                tryBeginCommit: tryBeginCommit,
+                                cancelToken: cancelToken,
+                              ),
+                          onManage: () => openSettingsPage(ref),
+                        )
+                      : null,
                   onSettingsPressed: () => openSettingsPage(ref),
                   themeMode: ref.watch(themeModeProvider),
                   onThemeChanged: (mode) => unawaited(_setTitleTheme(ref, mode)),
@@ -5785,8 +5870,16 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
   late final _homeArtworkSampler = ArtworkTitleBarSampler((sample) {
     if (mounted && _homeArtworkSample != sample) setState(() => _homeArtworkSample = sample);
   });
-  bool _catalogList = false;
-  bool _siteHomeOpen = true;
+  bool _catalogGalleryOpen = true;
+  SiteHomeFeed _catalogFeed = const SiteHomeFeed();
+  VodPageResult? _catalogHomeResult;
+  final _catalogGalleryScroll = ScrollController();
+  String? _catalogFeedIdentity;
+  bool _catalogFeedReady = false;
+  String? _catalogFeedError;
+  SearchCancelToken? _catalogFeedRequest;
+  final Map<String, SearchCancelToken> _catalogRowRequests = {};
+  bool _siteHomeOpen = false;
   bool _homeCollectionOpen = false;
   SiteHomeFeed _siteHomeFeed = const SiteHomeFeed();
   VodPageResult? _homepageCatalog;
@@ -5812,10 +5905,31 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
     return '${repo.currentConfigIdentity}:${HomeSitePreference.requestIdentity(_homepageSite)}';
   }
 
+  String? get _catalogGalleryIdentity {
+    final repo = ref.read(configRepositoryProvider);
+    final site = repo.selectedSite;
+    if (site == null) return null;
+    return '${repo.currentConfigIdentity}:${site.key}';
+  }
+
   bool get _home => _siteHomeOpen && !_isSearching && _folderRoot == null;
+  bool get _catalogGallery =>
+      !_home &&
+      !_libraryOpen &&
+      !_liveNavigationActive &&
+      !_isSearching &&
+      _folderRoot == null &&
+      _embyCatalog == null &&
+      _catalogGalleryOpen &&
+      ref.read(configRepositoryProvider).selectedSite != null;
+  bool get _heroGalleryActive => _home || _catalogGallery;
+  bool get _heroGalleryHasFeature =>
+      _home ? _siteHomeFeed.hasFeature : _catalogFeed.hasFeature;
   bool get _classicAppearance =>
       ref.read(settingsRepositoryProvider).activeAppearanceProfile == AppearanceProfile.classic;
-  bool get _homeUnderlay => _home && _destination == CurtainDestination.home;
+  bool get _homeUnderlay =>
+      (_home && _destination == CurtainDestination.home) ||
+      (_catalogGallery && _destination == CurtainDestination.catalog);
   CurtainDestination get _destination => _liveNavigationActive ? CurtainDestination.live
       : _libraryOpen ? CurtainDestination.library
       : _home || (_homeCollectionOpen && !_isSearching)
@@ -5981,13 +6095,14 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
           _openEmby();
           return;
         }
-        final reload = _home || _homeCollectionOpen || _isSearching || _loadedSiteIdentity == null;
         setState(() {
           _libraryOpen = false;
           _siteHomeOpen = false;
           _homeCollectionOpen = false;
+          _catalogGalleryOpen = true;
+          _pastHero = false;
         });
-        if (reload) _clearSearchToHome();
+        unawaited(_loadCatalogGallery());
       case CurtainDestination.library:
         setState(() => _libraryOpen = true);
       case CurtainDestination.live:
@@ -6214,6 +6329,15 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         _searchNotice = null;
       });
       unawaited(_loadHomepage());
+    } else if (!_libraryOpen && !_liveNavigationActive && _embyCatalog == null) {
+      setState(() {
+        _isSearching = false;
+        _folderRoot = null;
+        _searchNotice = null;
+        _catalogGalleryOpen = true;
+        _pastHero = false;
+      });
+      unawaited(_loadCatalogGallery(forceRefresh: switchingSite));
     } else {
       unawaited(loadSiteData(switchingSite: switchingSite));
     }
@@ -6345,6 +6469,8 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       } else {
         if (_home) {
           unawaited(_loadHomepage());
+        } else if (_catalogGallery) {
+          unawaited(_loadCatalogGallery());
         } else {
           unawaited(loadSiteData());
         }
@@ -6461,7 +6587,12 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         onSearchBack: _isSearching && _cinematicPage == null && !_libraryOpen && !_liveNavigationActive
             ? _exitSearchToCatalog : null,
         onRefresh: _reloadCurrentView,
-        refreshBusy: emby?.loading ?? (_homeUnderlay ? _homeFeedRequest != null : _isLoading),
+        refreshBusy: emby?.loading ??
+            (_home
+                ? _homeFeedRequest != null
+                : _catalogGallery
+                ? _catalogFeedRequest != null
+                : _isLoading),
         visible: true,
         destination: _destination,
         onNavigate: _navigate,
@@ -6470,11 +6601,14 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         underlay: _homeUnderlay,
         overArtwork: _cinematicPage != null
             ? _detailArtwork
-            : _homeUnderlay && !_pastHero && _siteHomeFeed.hasFeature,
+            : _homeUnderlay && !_pastHero && _heroGalleryHasFeature,
         detailArtworkRegions: _cinematicPage != null && _detailArtwork
             ? _detailArtworkSample
             : null,
-        artworkRegions: _cinematicPage == null && _homeUnderlay && !_pastHero && _siteHomeFeed.hasFeature
+        artworkRegions: _cinematicPage == null &&
+                _homeUnderlay &&
+                !_pastHero &&
+                _heroGalleryHasFeature
             ? _homeArtworkSample?.scrolled(_homeArtworkScrollOffset)
             : null,
         onDetailBack: _cinematicPage == null ? null : _leaveCatalogDetail,
@@ -6508,8 +6642,11 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
     _cancelCategoryRequest();
     _homeFeedRequest?.cancel();
     _cancelHomeRowRequests();
+    _catalogFeedRequest?.cancel();
+    _cancelCatalogRowRequests();
     unawaited(_homePreferenceSubscription?.cancel());
     _homeScroll.dispose();
+    _catalogGalleryScroll.dispose();
     _embyCatalog?.dispose();
     _savedEmbyCatalog?.dispose();
     _searchController.dispose();
@@ -6641,6 +6778,239 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
     } finally {
       if (mounted && identical(_homeFeedRequest, request)) {
         setState(() => _homeFeedRequest = null);
+      }
+    }
+  }
+
+  void _cancelCatalogRowRequests() {
+    for (final token in _catalogRowRequests.values) {
+      token.cancel();
+    }
+    _catalogRowRequests.clear();
+  }
+
+  /// 片库画廊（Hero 海报 + 快捷分类 + 横向拖动封面栏）：绑定当前点播站源。
+  Future<void> _loadCatalogGallery({bool forceRefresh = false}) async {
+    if (!mounted || _startupLiveEntryPending) return;
+    final repo = ref.read(configRepositoryProvider);
+    var site = repo.selectedSite;
+    if ((site == null || isBuiltinSite(site)) &&
+        repo.currentVodConfig.sites.isNotEmpty) {
+      site = repo.currentVodConfig.sites.first;
+      repo.selectSite(site);
+    }
+    if (site == null) {
+      _catalogFeedRequest?.cancel();
+      _cancelCatalogRowRequests();
+      setState(() {
+        _catalogFeedIdentity = null;
+        _catalogFeedRequest = null;
+        _catalogFeedReady = false;
+        _catalogFeedError = null;
+        _catalogFeed = const SiteHomeFeed();
+        _catalogHomeResult = null;
+      });
+      return;
+    }
+    final activeSite = site;
+    final identity = '${repo.currentConfigIdentity}:${activeSite.key}';
+    final changed = _catalogFeedIdentity != identity;
+    if (!forceRefresh &&
+        !changed &&
+        (_catalogFeedReady || _catalogFeedRequest != null)) {
+      return;
+    }
+    _catalogFeedRequest?.cancel();
+    _cancelCatalogRowRequests();
+    final request = SearchCancelToken();
+    setState(() {
+      _catalogFeedIdentity = identity;
+      _catalogFeedRequest = request;
+      _catalogFeedError = null;
+      if (changed) {
+        _catalogFeedReady = false;
+        _catalogFeed = const SiteHomeFeed();
+        _catalogHomeResult = null;
+        _pastHero = false;
+        _homeArtworkSampler.update(null, viewport: Size.zero);
+        _homeArtworkScrollOffset = 0;
+        _homeArtworkSample = null;
+      }
+    });
+    if (changed && _catalogGalleryScroll.hasClients) {
+      _catalogGalleryScroll.jumpTo(0);
+    }
+
+    bool accepts() =>
+        mounted &&
+        identical(_catalogFeedRequest, request) &&
+        !request.isCancelled &&
+        _catalogGalleryIdentity == identity;
+    void publish(SiteHomeFeed feed) {
+      if (accepts()) setState(() => _catalogFeed = feed);
+    }
+
+    try {
+      if (isBuiltinSite(activeSite)) {
+        final douban = ref.read(doubanRepositoryProvider);
+        final categories = [
+          for (final category in doubanCategories)
+            VodCategory(id: category.id, name: category.name),
+        ];
+        final rows = <String, List<VodItem>>{};
+        final pagination = <String, HomeCategoryPageState>{};
+        List<VodItem>? billboard;
+        void update() => publish(
+          SiteHomeFeed(
+            categories: categories,
+            rows: Map.unmodifiable(rows),
+            recommendations: billboard ?? const [],
+            pagination: Map.unmodifiable(pagination),
+          ),
+        );
+        await Future.wait<void>([
+          () async {
+            final movies = await douban.fetchCategory(
+              doubanCinemaMovieCollection,
+              count: 10,
+              forceRefresh: forceRefresh,
+            );
+            billboard = [for (final movie in movies.take(10)) movie.toVodItem()];
+            update();
+          }(),
+          for (final category in categories)
+            () async {
+              final page = await douban.fetchPage(
+                category.id,
+                start: 0,
+                count: _doubanPageSize,
+                forceRefresh: forceRefresh,
+              );
+              rows[category.id] = [
+                for (final movie in page.items) movie.toVodItem(),
+              ];
+              pagination[category.id] = HomeCategoryPageState(
+                nextCursor: page.nextStart,
+                hasMore: page.hasMore,
+              );
+              update();
+            }(),
+        ]);
+        if (accepts()) {
+          setState(() {
+            _catalogHomeResult = VodPageResult(
+              categories: categories,
+              list: billboard ?? const [],
+            );
+            _catalogFeedReady = true;
+          });
+        }
+        return;
+      }
+
+      final api = ref.read(siteApiProvider);
+      final home = await api.fetchHome(activeSite);
+      if (!accepts()) return;
+      setState(() => _catalogHomeResult = home);
+      await SiteHomeFeed.collect(
+        site: activeSite,
+        api: api,
+        home: home,
+        cancellation: request,
+        publish: publish,
+        maxCategories: 5,
+        includeCategoriesWithRecommendations: true,
+      );
+      if (accepts()) _catalogFeedReady = true;
+    } catch (error) {
+      if (!accepts()) return;
+      setState(() => _catalogFeedError = error.toString());
+    } finally {
+      if (mounted && identical(_catalogFeedRequest, request)) {
+        setState(() => _catalogFeedRequest = null);
+      }
+    }
+  }
+
+  Future<void> _loadMoreCatalogCategory(VodCategory category) async {
+    if (!mounted || category.id.isEmpty) return;
+    final identity = _catalogFeedIdentity;
+    if (identity == null || identity != _catalogGalleryIdentity) return;
+    final current = _catalogFeed.pagination[category.id];
+    if (current == null || !current.hasMore || current.loadingMore) return;
+    final site = ref.read(configRepositoryProvider).selectedSite;
+    if (site == null) return;
+    final token = SearchCancelToken();
+    _catalogRowRequests.remove(category.id)?.cancel();
+    _catalogRowRequests[category.id] = token;
+
+    bool accepts() =>
+        mounted &&
+        identical(_catalogRowRequests[category.id], token) &&
+        !token.isCancelled &&
+        _catalogFeedIdentity == identity &&
+        _catalogGalleryIdentity == identity;
+
+    void updateRow({
+      List<VodItem>? items,
+      required HomeCategoryPageState pageState,
+    }) {
+      final feed = _catalogFeed;
+      setState(() {
+        _catalogFeed = feed.copyWith(
+          rows: items == null
+              ? feed.rows
+              : Map<String, List<VodItem>>.unmodifiable({
+                  ...feed.rows,
+                  category.id: items,
+                }),
+          pagination: Map<String, HomeCategoryPageState>.unmodifiable({
+            ...feed.pagination,
+            category.id: pageState,
+          }),
+        );
+      });
+    }
+
+    updateRow(pageState: current.copyWith(loadingMore: true));
+    try {
+      final result = await ref.read(siteApiProvider).fetchCategory(
+        site,
+        categoryId: category.id,
+        page: current.nextCursor,
+        cancelToken: token,
+      );
+      if (!accepts()) return;
+      final existing = _catalogFeed.rows[category.id] ?? const <VodItem>[];
+      final seen = <String>{for (final item in existing) searchItemKey(item)};
+      final appended = <VodItem>[];
+      appendUniqueSearchItems(
+        appended,
+        seen,
+        [
+          for (final item in result.list)
+            item.copyWith(siteKey: site.key, siteName: site.name),
+        ],
+      );
+      final page = result.page < current.nextCursor
+          ? current.nextCursor
+          : result.page;
+      final merged = appended.isEmpty ? existing : [...existing, ...appended];
+      updateRow(
+        items: merged,
+        pageState: HomeCategoryPageState(
+          nextCursor: page + 1,
+          hasMore: appended.isNotEmpty &&
+              SiteHomeFeed.declaresMorePages(result, merged.length),
+          loadingMore: false,
+        ),
+      );
+    } catch (_) {
+      if (!accepts()) return;
+      updateRow(pageState: current.copyWith(loadingMore: false));
+    } finally {
+      if (identical(_catalogRowRequests[category.id], token)) {
+        _catalogRowRequests.remove(category.id);
       }
     }
   }
@@ -6939,7 +7309,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
   /// 首页只更新标题栏的背景状态；续页只发生在片库。
   bool _onGridScroll(ScrollNotification notification) {
     if (notification.metrics.axis != Axis.vertical) return false;
-    if (_home) {
+    if (_heroGalleryActive) {
       if (notification.depth == 0) {
         final height = NetflixHomeView.heroExtentOf(context,
             viewportHeight: notification.metrics.viewportDimension);
@@ -8063,6 +8433,8 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       folder.refresh();
     } else if (_home) {
       unawaited(_loadHomepage(forceRefresh: true));
+    } else if (_catalogGallery) {
+      unawaited(_loadCatalogGallery(forceRefresh: true));
     } else {
       loadSiteData(
           category: _selectedCategory,
@@ -8866,7 +9238,13 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
     _recordStartupEntry(StartupEntry.vod);
     if (_startupLiveEntryPending) {
       _startupLiveEntryPending = false;
-      unawaited(_home ? _loadHomepage() : loadSiteData());
+      unawaited(
+        _home
+            ? _loadHomepage()
+            : _catalogGallery
+            ? _loadCatalogGallery()
+            : loadSiteData(),
+      );
     }
   }
 
@@ -9377,16 +9755,70 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       );
     }
 
+    if (_catalogGallery) {
+      final site = ref.read(configRepositoryProvider).selectedSite!;
+      final feed = _catalogFeed;
+      final douban = isBuiltinSite(site);
+      final gallery = NetflixHomeView(
+        key: PageStorageKey('catalog-gallery:${_catalogGalleryIdentity ?? site.key}'),
+        categoryItemsMap: feed.rows,
+        categories: feed.categories,
+        billboardItems: feed.recommendations,
+        quickCategories: _catalogHomeResult?.categories ?? feed.categories,
+        showHistoryRail: false,
+        categoryHasMore: {
+          for (final entry in feed.pagination.entries)
+            entry.key: entry.value.hasMore,
+        },
+        categoryLoadingMore: {
+          for (final entry in feed.pagination.entries)
+            if (entry.value.loadingMore) entry.key,
+        },
+        onLoadMoreCategory: _loadMoreCatalogCategory,
+        siteName: site.name,
+        configIdentity: ref.read(configRepositoryProvider).currentConfigIdentity,
+        isLoading: _catalogFeedRequest != null,
+        error: _catalogFeedError,
+        onRetry: () => unawaited(_loadCatalogGallery(forceRefresh: true)),
+        onItemTap: _onItemClicked,
+        imageProviderFor: douban ? _doubanPosterFor : null,
+        onCategoryTap: (category) {
+          setState(() {
+            _catalogGalleryOpen = false;
+            _pastHero = false;
+            _categories = [
+              if (category.id.isEmpty) category,
+              ...(_catalogHomeResult?.categories ?? feed.categories)
+                  .where((c) => c.id.isNotEmpty),
+            ];
+            _siteFilters = _catalogHomeResult?.filters ?? const {};
+          });
+          unawaited(
+            loadSiteData(
+              category: category,
+              preserveCategories: true,
+              visibleFeed: feed,
+            ),
+          );
+        },
+        onTitleBarArtwork: _onHomeHeroArtworkFrame,
+        scrollController: _catalogGalleryScroll,
+        onScrollNotification: _onGridScroll,
+      );
+      return KeyedSubtree(
+        key: const ValueKey('main-catalog-content'),
+        child: gallery,
+      );
+    }
+
     final folder = _folderRoot;
-    final ratingPick = RatingPickButton(picker: _ratingPicker,
-        loadCandidates: _loadRatingCandidates, onOpen: _openRatingPick);
     final filtersActive = currentFilterSelection.isNotEmpty;
     final canRetrySearch = _isSearching && !_searchBusy && _searchFailed > 0;
     final results = emby != null ? CurtainCatalogResults(
       items: emby.items, onItem: _onItemClicked,
       imageProviderFor: (item) => embyArtwork(emby.repo, emby.videoFor(item)),
       loading: emby.loading, loadingMore: emby.loadingMore, error: emby.error,
-      list: _catalogList, onListChanged: (value) => setState(() => _catalogList = value),
+      list: false, onListChanged: null,
       emptyTitle: !emby.connected ? '请登录 Emby' : emby.query != null ? '没有找到相关影片' : emby.hasActiveFilters ? '当前筛选条件下暂无内容' : '此分类暂无内容',
       emptyIcon: Icons.video_library_outlined,
       emptyAction: !emby.connected ? '管理账号' : emby.query != null ? '清空搜索' : emby.hasActiveFilters ? '清除筛选' : '刷新',
@@ -9412,8 +9844,8 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       switchingSite: _siteSwitchLoading,
       error: _errorMessage,
       search: _isSearching,
-      list: _isSearching ? searchPrefs.display == SearchDisplay.list : _catalogList,
-      onListChanged: (value) => setState(() => _catalogList = value),
+      list: _isSearching ? searchPrefs.display == SearchDisplay.list : false,
+      onListChanged: null,
       loadingMore: _doubanLoadingMore || _categoryLoadingMore,
       emptyTitle: _isSearching ? (_searchNotice ?? (_searchPending
         ? (activeSearchSiteKey == null ? '正在搜索…（已返回 0 条）' : '正在搜索…（该站点暂无结果）')
@@ -9529,9 +9961,19 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         }),
         onFilters: emby == null ? _onFilterChanged : (next) => unawaited(emby.setFilters(next)),
         results: results,
-        ratingPick: emby == null ? ratingPick : const SizedBox.shrink(),
+        ratingPick: const SizedBox.shrink(),
         onRefresh: _reloadCurrentView,
         onBackToRecommendations: _classicAppearance && _homeCollectionOpen ? _returnHome : null,
+        onBackToGallery: emby == null && !_homeCollectionOpen
+            ? () {
+                setState(() {
+                  _catalogGalleryOpen = true;
+                  _pastHero = false;
+                });
+                _syncSearchBridge();
+                unawaited(_loadCatalogGallery());
+              }
+            : null,
         onSource: _homeCollectionOpen ? null
             : (anchor) => showSiteSelectorDialog(anchor, ref, anchored: true),
       );

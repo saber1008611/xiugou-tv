@@ -7,8 +7,9 @@ import 'app_appearance.dart';
 import 'app_palette.dart';
 import 'app_tokens.dart';
 import 'classic_app_theme.dart';
+import 'ios_glass.dart';
 
-final _appThemeCache = <(Brightness, AppPalette, AppearanceProfile, CustomThemeStyle?, TargetPlatform), ThemeData>{};
+final _appThemeCache = <(Brightness, AppPalette, AppearanceProfile, CustomThemeStyle?, TargetPlatform, IosGlassStyle), ThemeData>{};
 
 /// Material 存量控件与新组件共享字号、边界和交互色。
 ThemeData buildAppTheme({
@@ -16,8 +17,9 @@ ThemeData buildAppTheme({
   required AppPalette palette,
   AppearanceProfile profile = AppearanceProfile.popular,
   CustomThemeStyle? style,
+  IosGlassStyle glassStyle = IosGlassStyle.semi,
 }) {
-  final cacheKey = (brightness, palette, profile, style, defaultTargetPlatform);
+  final cacheKey = (brightness, palette, profile, style, defaultTargetPlatform, glassStyle);
   final cached = _appThemeCache[cacheKey];
   if (cached != null) return cached;
   final built = _buildAppThemeUncached(
@@ -25,6 +27,7 @@ ThemeData buildAppTheme({
     palette: palette,
     profile: profile,
     style: style,
+    glassStyle: glassStyle,
   );
   if (_appThemeCache.length >= 16) {
     _appThemeCache.remove(_appThemeCache.keys.first);
@@ -38,6 +41,7 @@ ThemeData _buildAppThemeUncached({
   required AppPalette palette,
   AppearanceProfile profile = AppearanceProfile.popular,
   CustomThemeStyle? style,
+  IosGlassStyle glassStyle = IosGlassStyle.semi,
 }) {
   if (style != null) {
     palette = AppPalette.fromStyle(style, profile, brightness);
@@ -50,6 +54,7 @@ ThemeData _buildAppThemeUncached({
       paletteOverride: style == null && !palette.classic
           ? AppPalette.forProfile(profile, brightness) : palette,
       style: style,
+      glassStyle: glassStyle,
     );
   }
   final glass = profile == AppearanceProfile.liquidGlass;
@@ -122,9 +127,9 @@ ThemeData _buildAppThemeUncached({
   final baseButton = ButtonStyle(
     animationDuration: Duration.zero,
     textStyle: WidgetStatePropertyAll(textTheme.labelLarge),
-    minimumSize: const WidgetStatePropertyAll(Size(36, 36)),
+    minimumSize: const WidgetStatePropertyAll(Size(40, 40)),
     padding: const WidgetStatePropertyAll(
-      EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      EdgeInsets.symmetric(horizontal: 16, vertical: 10),
     ),
     shape: const WidgetStatePropertyAll(StadiumBorder()),
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -138,9 +143,9 @@ ThemeData _buildAppThemeUncached({
       WidgetState.any: BorderSide.none,
     }),
   );
-  OutlineInputBorder inputBorder(Color color, [double width = 1]) =>
+  OutlineInputBorder inputBorder(Color color, [double width = 0.5]) =>
       OutlineInputBorder(
-        borderRadius: BorderRadius.circular(glass ? 13 : AppRadii.sm),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: color, width: width),
       );
   return ThemeData(
@@ -159,13 +164,13 @@ ThemeData _buildAppThemeUncached({
       filled: true,
       fillColor: palette.s2,
       isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      border: inputBorder(palette.ctl),
-      enabledBorder: inputBorder(palette.ctl),
-      disabledBorder: inputBorder(palette.lineStrong),
-      focusedBorder: inputBorder(palette.focus, 2),
-      errorBorder: inputBorder(palette.danger),
-      focusedErrorBorder: inputBorder(palette.danger, 2),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: inputBorder(palette.line),
+      enabledBorder: inputBorder(palette.line),
+      disabledBorder: inputBorder(palette.line),
+      focusedBorder: inputBorder(palette.ink, 1.5),
+      errorBorder: inputBorder(palette.danger, 1),
+      focusedErrorBorder: inputBorder(palette.danger, 1.5),
       hintStyle: textTheme.bodyMedium!.copyWith(color: palette.t3),
       labelStyle: textTheme.labelLarge!.copyWith(color: palette.t2),
       errorStyle: textTheme.bodySmall!.copyWith(color: palette.danger),
@@ -174,7 +179,7 @@ ThemeData _buildAppThemeUncached({
       backgroundColor: palette.pop,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(glass ? 28 : AppRadii.lg),
+        borderRadius: BorderRadius.circular(glass ? 28 : 22),
         side: BorderSide(color: palette.lineStrong),
       ),
       titleTextStyle: textTheme.titleLarge,
@@ -187,7 +192,7 @@ ThemeData _buildAppThemeUncached({
       menuPadding: const EdgeInsets.all(6),
       textStyle: textTheme.labelLarge,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(glass ? 16 : AppRadii.md),
+        borderRadius: BorderRadius.circular(18),
         side: BorderSide(color: palette.lineStrong),
       ),
     ),
@@ -227,7 +232,7 @@ ThemeData _buildAppThemeUncached({
         }),
         side: WidgetStateProperty.fromMap({
           WidgetState.focused: BorderSide(color: palette.focus, width: 2),
-          WidgetState.any: BorderSide(color: palette.lineStrong),
+          WidgetState.any: BorderSide(color: palette.line, width: 0.5),
         }),
       ),
     ),
@@ -252,22 +257,20 @@ ThemeData _buildAppThemeUncached({
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.fromMap({
         WidgetState.disabled: palette.t3,
-        WidgetState.selected: palette.ink,
-        WidgetState.any: palette.t2,
+        WidgetState.any: Colors.white,
       }),
       trackColor: WidgetStateProperty.fromMap({
-        WidgetState.selected: palette.wash,
-        WidgetState.any: palette.s2,
+        WidgetState.selected: palette.success,
+        WidgetState.any: brightness == Brightness.dark
+            ? const Color(0x47767680)
+            : const Color(0x28767680),
       }),
-      trackOutlineColor: WidgetStateProperty.fromMap({
-        WidgetState.selected: palette.ink,
-        WidgetState.any: palette.ctl,
-      }),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       overlayColor: WidgetStateProperty.fromMap({
         WidgetState.disabled: Colors.transparent,
-        WidgetState.pressed: palette.ink.withValues(alpha: .12),
-        WidgetState.focused: palette.ink.withValues(alpha: .12),
-        WidgetState.hovered: palette.ink.withValues(alpha: .08),
+        WidgetState.pressed: palette.success.withValues(alpha: .16),
+        WidgetState.focused: palette.ink.withValues(alpha: .16),
+        WidgetState.hovered: palette.success.withValues(alpha: .10),
         WidgetState.any: Colors.transparent,
       }),
     ),
@@ -289,6 +292,6 @@ ThemeData _buildAppThemeUncached({
         borderRadius: BorderRadius.circular(AppRadii.xs),
       ),
     ),
-    extensions: [palette, AppAppearance(profile)],
+    extensions: [palette, AppAppearance(profile), IosGlassTheme(glassStyle)],
   );
 }

@@ -69,19 +69,21 @@ class SiteHomeFeed {
     required VodPageResult home,
     required SearchCancelToken cancellation,
     required void Function(SiteHomeFeed) publish,
+    int maxCategories = maxFallbackCategories,
+    bool includeCategoriesWithRecommendations = false,
   }) async {
     List<VodItem> identify(List<VodItem> items) => [
       for (final item in items)
         item.copyWith(siteKey: site.key, siteName: site.name),
     ];
     if (cancellation.isCancelled) return;
-    if (home.list.isNotEmpty) {
-      final items = identify(home.list);
+    final recItems = home.list.isNotEmpty ? identify(home.list) : null;
+    if (recItems != null && !includeCategoriesWithRecommendations) {
       publish(
         SiteHomeFeed(
           categories: const [recommendation],
-          rows: {recommendation.id: items},
-          recommendations: items,
+          rows: {recommendation.id: recItems},
+          recommendations: recItems,
         ),
       );
       return;
@@ -90,8 +92,19 @@ class SiteHomeFeed {
     final ids = <String>{};
     final categories = home.categories
         .where((c) => c.id.isNotEmpty && ids.add(c.id))
-        .take(maxFallbackCategories)
+        .take(maxCategories)
         .toList(growable: false);
+    if (recItems != null) {
+      publish(
+        SiteHomeFeed(
+          categories: categories.isEmpty ? const [recommendation] : const [],
+          rows: categories.isEmpty ? {recommendation.id: recItems} : const {},
+          recommendations: recItems,
+        ),
+      );
+      if (categories.isEmpty) return;
+    }
+
     final rows = <String, List<VodItem>>{};
     final pagination = <String, HomeCategoryPageState>{};
     final errors = <String, Object>{};
@@ -119,6 +132,7 @@ class SiteHomeFeed {
               for (final c in categories)
                 if (rows[c.id] case final items?) c.id: items,
             }),
+            recommendations: recItems,
             pagination: Map.unmodifiable({
               for (final c in categories)
                 if (pagination[c.id] case final state?) c.id: state,
@@ -139,6 +153,16 @@ class SiteHomeFeed {
       }
     }
     if (rows.isEmpty && !cancellation.isCancelled) {
+      if (recItems != null) {
+        publish(
+          SiteHomeFeed(
+            categories: const [recommendation],
+            rows: {recommendation.id: recItems},
+            recommendations: recItems,
+          ),
+        );
+        return;
+      }
       for (final category in categories) {
         if (errors[category.id] case final error?) throw error;
       }

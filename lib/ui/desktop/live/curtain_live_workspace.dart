@@ -166,6 +166,9 @@ extension on _LiveChannelsDialogState {
           return SingleChildScrollView(
             key: const ValueKey('live-workspace-stacked'),
             primary: false,
+            padding: EdgeInsets.only(
+              bottom: DesktopWindowFrame.bottomDockInsetOf(context),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -190,15 +193,28 @@ extension on _LiveChannelsDialogState {
           children: [
             if (glass)
               Padding(
-                padding: EdgeInsets.fromLTRB(gutter, 20, 0, 24),
+                padding: EdgeInsets.fromLTRB(
+                  gutter,
+                  20,
+                  0,
+                  24 + DesktopWindowFrame.bottomDockInsetOf(context),
+                ),
                 child: SizedBox(width: sidebarWidth, child: browser),
               )
             else
-              SizedBox(width: sidebarWidth, child: browser),
+              Padding(
+                padding: EdgeInsets.only(
+                  bottom: DesktopWindowFrame.bottomDockInsetOf(context),
+                ),
+                child: SizedBox(width: sidebarWidth, child: browser),
+              ),
             Expanded(
               child: SingleChildScrollView(
                 key: const ValueKey('live-workspace-detail-scroll'),
                 primary: false,
+                padding: EdgeInsets.only(
+                  bottom: DesktopWindowFrame.bottomDockInsetOf(context),
+                ),
                 child: detail,
               ),
             ),

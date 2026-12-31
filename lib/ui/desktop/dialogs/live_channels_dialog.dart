@@ -16,6 +16,7 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../../theme/liquid_glass.dart';
 import '../components/curtain_components.dart';
+import '../widgets/desktop_window_frame.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/horizontal_scroll_area.dart';
 import '../widgets/live_indicator.dart';

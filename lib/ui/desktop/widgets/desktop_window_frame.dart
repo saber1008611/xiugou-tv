@@ -4,8 +4,10 @@ import 'package:flutter/services.dart';
 import '../../../core/settings/models/appearance_preferences.dart';
 import '../window/desktop_window_manager.dart';
 import '../../theme/app_palette.dart';
+import '../../theme/ios_glass.dart';
 import '../../theme/liquid_glass.dart';
 import '../../theme/app_appearance.dart';
+import '../shell/ios_floating_nav_bar.dart';
 import 'desktop_title_bar.dart';
 import 'artwork_title_bar_style.dart';
 import 'home_search_bar_host.dart' show TitleBarControlScope;
@@ -31,6 +33,12 @@ class DesktopWindowFrame extends StatelessWidget {
   final String? activeSiteIcon;
   final Map<String, String>? activeSiteHeaders;
   final Widget? configSourceMenu;
+  final Widget? configIconTrigger;
+  final Widget? overflowMenuTrigger;
+  final bool isSettingsPage;
+  final bool searchExpanded;
+  final VoidCallback? onCloseSearch;
+  final Widget? floatingBottomBar;
   final VoidCallback? onSettingsPressed;
   final AppThemeMode? themeMode;
   final ValueChanged<AppThemeMode>? onThemeChanged;
@@ -56,6 +64,12 @@ class DesktopWindowFrame extends StatelessWidget {
     this.activeSiteIcon,
     this.activeSiteHeaders,
     this.configSourceMenu,
+    this.configIconTrigger,
+    this.overflowMenuTrigger,
+    this.isSettingsPage = false,
+    this.searchExpanded = false,
+    this.onCloseSearch,
+    this.floatingBottomBar,
     this.onSettingsPressed,
     this.themeMode,
     this.onThemeChanged,
@@ -88,6 +102,14 @@ class DesktopWindowFrame extends StatelessWidget {
           .dependOnInheritedWidgetOfExactType<_DetailBackScope>()
           ?.originInset ??
       0;
+
+  /// Extra bottom scroll padding so scrollable pages clear the floating bottom capsule.
+  static double bottomDockInsetOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<_BottomDockScope>()
+          ?.inset ??
+      0;
+
   Widget _titleBar(VoidCallback? detailBack, ArtworkTitleBarSample? regions) => DesktopTitleBar(
     key: const ValueKey('desktop-title-bar'),
     onDetailBack: detailBack,
@@ -96,6 +118,11 @@ class DesktopWindowFrame extends StatelessWidget {
     activeSiteIcon: activeSiteIcon,
     activeSiteHeaders: activeSiteHeaders,
     configSourceMenu: configSourceMenu,
+    configIconTrigger: configIconTrigger,
+    overflowMenuTrigger: overflowMenuTrigger,
+    isSettingsPage: isSettingsPage,
+    searchExpanded: searchExpanded,
+    onCloseSearch: onCloseSearch,
     onSettingsPressed: onSettingsPressed,
     themeMode: themeMode,
     onThemeChanged: onThemeChanged,
@@ -167,16 +194,35 @@ class DesktopWindowFrame extends StatelessWidget {
                               : height,
                         ),
                         Expanded(
-                          child: _DetailBackScope(
-                            active: detailBack != null,
-                            originInset: detailBack != null && !contentUnderlay
-                                ? height
-                                : 0,
-                            child: child,
+                          child: _BottomDockScope(
+                            inset:
+                                !hideTitleBar &&
+                                        detailBack == null &&
+                                        floatingBottomBar != null
+                                    ? kIosFloatingDockHeight +
+                                          MediaQuery.paddingOf(context).bottom
+                                    : 0,
+                            child: _DetailBackScope(
+                              active: detailBack != null,
+                              originInset:
+                                  detailBack != null && !contentUnderlay
+                                      ? height
+                                      : 0,
+                              child: child,
+                            ),
                           ),
                         ),
                       ],
                     ),
+                    if (!hideTitleBar &&
+                        detailBack == null &&
+                        floatingBottomBar != null)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: floatingBottomBar!,
+                      ),
                     Positioned.fill(
                       child: Visibility(
                         visible: !hideTitleBar,
@@ -215,8 +261,18 @@ class DesktopWindowFrame extends StatelessWidget {
         ),
       ),
     );
-    return context.isGlass ? GlassScene(child: frame) : frame;
+    final wrapped = IosGlassMotion(child: frame);
+    return context.isGlass ? GlassScene(child: wrapped) : wrapped;
   }
+}
+
+class _BottomDockScope extends InheritedWidget {
+  const _BottomDockScope({required this.inset, required super.child});
+  final double inset;
+
+  @override
+  bool updateShouldNotify(_BottomDockScope oldWidget) =>
+      inset != oldWidget.inset;
 }
 
 /// 正文只在窗口没有接管返回时显示自己的按钮，独立弹窗仍可退出。

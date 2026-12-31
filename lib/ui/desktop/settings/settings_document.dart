@@ -370,7 +370,12 @@ class _SettingsDocumentState extends State<_SettingsDocument> {
                   final start = _offsetOf(widget.sections.keys.last) ?? end;
                   final viewport = constraints.viewportMainAxisExtent;
                   final gap = (viewport - (end - start)).clamp(0.0, viewport);
-                  return SliverToBoxAdapter(child: SizedBox(height: gap));
+                  return SliverToBoxAdapter(
+                    child: SizedBox(
+                      height:
+                          gap + DesktopWindowFrame.bottomDockInsetOf(context),
+                    ),
+                  );
                 },
               ),
             ],

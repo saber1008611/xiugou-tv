@@ -122,6 +122,34 @@ class _AppearancePanelState extends State<AppearancePanel> {
     }
   }
 
+  Future<void> _chooseGlassEffectMode(GlassEffectMode mode) async {
+    final current = widget.settingsRepository.appearancePreferences;
+    if (current.glassEffectMode == mode) return;
+    try {
+      await widget.settingsRepository.updateAppearancePreferences(
+        current.withGlassEffectMode(mode),
+      );
+    } on DataRestorePendingRestartException catch (error) {
+      _setMessage(error.message, isError: true);
+    } catch (_) {
+      _setMessage('毛玻璃设置保存失败，请重试', isError: true);
+    }
+  }
+
+  Future<void> _chooseNavBarAlignment(NavBarAlignment alignment) async {
+    final current = widget.settingsRepository.appearancePreferences;
+    if (current.navBarAlignment == alignment) return;
+    try {
+      await widget.settingsRepository.updateAppearancePreferences(
+        current.withNavBarAlignment(alignment),
+      );
+    } on DataRestorePendingRestartException catch (error) {
+      _setMessage(error.message, isError: true);
+    } catch (_) {
+      _setMessage('底栏位置保存失败，请重试', isError: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return _PanelScaffold(
@@ -143,6 +171,12 @@ class _AppearancePanelState extends State<AppearancePanel> {
                 _ThemeCard(
                   value: preferences.themeMode,
                   onChanged: _chooseTheme,
+                ),
+                _IosAppearanceOptionsCard(
+                  glassMode: preferences.glassEffectMode,
+                  navBarAlignment: preferences.navBarAlignment,
+                  onGlassChanged: _chooseGlassEffectMode,
+                  onNavBarAlignmentChanged: _chooseNavBarAlignment,
                 ),
                 CustomThemeSettingsCard(settingsRepository: widget.settingsRepository),
                 _WallpaperCard(
@@ -635,6 +669,59 @@ class _ThemeCard extends StatelessWidget {
               ],
             );
           },
+        ),
+      ],
+    );
+  }
+}
+
+class _IosAppearanceOptionsCard extends StatelessWidget {
+  const _IosAppearanceOptionsCard({
+    required this.glassMode,
+    required this.navBarAlignment,
+    required this.onGlassChanged,
+    required this.onNavBarAlignmentChanged,
+  });
+
+  final GlassEffectMode glassMode;
+  final NavBarAlignment navBarAlignment;
+  final ValueChanged<GlassEffectMode> onGlassChanged;
+  final ValueChanged<NavBarAlignment> onNavBarAlignmentChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsGroup(
+      title: '毛玻璃与底栏',
+      searchLabels: const ['毛玻璃', '高透', '半透', '关闭', '底部导航栏', '靠左', '居中', '靠右'],
+      searchDescription: '调整悬浮毛玻璃效果与底部胶囊导航栏水平位置',
+      children: [
+        SettingsRow(
+          title: '毛玻璃效果',
+          description: '默认半透（零模糊 GPU 开销）；高透在滚动时自动降级防掉帧；关闭为纯色卡片。',
+          trailing: IosSegmentedControl<GlassEffectMode>(
+            key: const ValueKey('appearance-glass-mode'),
+            value: glassMode,
+            options: const [
+              (value: GlassEffectMode.clear, label: '高透'),
+              (value: GlassEffectMode.semi, label: '半透'),
+              (value: GlassEffectMode.off, label: '关闭'),
+            ],
+            onChanged: onGlassChanged,
+          ),
+        ),
+        SettingsRow(
+          title: '底部导航栏位置',
+          description: '调整底部悬浮胶囊导航栏的水平对齐位置，即时生效。',
+          trailing: IosSegmentedControl<NavBarAlignment>(
+            key: const ValueKey('appearance-dock-alignment'),
+            value: navBarAlignment,
+            options: const [
+              (value: NavBarAlignment.left, label: '靠左'),
+              (value: NavBarAlignment.center, label: '居中'),
+              (value: NavBarAlignment.right, label: '靠右'),
+            ],
+            onChanged: onNavBarAlignmentChanged,
+          ),
         ),
       ],
     );

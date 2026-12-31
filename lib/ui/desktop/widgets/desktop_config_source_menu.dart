@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -11,8 +12,10 @@ import '../../../core/config/config_repository.dart';
 import '../../../core/config/config_source_switcher.dart';
 import '../../../core/config/models/config_source_summary.dart';
 import '../../../core/net/site_icon_url.dart';
+import '../../../core/settings/models/appearance_preferences.dart';
 import '../../../core/settings/models/config_source_entry.dart';
 import '../../theme/app_palette.dart';
+import '../../theme/ios_glass.dart';
 import '../../theme/liquid_glass.dart';
 import '../../theme/app_tokens.dart';
 import '../player/live_source_picker.dart' show LiveSourceNav, LiveSourceOption;
@@ -66,6 +69,12 @@ class EmbySourceNav {
   final VoidCallback onManage;
 }
 
+enum SourceMenuDisplayMode {
+  legacyCapsule,
+  configIconOnly,
+  overflowMoreButton,
+}
+
 class DesktopConfigSourceMenu extends StatefulWidget {
   const DesktopConfigSourceMenu({
     super.key,
@@ -75,6 +84,7 @@ class DesktopConfigSourceMenu extends StatefulWidget {
     required this.playbackActive,
     required this.onSelect,
     required this.onManage,
+    this.displayMode = SourceMenuDisplayMode.legacyCapsule,
     this.overArtwork = false,
     this.siteName,
     this.siteIcon,
@@ -86,11 +96,17 @@ class DesktopConfigSourceMenu extends StatefulWidget {
     this.onRefreshContent,
     this.onReloadConfig,
     this.onDefaultHome,
+    this.isLiveActive = false,
+    this.onOpenLive,
+    this.onPush,
+    this.themeMode,
+    this.onThemeChanged,
   });
   final ConfigSourceSummary summary;
   final List<ConfigSourceEntry> entries;
   final bool busy;
   final bool playbackActive;
+  final SourceMenuDisplayMode displayMode;
   final bool overArtwork;
   final DesktopConfigSelection onSelect;
   final VoidCallback onManage;
@@ -108,6 +124,11 @@ class DesktopConfigSourceMenu extends StatefulWidget {
   /// 重新加载主配置；无可重新加载的来源时不提供此动作。
   final VoidCallback? onReloadConfig;
   final VoidCallback? onDefaultHome;
+  final bool isLiveActive;
+  final VoidCallback? onOpenLive;
+  final VoidCallback? onPush;
+  final AppThemeMode? themeMode;
+  final ValueChanged<AppThemeMode>? onThemeChanged;
 
   bool get _unified =>
       siteName != null ||
@@ -196,6 +217,8 @@ class _DesktopConfigSourceMenuState extends State<DesktopConfigSourceMenu> {
           hostMounted: () => mounted,
           sourceTypes: _sourceTypes,
           anchor: anchor,
+          startInConfigs:
+              widget.displayMode == SourceMenuDisplayMode.configIconOnly,
         ),
       ),
     );
@@ -363,22 +386,24 @@ class _SourceMenuPanel extends StatefulWidget {
     required this.hostMounted,
     required this.sourceTypes,
     required this.anchor,
+    this.startInConfigs = false,
   });
 
   final ValueNotifier<DesktopConfigSourceMenu> host;
   final bool Function() hostMounted;
   final Map<String, bool> sourceTypes;
   final Offset anchor;
+  final bool startInConfigs;
 
   @override
   State<_SourceMenuPanel> createState() => _SourceMenuPanelState();
 }
 
 class _SourceMenuPanelState extends State<_SourceMenuPanel> {
-  static const _columnWidth = 264.0;
+  static const _columnWidth = 276.0;
   static const _columnGap = 8.0;
   final _focus = FocusNode(debugLabel: '源菜单');
-  bool _configsOpen = false;
+  late bool _configsOpen = widget.startInConfigs;
   bool _liveOpen = false;
   bool _embyOpen = false;
   bool _switchingLive = false;
@@ -388,8 +413,16 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
   int? _rootFocus;
 
   DesktopConfigSourceMenu get _host => widget.host.value;
+  bool get _isOverflow =>
+      _host.displayMode == SourceMenuDisplayMode.overflowMoreButton;
+  bool get _isConfigOnly =>
+      _host.displayMode == SourceMenuDisplayMode.configIconOnly;
   bool get _atHub =>
-      _host._unified && !_configsOpen && !_liveOpen && !_embyOpen;
+      (_host._unified || _isOverflow) &&
+      !_isConfigOnly &&
+      !_configsOpen &&
+      !_liveOpen &&
+      !_embyOpen;
   @override
   void initState() {
     super.initState();
@@ -778,6 +811,65 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
       };
     }
 
+    if (_isOverflow) {
+      final isDark = switch (_host.themeMode ?? AppThemeMode.system) {
+        AppThemeMode.dark => true,
+        AppThemeMode.light => false,
+        AppThemeMode.system =>
+          MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+      };
+      final nextTheme = isDark ? AppThemeMode.light : AppThemeMode.dark;
+      final emby = _host.embySourceNav;
+      return [
+        if (_host.onOpenLive case final openLive?)
+          _MenuRow(
+            '直播',
+            icon: CupertinoIcons.tv,
+            current: _host.isLiveActive,
+            onTap: action(openLive),
+          ),
+        if (emby != null)
+          _MenuRow(
+            'Emby 媒体库',
+            detail: emby.active ? '当前 · ${emby.label}' : emby.label,
+            icon: CupertinoIcons.film,
+            submenu: true,
+            branch: _embyOpen,
+            onTap: locked
+                ? null
+                : _embyOpen
+                ? _showHub
+                : _showEmby,
+          ),
+        if (_host.onPush case final push?)
+          _MenuRow(
+            '直链推送',
+            icon: CupertinoIcons.paperplane,
+            onTap: action(push),
+          ),
+        if (_host.onRefreshContent case final refresh?)
+          _MenuRow(
+            '刷新站源内容',
+            icon: CupertinoIcons.refresh,
+            divider: true,
+            onTap: action(refresh),
+          ),
+        if (_host.onThemeChanged case final onThemeChanged?)
+          _MenuRow(
+            isDark ? '切换浅色' : '切换深色',
+            detail: isDark ? '深色' : '浅色',
+            icon: isDark ? CupertinoIcons.sun_max : CupertinoIcons.moon,
+            divider: _host.onRefreshContent == null,
+            onTap: locked
+                ? null
+                : () {
+                    _close();
+                    onThemeChanged(nextTheme);
+                  },
+          ),
+      ];
+    }
+
     return [
       _MenuRow(
         '主配置',
@@ -891,7 +983,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
     }
 
     return [
-      if (_host._unified)
+      if (_host._unified && !_isConfigOnly)
         _MenuRow(
           '返回源菜单',
           icon: Icons.arrow_back_rounded,
@@ -966,7 +1058,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
       : readableConfigLabel(entry.name);
 
   String _heading(int depth) => switch (depth) {
-    -2 => '源',
+    -2 => _isOverflow ? '更多' : '源',
     -1 => '主配置',
     0 => '仓库',
     _ => '第 ${depth + 1} 层仓库',
@@ -1060,6 +1152,8 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
 
               final showHub =
                   _host._unified &&
+                  !_isConfigOnly &&
+                  !_isOverflow &&
                   depth != -2 &&
                   (depth == -1 &&
                           constraints.maxWidth >=
@@ -1114,18 +1208,12 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
                         key: column.key,
                         width: math.min(_columnWidth, constraints.maxWidth),
                         height: math.min(constraints.maxHeight, column.height),
-                        child: Material(
-                          color: palette.pop,
-                          surfaceTintColor: Colors.transparent,
-                          shadowColor: AppShadows.level2(
-                            theme.brightness,
-                          ).first.color,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(context.isGlass ? 25 : AppRadii.md),
-                            side: BorderSide(color: palette.line),
-                          ),
-                          elevation: theme.popupMenuTheme.elevation ?? 3,
-                          clipBehavior: Clip.antiAlias,
+                        child: IosGlassSurface(
+                          radius: BorderRadius.circular(18),
+                          blur: true,
+                          elevated: true,
+                          floating: true,
+                          pop: true,
                           child: column,
                         ),
                       ),
@@ -1203,8 +1291,8 @@ class _MenuColumn extends StatefulWidget {
     this.feedback,
   });
 
-  static const _rowHeight = 36.0;
-  static const _headingHeight = 32.0;
+  static const _rowHeight = 44.0;
+  static const _headingHeight = 34.0;
   static const _feedbackHeight = 56.0;
 
   final String heading;
@@ -1409,6 +1497,7 @@ class _MenuRow {
                   const SizedBox(width: AppSpacing.sm),
                 ],
                 Expanded(
+                  flex: 3,
                   child: Text(
                     label,
                     maxLines: 1,
@@ -1426,6 +1515,7 @@ class _MenuRow {
                 if (detail case final value?) ...[
                   const SizedBox(width: AppSpacing.sm),
                   Flexible(
+                    flex: 2,
                     child: Text(
                       value,
                       maxLines: 1,
@@ -1458,9 +1548,9 @@ class _MenuRow {
                     dimension: 16,
                     child: branch || sourceType == true || submenu
                         ? Icon(
-                            Icons.chevron_right_rounded,
-                            size: 16,
-                            color: palette.selectionInk,
+                            CupertinoIcons.chevron_right,
+                            size: 14,
+                            color: palette.t3,
                           )
                         : null,
                   ),

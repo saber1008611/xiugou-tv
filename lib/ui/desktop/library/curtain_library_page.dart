@@ -24,6 +24,7 @@ import '../dialogs/app_dialog.dart';
 import '../dialogs/history_sections.dart';
 import '../dialogs/live_channel_logo.dart';
 import '../widgets/app_message.dart';
+import '../widgets/desktop_window_frame.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/horizontal_scroll_area.dart';
 import '../widgets/playing_marker.dart';
@@ -605,7 +606,11 @@ class CurtainLibraryPageState extends State<CurtainLibraryPage> {
                                 ),
                                 child: Padding(
                                   padding: EdgeInsets.only(
-                                    bottom: glass != null ? 54 : 40,
+                                    bottom:
+                                        (glass != null ? 54 : 40) +
+                                        DesktopWindowFrame.bottomDockInsetOf(
+                                          context,
+                                        ),
                                   ),
                                   child: _LibraryFavorites(
                                     glass: glass,

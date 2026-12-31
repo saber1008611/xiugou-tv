@@ -137,10 +137,10 @@ class _SiteSelectorDialogState extends State<SiteSelectorDialog> {
     final viewport = MediaQuery.sizeOf(context);
     final top = (anchor?.bottom ?? 0) + AppSpacing.sm;
     final width = anchor == null
-        ? 480.0
+        ? math.min(480.0, viewport.width - 32)
         : math.min(340.0, viewport.width - 2 * AppSpacing.sm);
     final height = anchor == null
-        ? 440.0
+        ? math.min(440.0, viewport.height - 64)
         : math
               .min(
                 viewport.height - top - AppSpacing.sm,

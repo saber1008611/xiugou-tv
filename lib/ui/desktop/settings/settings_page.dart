@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'dart:async';
 import 'dart:io';
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show
@@ -38,8 +39,10 @@ import '../../../core/player/external_player_launcher.dart';
 import '../../../core/settings/models/external_player_settings.dart';
 import '../../theme/app_icon_assets.dart';
 import '../../theme/app_palette.dart';
+import '../../theme/ios_glass.dart';
 import '../../theme/liquid_glass.dart';
 import '../widgets/app_message.dart';
+import '../widgets/desktop_window_frame.dart';
 import '../widgets/qr_code_view.dart';
 import '../dialogs/app_dialog.dart';
 import '../widgets/focus_ring.dart';
@@ -254,6 +257,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final _searchFocus = FocusNode(debugLabel: 'Settings: search');
   final _resultFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
   final _searchIndex = SettingsSearchIndex();
+  bool _compactDetailOpen = false;
   late final _searchChanges = Listenable.merge([
     _searchController,
     _searchIndex,
@@ -468,69 +472,130 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _buildLayout() => LayoutBuilder(
     builder: (context, constraints) {
       final glass = context.isGlass;
-      final compact = glass ? constraints.maxWidth <= 760 : constraints.maxWidth < 700;
+      final compact = constraints.maxWidth < 760;
       final sections = _sections;
+      final showCompactIndex =
+          compact && !_compactDetailOpen && !_showAbout;
       final layout = Flex(
         direction: compact ? Axis.vertical : Axis.horizontal,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FocusTraversalOrder(
-            order: const NumericFocusOrder(0),
-            child: FocusTraversalGroup(
-              policy: WidgetOrderTraversalPolicy(),
-              child: ValueListenableBuilder<SettingsSection>(
-                valueListenable: _active,
-                builder: (_, active, _) =>
-                    _buildNavigation(compact, sections, active),
+          if (!compact)
+            FocusTraversalOrder(
+              order: const NumericFocusOrder(0),
+              child: FocusTraversalGroup(
+                policy: WidgetOrderTraversalPolicy(),
+                child: ValueListenableBuilder<SettingsSection>(
+                  valueListenable: _active,
+                  builder: (_, active, _) =>
+                      _buildNavigation(false, sections, active),
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      // Keep the scroll position and editors while showing About.
-                      Offstage(
-                        offstage: _showAbout,
-                        child: ExcludeFocus(
-                          excluding: _showAbout,
-                          child: TickerMode(
-                            enabled: widget.visible && !_showAbout,
-                            child: _SettingsDocument(
-                              key: _document,
-                              compact: compact,
-                              visible: widget.visible && !_showAbout,
-                              initialSection: _requestedDocumentSection,
-                              openRequestId: widget.openRequestId,
-                              onAllSectionsMounted: () {
-                                if (!_aboutMounted && mounted) {
-                                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                                    if (!_aboutMounted && mounted) {
-                                      setState(() => _aboutMounted = true);
-                                    }
-                                  });
-                                }
-                              },
-                              sections: {
-                                for (final section in sections)
-                                  section: SettingsSearchScope(
-                                    index: _searchIndex,
-                                    section: section,
-                                    child: _buildSection(context, section),
-                                  ),
-                              },
-                              active: _active,
-                              onSectionChanged: widget.onSectionChanged,
-                            ),
+          if (showCompactIndex)
+            Expanded(child: _buildCompactIosMenu(sections))
+          else
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (compact)
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            width: 0.5,
+                            color: context.palette.line,
                           ),
                         ),
                       ),
-                      if (_aboutMounted)
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 6, 16, 6),
+                        child: Row(
+                          children: [
+                            TextButton.icon(
+                              key: const ValueKey('settings-compact-back'),
+                              onPressed: () {
+                                setState(() {
+                                  _showAbout = false;
+                                  _compactDetailOpen = false;
+                                });
+                              },
+                              icon: const Icon(CupertinoIcons.back, size: 18),
+                              label: const Text('设置'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: context.palette.ink,
+                                minimumSize: const Size(0, 36),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                _showAbout
+                                    ? '关于'
+                                    : _sectionNames[_availableSection(
+                                          _active.value,
+                                        )] ??
+                                        '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: AppType.title,
+                                  fontWeight: FontWeight.w600,
+                                  color: context.palette.t1,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // Keep the scroll position and editors while showing About.
                         Offstage(
+                          offstage: _showAbout,
+                          child: ExcludeFocus(
+                            excluding: _showAbout,
+                            child: TickerMode(
+                              enabled: widget.visible && !_showAbout,
+                              child: _SettingsDocument(
+                                key: _document,
+                                compact: compact,
+                                visible: widget.visible && !_showAbout,
+                                initialSection: _requestedDocumentSection,
+                                openRequestId: widget.openRequestId,
+                                onAllSectionsMounted: () {
+                                  if (!_aboutMounted && mounted) {
+                                    WidgetsBinding.instance
+                                        .addPostFrameCallback((_) {
+                                      if (!_aboutMounted && mounted) {
+                                        setState(() => _aboutMounted = true);
+                                      }
+                                    });
+                                  }
+                                },
+                                sections: {
+                                  for (final section in sections)
+                                    section: SettingsSearchScope(
+                                      index: _searchIndex,
+                                      section: section,
+                                      child: _buildSection(context, section),
+                                    ),
+                                },
+                                active: _active,
+                                onSectionChanged: widget.onSectionChanged,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (_aboutMounted)
+                          Offstage(
                           offstage: !_showAbout,
                           child: ExcludeFocus(
                             excluding: !_showAbout,
@@ -729,21 +794,6 @@ class _SettingsPageState extends State<SettingsPage> {
     borderSide: BorderSide(color: color),
   );
 
-  Widget _glassSaveHint(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 11, 4, 2),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(Icons.check_rounded, size: 14, color: context.palette.ink),
-        const SizedBox(width: 6),
-        Text(
-          '修改后自动保存',
-          style: TextStyle(fontSize: 12, color: context.palette.t3),
-        ),
-      ],
-    ),
-  );
-
   Widget _buildSearchField(
     List<SettingsSection> sections, {
     required bool compact,
@@ -873,17 +923,106 @@ class _SettingsPageState extends State<SettingsPage> {
     },
   );
 
-  Map<SettingsSection, IconData> get _sectionIcons => {
-    SettingsSection.configSources: context.isGlass ? Icons.folder_outlined : Icons.cloud_outlined,
-    SettingsSection.liveSources: Icons.live_tv_rounded,
-    SettingsSection.emby: Icons.video_library_outlined,
-    SettingsSection.cloudAccounts: Icons.cloud_done_outlined,
-    SettingsSection.general: Icons.tune_rounded,
-    SettingsSection.appearance: context.isGlass ? Icons.nightlight_outlined : Icons.image_outlined,
-    SettingsSection.player: context.isGlass ? Icons.play_arrow_rounded : Icons.memory_rounded,
-    SettingsSection.shortcuts: Icons.keyboard_outlined,
-    SettingsSection.about: Icons.info_outline_rounded,
+  static const _sectionBadgeColors = {
+    SettingsSection.configSources: Color(0xFF007AFF),
+    SettingsSection.liveSources: Color(0xFFFF3B30),
+    SettingsSection.emby: Color(0xFFAF52DE),
+    SettingsSection.cloudAccounts: Color(0xFF32ADE6),
+    SettingsSection.general: Color(0xFF8E8E93),
+    SettingsSection.appearance: Color(0xFF5856D6),
+    SettingsSection.player: Color(0xFFFF9500),
+    SettingsSection.shortcuts: Color(0xFF00C7BE),
+    SettingsSection.about: Color(0xFF34C759),
   };
+
+  Map<SettingsSection, IconData> get _sectionIcons => const {
+    SettingsSection.configSources: CupertinoIcons.square_stack_3d_up_fill,
+    SettingsSection.liveSources: CupertinoIcons.tv_fill,
+    SettingsSection.emby: CupertinoIcons.film_fill,
+    SettingsSection.cloudAccounts: CupertinoIcons.cloud_fill,
+    SettingsSection.general: CupertinoIcons.slider_horizontal_3,
+    SettingsSection.appearance: CupertinoIcons.paintbrush_fill,
+    SettingsSection.player: CupertinoIcons.play_circle_fill,
+    SettingsSection.shortcuts: CupertinoIcons.keyboard,
+    SettingsSection.about: CupertinoIcons.info_circle_fill,
+  };
+
+  Widget _buildCompactIosMenu(List<SettingsSection> sections) {
+    final p = context.palette;
+    final hasQuery = _searchController.text.trim().isNotEmpty;
+    final sourceSections = [
+      for (final s in sections)
+        if (s == SettingsSection.configSources ||
+            s == SettingsSection.liveSources ||
+            s == SettingsSection.emby ||
+            s == SettingsSection.cloudAccounts)
+          s,
+    ];
+    final appSections = [
+      for (final s in sections)
+        if (!sourceSections.contains(s)) s,
+    ];
+
+    Widget groupedCard(List<SettingsSection> items) => DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.s1,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(width: 0.5, color: p.line),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Column(
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0)
+                Divider(height: 0.5, thickness: 0.5, indent: 56, color: p.line),
+              _IosMenuListTile(
+                key: ValueKey('settings-ios-row:${items[i].name}'),
+                label: _sectionNames[items[i]]!,
+                icon: _sectionIcons[items[i]]!,
+                badgeColor: _sectionBadgeColors[items[i]]!,
+                onTap: () {
+                  setState(() => _compactDetailOpen = true);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _selectSection(items[i]);
+                  });
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        24 + DesktopWindowFrame.bottomDockInsetOf(context),
+      ),
+      children: [
+        _buildSearchField(sections, compact: true),
+        const SizedBox(height: 18),
+        if (hasQuery)
+          ListenableBuilder(
+            listenable: _searchIndex,
+            builder: (_, _) => _buildSearchResults(sections, compact: true),
+          )
+        else ...[
+          if (sourceSections.isNotEmpty) ...[
+            groupedCard(sourceSections),
+            const SizedBox(height: 20),
+          ],
+          if (appSections.isNotEmpty) ...[
+            groupedCard(appSections),
+            const SizedBox(height: 20),
+          ],
+          groupedCard(const [SettingsSection.about]),
+        ],
+      ],
+    );
+  }
 
   Widget _buildNavigation(
     bool compact,
@@ -959,112 +1098,69 @@ class _SettingsPageState extends State<SettingsPage> {
         final hasQuery = _searchController.text.trim().isNotEmpty;
         return Container(
           key: const ValueKey('settings-navigation'),
-          width: glass ? 206 : 200,
-          padding: glass
-              ? EdgeInsets.fromLTRB(10, short ? 4 : 13, 10, short ? 4 : 9)
-              : null,
-          decoration: glass ? GlassTokens.decoration(context, radius: 25) : BoxDecoration(
-            border: Border(right: BorderSide(color: context.palette.line)),
+          width: 244,
+          padding: EdgeInsets.fromLTRB(
+            12,
+            short ? 6 : 14,
+            12,
+            DesktopWindowFrame.bottomDockInsetOf(context) + 8,
+          ),
+          decoration: BoxDecoration(
+            color: context.palette.bg,
+            border: Border(
+              right: BorderSide(width: 0.5, color: context.palette.line),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!widget.hasWindowBack)
-                Padding(
-                  padding: glass ? EdgeInsets.zero : const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.lg,
-                    AppSpacing.md,
-                    0,
-                  ),
-                  child: Align(alignment: Alignment.centerLeft, child: back),
-                ),
-              Padding(
-                padding: glass ? EdgeInsets.zero : const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  0,
-                ),
-                child: _buildSearchField(sections, compact: false),
-              ),
+                Align(alignment: Alignment.centerLeft, child: back),
+              _buildSearchField(sections, compact: false),
+              const SizedBox(height: 12),
               Expanded(
-                child: Padding(
-                  padding: glass ? EdgeInsets.symmetric(vertical: short ? 4 : 10) : const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.sm,
-                    AppSpacing.md,
-                    AppSpacing.xl,
-                  ),
-                  child: hasQuery
-                      ? ListenableBuilder(
-                          listenable: _searchIndex,
-                          builder: (_, _) => _buildSearchResults(sections, compact: false),
-                        )
-                      : SingleChildScrollView(
-                          key: const ValueKey('settings-section-scroll'),
-                          primary: false,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (final section in sections) ...[
-                                if (section != sections.first)
-                                  SizedBox(height: glass ? 5 : AppSpacing.xs),
-                                _SectionTab(
-                                  key: ValueKey(
-                                    'settings-section:${section.name}',
-                                  ),
-                                  label: _sectionNames[section]!,
-                                  icon: _sectionIcons[section]!,
-                                  selected: !_showAbout && active == section,
-                                  onTap: () => _selectSection(section),
+                child: hasQuery
+                    ? ListenableBuilder(
+                        listenable: _searchIndex,
+                        builder: (_, _) =>
+                            _buildSearchResults(sections, compact: false),
+                      )
+                    : SingleChildScrollView(
+                        key: const ValueKey('settings-section-scroll'),
+                        primary: false,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final section in sections) ...[
+                              if (section != sections.first)
+                                const SizedBox(height: 3),
+                              _SectionTab(
+                                key: ValueKey(
+                                  'settings-section:${section.name}',
                                 ),
-                              ],
+                                label: _sectionNames[section]!,
+                                icon: _sectionIcons[section]!,
+                                badgeColor: _sectionBadgeColors[section]!,
+                                selected: !_showAbout && active == section,
+                                onTap: () => _selectSection(section),
+                              ),
                             ],
-                          ),
+                          ],
                         ),
-                ),
-              ),
-              if (!hasQuery)
-                Padding(
-                  padding: glass ? EdgeInsets.only(bottom: short ? 0 : 10) : const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.sm,
-                    AppSpacing.md,
-                    AppSpacing.lg,
-                  ),
-                  child: _SectionTab(
-                    key: const ValueKey('settings-section:about'),
-                    label: _sectionNames[SettingsSection.about]!,
-                    icon: _sectionIcons[SettingsSection.about]!,
-                    selected: _showAbout,
-                    onTap: () => _selectSection(SettingsSection.about),
-                    focusNode: _aboutEntry,
-                  ),
-                ),
-              if (glass && !short)
-                _glassSaveHint(context)
-              else if (!glass)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 12, 24),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: context.palette.line),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 0, 0),
-                    child: Text(
-                      '修改后自动保存',
-                      style: TextStyle(
-                        fontSize: AppType.caption,
-                        color: context.palette.t3,
                       ),
-                    ),
-                  ),
-                ),
               ),
+              if (!hasQuery) ...[
+                const SizedBox(height: 6),
+                _SectionTab(
+                  key: const ValueKey('settings-section:about'),
+                  label: _sectionNames[SettingsSection.about]!,
+                  icon: _sectionIcons[SettingsSection.about]!,
+                  badgeColor: _sectionBadgeColors[SettingsSection.about]!,
+                  selected: _showAbout,
+                  onTap: () => _selectSection(SettingsSection.about),
+                  focusNode: _aboutEntry,
+                ),
+              ],
             ],
           ),
         );
@@ -1080,6 +1176,7 @@ class _SectionTab extends StatefulWidget {
     required this.icon,
     required this.selected,
     required this.onTap,
+    this.badgeColor,
     this.focusNode,
     this.detail,
   });
@@ -1087,6 +1184,7 @@ class _SectionTab extends StatefulWidget {
   final String label;
   final String? detail;
   final IconData icon;
+  final Color? badgeColor;
   final bool selected;
   final VoidCallback onTap;
   final FocusNode? focusNode;
@@ -1101,12 +1199,12 @@ class _SectionTabState extends State<_SectionTab> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final glass = context.isGlass;
-    final radius = BorderRadius.circular(glass ? 16 : AppRadii.sm);
-    final selected = glass && widget.selected;
+    final radius = BorderRadius.circular(12);
+    final selected = widget.selected;
+    final badgeColor = widget.badgeColor ?? p.ink;
     return Semantics(
       button: true,
-      selected: widget.selected,
+      selected: selected,
       child: FocusRing(
         focusNode: widget.focusNode,
         onTap: widget.onTap,
@@ -1117,8 +1215,10 @@ class _SectionTabState extends State<_SectionTab> {
           onExit: (_) => setState(() => _hovered = false),
           child: Material(
             animationDuration: Duration.zero,
-            color: _hovered && !selected
-                ? (glass ? GlassTokens.wash(context) : p.s2)
+            color: selected
+                ? p.wash
+                : _hovered
+                ? p.s2
                 : Colors.transparent,
             borderRadius: radius,
             child: InkWell(
@@ -1127,65 +1227,117 @@ class _SectionTabState extends State<_SectionTab> {
               hoverColor: Colors.transparent,
               splashFactory: NoSplash.splashFactory,
               onTap: widget.onTap,
-              child: Stack(
-                children: [
-                  if (selected)
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: GlassTokens.decoration(context, radius: 16, selected: true),
-                      ),
-                    ),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: glass ? 43 : 40),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.sm,
-                        horizontal: AppSpacing.md,
-                      ),
-                      child: Row(
-                        children: [
-                          ExcludeSemantics(
-                            child: Icon(
-                              widget.icon,
-                              size: glass ? 18 : 14,
-                              color: widget.selected ? p.ink : p.t3,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  widget.label,
-                                  style: TextStyle(
-                                    fontSize: AppType.body,
-                                    color: selected
-                                        ? p.ink
-                                        : widget.selected || _hovered
-                                        ? p.t1
-                                        : p.t2,
-                                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                                  ),
-                                ),
-                                if (widget.detail case final detail?)
-                                  Text(
-                                    detail,
-                                    style: TextStyle(
-                                      fontSize: AppType.caption,
-                                      color: p.t3,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 46),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 7,
+                    horizontal: 10,
                   ),
-                ],
+                  child: Row(
+                    children: [
+                      ExcludeSemantics(
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: badgeColor,
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            widget.icon,
+                            size: 16,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.label,
+                              style: TextStyle(
+                                fontSize: AppType.body,
+                                color: selected ? p.ink : p.t1,
+                                fontWeight: selected
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                            if (widget.detail case final detail?)
+                              Text(
+                                detail,
+                                style: TextStyle(
+                                  fontSize: AppType.caption,
+                                  color: p.t3,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _IosMenuListTile extends StatelessWidget {
+  const _IosMenuListTile({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.badgeColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color badgeColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          child: Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: badgeColor,
+                  borderRadius: BorderRadius.circular(7.5),
+                ),
+                alignment: Alignment.center,
+                child: Icon(icon, size: 17, color: Colors.white),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: AppType.body,
+                    fontWeight: FontWeight.w500,
+                    color: p.t1,
+                  ),
+                ),
+              ),
+              Icon(CupertinoIcons.chevron_right, size: 15, color: p.t3),
+            ],
           ),
         ),
       ),

@@ -5,12 +5,14 @@ import '../../core/settings/models/custom_theme_style.dart';
 import 'app_appearance.dart';
 import 'app_palette.dart';
 import 'app_tokens.dart';
+import 'ios_glass.dart';
 
 /// 适配 v1.2.0 d57c239 的 AppTheme；保留旧 Material 尺寸，字体跟随 AppType。
 ThemeData buildClassicAppTheme({
   required Brightness brightness,
   AppPalette? paletteOverride,
   CustomThemeStyle? style,
+  IosGlassStyle glassStyle = IosGlassStyle.semi,
 }) {
   final palette = style != null
       ? AppPalette.fromStyle(style, AppearanceProfile.classic, brightness)
@@ -112,6 +114,10 @@ ThemeData buildClassicAppTheme({
       }),
     ),
     tooltipTheme: const TooltipThemeData(exitDuration: Duration.zero),
-    extensions: [palette, const AppAppearance(AppearanceProfile.classic)],
+    extensions: [
+      palette,
+      const AppAppearance(AppearanceProfile.classic),
+      IosGlassTheme(glassStyle),
+    ],
   );
 }

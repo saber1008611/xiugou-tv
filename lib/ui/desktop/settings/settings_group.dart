@@ -45,7 +45,7 @@ class SettingsGroup extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.xs, 0, 0, AppSpacing.sm),
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 7),
         child: Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -61,7 +61,7 @@ class SettingsGroup extends StatelessWidget {
                 child: Text(
                   title,
                   style: TextStyle(
-                    fontSize: AppType.label,
+                    fontSize: AppType.caption,
                     fontWeight: FontWeight.w600,
                     color: context.palette.t3,
                   ),
@@ -75,33 +75,43 @@ class SettingsGroup extends StatelessWidget {
       DecoratedBox(
         decoration: BoxDecoration(
           color: context.palette.s1,
-          border: Border.all(color: context.palette.line),
-          borderRadius: BorderRadius.circular(AppRadii.md),
+          border: Border.all(width: 0.5, color: context.palette.line),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(1),
+          padding: const EdgeInsets.all(0.5),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var i = 0; i < children.length; i++) ...[
                 if (i > 0)
-                  Divider(height: 1, thickness: 1, color: context.palette.line),
+                  Divider(
+                    height: 0.5,
+                    thickness: 0.5,
+                    indent: 16,
+                    color: context.palette.line,
+                  ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: 10,
+                    horizontal: 16,
+                    vertical: 13,
                   ),
                   child: children[i],
                 ),
               ],
               if (note case final note?) ...[
                 if (children.isNotEmpty)
-                  Divider(height: 1, thickness: 1, color: context.palette.line),
+                  Divider(
+                    height: 0.5,
+                    thickness: 0.5,
+                    indent: 16,
+                    color: context.palette.line,
+                  ),
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    color: context.palette.s2,
+                    color: context.palette.s2.withValues(alpha: 0.55),
                     borderRadius: const BorderRadius.vertical(
-                      bottom: Radius.circular(AppRadii.md - 1),
+                      bottom: Radius.circular(15.5),
                     ),
                   ),
                   child: Padding(

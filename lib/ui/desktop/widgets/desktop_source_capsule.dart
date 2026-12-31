@@ -14,7 +14,113 @@ class _SourceCapsule extends StatelessWidget {
   final ValueChanged<BuildContext> onOpen;
 
   @override
-  Widget build(BuildContext context) => ArtworkForeground(builder: _build);
+  Widget build(BuildContext context) {
+    if (host.displayMode == SourceMenuDisplayMode.configIconOnly) {
+      return ArtworkForeground(builder: _buildConfigIcon);
+    }
+    if (host.displayMode == SourceMenuDisplayMode.overflowMoreButton) {
+      return ArtworkForeground(builder: _buildOverflowButton);
+    }
+    return ArtworkForeground(builder: _build);
+  }
+
+  Widget _buildConfigIcon(BuildContext context, ArtworkTitleBarStyle? ink) {
+    final palette = AppPalette.of(context);
+    final enabled = !host.busy && TitleBarControlScope.enabledOf(context);
+    final overArt = host.overArtwork;
+    final foreground = overArt ? Colors.white : palette.ink;
+    final description = '主配置：$configName';
+    final iconUrl = resolveSiteIconUrl(
+      host.summary.iconResolved ? host.summary.icon : host.summary.icon,
+    );
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      expanded: expanded,
+      label: description,
+      child: Tooltip(
+        message: description,
+        excludeFromSemantics: true,
+        child: Builder(
+          builder: (trigger) => SizedBox.square(
+            dimension: 38,
+            child: IosGlassSurface(
+              key: const ValueKey('top-config-icon-btn'),
+              radius: BorderRadius.circular(AppRadii.pill),
+              blur: true,
+              elevated: true,
+              floating: true,
+              overArtwork: overArt,
+              child: InkWell(
+                canRequestFocus: false,
+                customBorder: const CircleBorder(),
+                onTap: enabled ? () => onOpen(trigger) : null,
+                child: Center(
+                  child: iconUrl != null
+                      ? SiteSourceIcon(
+                          iconUrl: iconUrl,
+                          headers: host.siteHeaders,
+                          size: 18,
+                        )
+                      : Icon(
+                          CupertinoIcons.square_stack_3d_up_fill,
+                          size: 18,
+                          color: enabled
+                              ? foreground
+                              : foreground.withValues(alpha: .38),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOverflowButton(BuildContext context, ArtworkTitleBarStyle? ink) {
+    final palette = AppPalette.of(context);
+    final enabled = !host.busy && TitleBarControlScope.enabledOf(context);
+    final overArt = host.overArtwork;
+    final foreground = overArt ? Colors.white : palette.t1;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      expanded: expanded,
+      label: '更多菜单',
+      child: Tooltip(
+        message: '更多',
+        excludeFromSemantics: true,
+        child: Builder(
+          builder: (trigger) => SizedBox.square(
+            dimension: 38,
+            child: IosGlassSurface(
+              key: const ValueKey('top-overflow-menu-btn'),
+              radius: BorderRadius.circular(AppRadii.pill),
+              blur: true,
+              elevated: true,
+              floating: true,
+              overArtwork: overArt,
+              child: InkWell(
+                canRequestFocus: false,
+                customBorder: const CircleBorder(),
+                onTap: enabled ? () => onOpen(trigger) : null,
+                child: Center(
+                  child: Icon(
+                    CupertinoIcons.ellipsis,
+                    size: 19,
+                    color: enabled
+                        ? foreground
+                        : foreground.withValues(alpha: .38),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _build(BuildContext context, ArtworkTitleBarStyle? ink) {
     final emby = host.embySourceNav;

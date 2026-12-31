@@ -26,6 +26,7 @@ import '../dialogs/history_sections.dart' show formatPlaybackTime;
 import '../library/emby_tag.dart';
 import '../library/watch_artwork.dart';
 import '../widgets/desktop_title_bar.dart' show desktopTitleBarHeightOf;
+import '../widgets/desktop_window_frame.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/playing_marker.dart';
 
@@ -85,10 +86,14 @@ class NetflixHomeView extends StatelessWidget {
     this.onRetry,
     this.onHeroArtworkFrame,
     this.onTitleBarArtwork,
+    this.showHistoryRail = true,
+    this.quickCategories,
   });
 
   final Map<String, List<VodItem>> categoryItemsMap;
   final List<VodCategory> categories;
+  final bool showHistoryRail;
+  final List<VodCategory>? quickCategories;
 
   /// null 表示没有独立推荐接口，可取首个非空分类；空榜不伪装成有榜单数据。
   final List<VodItem>? billboardItems;
@@ -392,14 +397,66 @@ class NetflixHomeView extends StatelessWidget {
                         child: hero,
                       ),
               ),
-              SliverToBoxAdapter(
-                child: glass && hero != null
-                    ? Padding(
-                        padding: EdgeInsets.only(top: width >= 1600 ? 24 : 12),
-                        child: historyRail,
-                      )
-                    : historyRail,
-              ),
+              if (quickCategories != null && quickCategories!.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: hero != null ? 16 : 8,
+                      bottom: 4,
+                    ),
+                    child: SizedBox(
+                      height: 38,
+                      child: ListView.separated(
+                        padding: EdgeInsets.symmetric(horizontal: railGutter),
+                        scrollDirection: Axis.horizontal,
+                        itemCount: quickCategories!.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          final cat = quickCategories![index];
+                          final p = context.palette;
+                          return Semantics(
+                            button: true,
+                            child: Material(
+                              color: p.s1,
+                              shape: StadiumBorder(
+                                side: BorderSide(color: p.line, width: 0.5),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () => onCategoryTap(cat),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      cat.name,
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontSize: AppType.label,
+                                        fontWeight: FontWeight.w600,
+                                        color: p.t1,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              if (showHistoryRail && resumes.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: glass && hero != null
+                      ? Padding(
+                          padding: EdgeInsets.only(top: width >= 1600 ? 24 : 12),
+                          child: historyRail,
+                        )
+                      : historyRail,
+                ),
               if (hero == null && rows.isEmpty)
                 SliverToBoxAdapter(
                   child: CurtainStatusPanel(
@@ -473,7 +530,13 @@ class NetflixHomeView extends StatelessWidget {
                   );
                 },
               ),
-              SliverToBoxAdapter(child: SizedBox(height: glass ? 52 : 40)),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height:
+                      (glass ? 52 : 40) +
+                      DesktopWindowFrame.bottomDockInsetOf(context),
+                ),
+              ),
             ],
           );
           return ScrollConfiguration(
