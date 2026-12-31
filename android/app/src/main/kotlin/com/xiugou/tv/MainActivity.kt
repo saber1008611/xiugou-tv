@@ -1,5 +1,6 @@
 package com.xiugou.tv
 
+import android.content.res.Configuration
 import com.github.catvod.Init
 import com.github.catvod.Runtime as CatVodRuntime
 import com.xiugou.tv.fongmi.AndroidSpiderServer
@@ -12,6 +13,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var secretStore: AndroidSecretStore? = null
     private var exoBridge: FongMiExoPlaybackBridge? = null
+    private var systemBridge: AndroidSystemBridge? = null
     private var companionChannel: MethodChannel? = null
     private var fongMiEngine: FongMiEngine? = null
     private var spiderServer: AndroidSpiderServer? = null
@@ -24,6 +26,7 @@ class MainActivity : FlutterActivity() {
         Init.set(applicationContext)
         secretStore = AndroidSecretStore(flutterEngine.dartExecutor.binaryMessenger)
         exoBridge = FongMiExoPlaybackBridge(this, flutterEngine)
+        systemBridge = AndroidSystemBridge(this, flutterEngine.dartExecutor.binaryMessenger)
 
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, COMPANION_CHANNEL)
         companionChannel = channel
@@ -64,6 +67,19 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        systemBridge?.notifyPipChanged(isInPictureInPictureMode)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        systemBridge?.onUserLeaveHint()
+    }
+
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         companionChannel?.setMethodCallHandler(null)
         companionChannel = null
@@ -71,6 +87,8 @@ class MainActivity : FlutterActivity() {
         spiderServer = null
         fongMiEngine = null
         runCatching { FongMiSourceExtractors.exit() }
+        systemBridge?.dispose()
+        systemBridge = null
         exoBridge?.dispose()
         exoBridge = null
         secretStore?.dispose()

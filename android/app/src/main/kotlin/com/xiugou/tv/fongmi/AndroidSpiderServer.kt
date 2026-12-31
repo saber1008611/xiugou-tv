@@ -3,8 +3,11 @@ package com.xiugou.tv.fongmi
 import android.content.Context
 import android.util.Log
 import com.github.catvod.Proxy as CatVodProxy
+import com.github.catvod.bean.Doh
+import com.github.catvod.bean.Proxy
 import com.github.catvod.crawler.SpiderNull
 import com.github.catvod.net.OkHttp
+import com.google.gson.JsonParser
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONArray
 import org.json.JSONObject
@@ -112,7 +115,26 @@ class AndroidSpiderServer(
         }
         resp.put("generation", gen)
         if (!resp.has("revision")) resp.put("revision", 0)
-        // Best-effort clear or leave OkHttp system selector intact (user can configure DoH later).
+
+        runCatching {
+            val enabled = payload.optBoolean("enabled", true)
+            val proxyUrl = payload.optString("url")
+                .ifBlank { payload.optString("proxy") }
+                .trim()
+            OkHttp.selector().clear()
+            if (enabled && proxyUrl.isNotEmpty()) {
+                val proxyJson = JSONObject()
+                    .put("name", "xiugou-proxy")
+                    .put("hosts", org.json.JSONArray().put("*"))
+                    .put("urls", org.json.JSONArray().put(proxyUrl))
+                val items = Proxy.arrayFrom(JsonParser.parseString(org.json.JSONArray().put(proxyJson).toString()))
+                OkHttp.selector().addAll(items)
+            }
+            val dohUrl = payload.optString("doh").trim()
+            if (dohUrl.isNotEmpty()) {
+                OkHttp.dns().setDoh(Doh().name("custom").url(dohUrl))
+            }
+        }
         return jsonResponse(Response.Status.OK, resp)
     }
 

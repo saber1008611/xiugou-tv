@@ -149,12 +149,7 @@ class DesktopWindowFrame extends StatelessWidget {
     final contentUnderlay = !AppAppearance.of(context).isClassic && underlay;
     final frame = Scaffold(
       backgroundColor: palette.background,
-      body: SafeArea(
-        top: Theme.of(context).platform == TargetPlatform.android,
-        bottom: false,
-        left: false,
-        right: false,
-        child: ValueListenableBuilder<bool>(
+      body: ValueListenableBuilder<bool>(
         valueListenable: windowManager.isPipNotifier,
         builder: (context, pip, _) => ValueListenableBuilder<bool>(
           valueListenable: windowManager.isImmersiveNotifier,
@@ -166,7 +161,13 @@ class DesktopWindowFrame extends StatelessWidget {
             // 现在标题栏彻底不渲染，窗口三键与拖动由播放页顶栏接管。
             final hideTitleBar = onSettingsBack == null && (pip || immersive);
             final detailBack = hideTitleBar ? null : onDetailBack;
-            return CallbackShortcuts(
+            return SafeArea(
+              top: Theme.of(context).platform == TargetPlatform.android &&
+                  !hideTitleBar,
+              bottom: false,
+              left: false,
+              right: false,
+              child: CallbackShortcuts(
               bindings: {
                 if (detailBack != null)
                   const SingleActivator(LogicalKeyboardKey.escape): detailBack,
@@ -255,9 +256,9 @@ class DesktopWindowFrame extends StatelessWidget {
                   ],
                 ),
               ),
+              ),
             );
           },
-        ),
         ),
       ),
     );

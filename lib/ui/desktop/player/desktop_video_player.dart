@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import '../../../core/config/models/vod_config.dart';
+import '../../../core/platform/android_system_bridge.dart';
+import 'player_touch_gestures.dart';
 import '../../../core/danmaku/danmaku_controller.dart';
 import '../../../core/danmaku/danmaku_settings.dart';
 import '../../../core/danmaku/live_danmaku_models.dart';
@@ -833,18 +836,49 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       widget.playerEngine.currentSpec?.url.trim().isNotEmpty == true;
 
   /// 活跃操作和播放错误期间，控制区必须保持可用。
+  bool _touchLocked = false;
+  StreamSubscription<AndroidMediaAction>? _androidMediaSub;
+  DateTime _lastMediaSessionSync = DateTime.fromMillisecondsSinceEpoch(0);
+
+  void _syncAndroidMediaSession({bool force = false}) {
+    if (!Platform.isAndroid || !mounted) return;
+    final now = DateTime.now();
+    if (!force &&
+        now.difference(_lastMediaSessionSync).inMilliseconds < 1500) {
+      return;
+    }
+    _lastMediaSessionSync = now;
+    final engine = widget.playerEngine;
+    final spec = engine.currentSpec;
+    final title = (widget.playbackTitle?.trim().isNotEmpty == true
+        ? widget.playbackTitle!.trim()
+        : spec?.title?.trim().isNotEmpty == true
+            ? spec!.title!.trim()
+            : '修狗TV');
+    unawaited(
+      AndroidSystemBridge.instance.updateMediaSession(
+        title: title,
+        subtitle: widget.playbackSourceName,
+        playing: engine.status == PlaybackStatus.playing,
+        position: engine.position,
+        duration: engine.duration,
+      ),
+    );
+  }
+
   bool get _chromeVisible =>
-      _showControls ||
-      widget.preparing != null ||
-      _panelOpen ||
-      _lineMenuOpen ||
-      _liveSourceMenuOpen ||
-      _qualityMenuOpen ||
-      _speedMenuOpen ||
-      _sourceBusy ||
-      (_segmentUndoOpen && !widget.windowManager.isPipNotifier.value) ||
-      _isDraggingSeek ||
-      _hasPlaybackError;
+      !_touchLocked &&
+      (_showControls ||
+          widget.preparing != null ||
+          _panelOpen ||
+          _lineMenuOpen ||
+          _liveSourceMenuOpen ||
+          _qualityMenuOpen ||
+          _speedMenuOpen ||
+          _sourceBusy ||
+          (_segmentUndoOpen && !widget.windowManager.isPipNotifier.value) ||
+          _isDraggingSeek ||
+          _hasPlaybackError);
 
   Future<void> _checkMutedPlayback() async {
     if (_mutedHintSent) return;
@@ -946,7 +980,44 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
           _startHideTimer();
         }
       }
+      _syncAndroidMediaSession(force: true);
     });
+    if (Platform.isAndroid) {
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+      );
+      unawaited(
+        SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]),
+      );
+      unawaited(AndroidSystemBridge.instance.setAutoPip(enabled: true));
+      _androidMediaSub = AndroidSystemBridge.instance.mediaActionStream.listen((
+        event,
+      ) {
+        if (!mounted) return;
+        switch (event.action) {
+          case 'play':
+            unawaited(widget.playerEngine.resume());
+          case 'pause':
+            unawaited(widget.playerEngine.pause());
+          case 'next':
+            _handleNextEpisode();
+          case 'prev':
+            _handlePrevEpisode();
+          case 'seekTo':
+            if (event.positionMs != null) {
+              unawaited(
+                widget.playerEngine.seek(
+                  Duration(milliseconds: event.positionMs!),
+                ),
+              );
+            }
+        }
+      });
+      _syncAndroidMediaSession(force: true);
+    }
     _startHideTimer();
     _armCursorIdle();
     // 窗口失焦时收不到 → 的松开事件：主动结束长按，倍速不会卡在临时值。
@@ -1188,6 +1259,16 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     FocusManager.instance.removeListener(_onPlayerFocusChanged);
     unawaited(_statusSubscription?.cancel());
     _hideControlsTimer?.cancel();
+    _androidMediaSub?.cancel();
+    _androidMediaSub = null;
+    if (Platform.isAndroid) {
+      unawaited(AndroidSystemBridge.instance.setAutoPip(enabled: false));
+      unawaited(AndroidSystemBridge.instance.clearMediaSession());
+      unawaited(
+        SystemChrome.setPreferredOrientations(DeviceOrientation.values),
+      );
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    }
     _cursorIdleTimer?.cancel();
     _channelWheelBurst?.cancel();
     _surfaceClickWindow?.cancel();
@@ -2257,21 +2338,63 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                                           },
                                         ),
                             ),
-                            builder: (context, videoChild) => GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: _handleSurfaceTap,
-                              // PiP：按住画面拖动小窗（原生拖拽）；拖拽与点击由手势
-                              // 竞技场区分，不影响单击播放/暂停。
-                              onPanStart: pip
-                                  ? (_) => unawaited(
-                                      widget.windowManager.startDragging(),
-                                    )
-                                  : null,
-                              onDoubleTap: _panelOpen
-                                  ? null
-                                  : _handleSurfaceDoubleTap,
-                              child: videoChild,
-                            ),
+                            builder: (context, videoChild) => Platform.isAndroid
+                                ? PlayerTouchGestureLayer(
+                                    pip: pip,
+                                    isLive: _isLiveMode,
+                                    chromeVisible: _showControls ||
+                                        widget.preparing != null ||
+                                        _hasPlaybackError,
+                                    position: widget.playerEngine.position,
+                                    duration: widget.playerEngine.duration,
+                                    currentRate: widget.playerEngine.rate,
+                                    onToggleChrome: () {
+                                      if (_panelOpen) {
+                                        _closePanel();
+                                        return;
+                                      }
+                                      setState(() => _showControls = !_showControls);
+                                      if (_showControls) {
+                                        _startHideTimer();
+                                      } else {
+                                        _hideControlsTimer?.cancel();
+                                      }
+                                    },
+                                    onTogglePlayPause: _togglePlayPause,
+                                    onSeekCommit: (target) => unawaited(
+                                      widget.playerEngine.seek(target),
+                                    ),
+                                    onSetRate: (rate) => unawaited(
+                                      widget.playerEngine.setRate(rate),
+                                    ),
+                                    onLockChanged: (locked) => setState(() {
+                                      _touchLocked = locked;
+                                      if (locked) {
+                                        _showControls = false;
+                                        _hideControlsTimer?.cancel();
+                                      } else {
+                                        _showControls = true;
+                                        _startHideTimer();
+                                      }
+                                    }),
+                                    child: videoChild!,
+                                  )
+                                : GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: _handleSurfaceTap,
+                                    // PiP：按住画面拖动小窗（原生拖拽）；拖拽与点击由手势
+                                    // 竞技场区分，不影响单击播放/暂停。
+                                    onPanStart: pip
+                                        ? (_) => unawaited(
+                                            widget.windowManager
+                                                .startDragging(),
+                                          )
+                                        : null,
+                                    onDoubleTap: _panelOpen
+                                        ? null
+                                        : _handleSurfaceDoubleTap,
+                                    child: videoChild,
+                                  ),
                           ),
                         ),
                       ),

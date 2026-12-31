@@ -22,7 +22,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart' show getApplicationCacheDirectory;
 import 'package:flutter/foundation.dart' show mapEquals, ValueListenable;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey, PlatformException;
+import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey, PlatformException, SystemNavigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit_video/media_kit_video.dart' show Video, NoVideoControls;
 import 'ui/desktop/dialogs/cancellable_load_dialog.dart';
@@ -269,6 +269,8 @@ final glassEffectModeProvider = Provider<GlassEffectMode>((ref) {
 });
 
 final _iosSearchOpenProvider = StateProvider<bool>((ref) => false);
+final _catalogBackToGalleryProvider = StateProvider<VoidCallback?>((ref) => null);
+DateTime? _lastAndroidBackPress;
 
 Future<void> _setTitleTheme(WidgetRef ref, AppThemeMode mode) async {
   final repository = ref.read(settingsRepositoryProvider);
@@ -4864,7 +4866,52 @@ class XiugouTvApp extends ConsumerWidget {
                     ref.read(settingsRepositoryProvider).configSources;
                 final configSummary = ref.watch(configSourceSummaryProvider);
                 final configBusy = ref.watch(_desktopConfigSwitchBusyProvider);
-                return DesktopWindowFrame(
+                return PopScope<void>(
+                  canPop: !Platform.isAndroid,
+                  onPopInvokedWithResult: (didPop, _) {
+                    if (didPop) return;
+                    if (showPlayer) {
+                      unawaited(
+                        _returnFromPlayer(
+                          ref,
+                          () => _stopPlayerForNavigation(ref),
+                        ),
+                      );
+                      return;
+                    }
+                    if (searchExpanded) {
+                      closeSearch();
+                      return;
+                    }
+                    if (searchBridge.onDetailBack != null) {
+                      searchBridge.onDetailBack!();
+                      return;
+                    }
+                    if (showSettings) {
+                      _closeSettingsPage(ref);
+                      return;
+                    }
+                    final backToGallery = ref.read(_catalogBackToGalleryProvider);
+                    if (searchBridge.destination == CurtainDestination.catalog &&
+                        backToGallery != null) {
+                      backToGallery();
+                      return;
+                    }
+                    if (searchBridge.destination != CurtainDestination.catalog) {
+                      searchBridge.onNavigate?.call(CurtainDestination.catalog);
+                      return;
+                    }
+                    final now = DateTime.now();
+                    if (_lastAndroidBackPress == null ||
+                        now.difference(_lastAndroidBackPress!) >
+                            const Duration(seconds: 2)) {
+                      _lastAndroidBackPress = now;
+                      showAppMessage('再按一次退出应用');
+                      return;
+                    }
+                    unawaited(SystemNavigator.pop());
+                  },
+                  child: DesktopWindowFrame(
                   windowManager: windowMgr,
                   onDetailBack: showSettings || showPlayer ? null : searchBridge.onDetailBack,
                   welcome: welcome,
@@ -5424,6 +5471,7 @@ class XiugouTvApp extends ConsumerWidget {
                             ],
                           ),
                   ),
+                ),
                 );
               },
             ),
@@ -6613,6 +6661,23 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
             : null,
         onDetailBack: _cinematicPage == null ? null : _leaveCatalogDetail,
       );
+      ref.read(_catalogBackToGalleryProvider.notifier).state =
+          emby == null &&
+                  !_home &&
+                  !_homeCollectionOpen &&
+                  !_libraryOpen &&
+                  !_liveNavigationActive &&
+                  !_isSearching &&
+                  !_catalogGalleryOpen
+              ? () {
+                  setState(() {
+                    _catalogGalleryOpen = true;
+                    _pastHero = false;
+                  });
+                  _syncSearchBridge();
+                  unawaited(_loadCatalogGallery());
+                }
+              : null;
     }
     if (immediate &&
         SchedulerBinding.instance.schedulerPhase !=

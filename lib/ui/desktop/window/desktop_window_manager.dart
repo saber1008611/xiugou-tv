@@ -6,6 +6,7 @@ import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 import '../../../core/config/config_repository.dart';
 import '../../../core/config/models/desktop_window_config.dart';
+import '../../../core/platform/android_system_bridge.dart';
 import 'desktop_controls_controller.dart';
 import 'window_geometry_guard.dart';
 
@@ -49,6 +50,7 @@ class DesktopWindowManager with WindowListener {
   bool _pipRestoreAlwaysOnTop = false;
   bool _pipBusy = false;
   bool _fullScreenBusy = false;
+  StreamSubscription<bool>? _androidPipSub;
   Future<void>? _fullScreenTransition;
   Completer<void>? _macFullScreenEvent;
   Future<void>? _closing;
@@ -102,6 +104,15 @@ class DesktopWindowManager with WindowListener {
   }) async {
     if (!_isDesktopWindow) {
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      if (Platform.isAndroid) {
+        AndroidSystemBridge.instance.ensureInitialized();
+        await _androidPipSub?.cancel();
+        _androidPipSub = AndroidSystemBridge.instance.pipStream.listen((inPip) {
+          if (isPipNotifier.value != inPip) {
+            isPipNotifier.value = inPip;
+          }
+        });
+      }
       return;
     }
     await windowManager.ensureInitialized();
@@ -312,6 +323,16 @@ class DesktopWindowManager with WindowListener {
       await SystemChrome.setEnabledSystemUIMode(
         value ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
       );
+      if (Platform.isAndroid) {
+        await SystemChrome.setPreferredOrientations(
+          value
+              ? const [
+                  DeviceOrientation.landscapeLeft,
+                  DeviceOrientation.landscapeRight,
+                ]
+              : DeviceOrientation.values,
+        );
+      }
       isFullScreenNotifier.value = value;
       return;
     }
@@ -355,6 +376,11 @@ class DesktopWindowManager with WindowListener {
   /// 标题栏（无边框）。小窗保持可缩放：可拖四边 / 四角自由拉伸，退出时仍按
   /// 进入前快照全量还原。PiP 期间窗口几何不写入配置（见 [_flushPersistWindowGeometry]）。
   Future<void> enterPip() async {
+    if (Platform.isAndroid) {
+      final entered = await AndroidSystemBridge.instance.enterPip();
+      if (entered) isPipNotifier.value = true;
+      return;
+    }
     if (!_isDesktopWindow) return;
     if (_pipBusy || _fullScreenBusy || isPipNotifier.value) return;
     _pipBusy = true;
@@ -417,6 +443,10 @@ class DesktopWindowManager with WindowListener {
 
   /// 退出画中画：恢复原尺寸 / 位置 / 置顶值与最小窗口，并恢复几何落盘。
   Future<void> exitPip() async {
+    if (Platform.isAndroid) {
+      isPipNotifier.value = false;
+      return;
+    }
     if (!_isDesktopWindow) return;
     if (_pipBusy || !isPipNotifier.value) return;
     _pipBusy = true;

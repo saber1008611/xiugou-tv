@@ -84,3 +84,23 @@ dependencies {
 flutter {
     source = "../.."
 }
+
+// Automatically strip dev-dependency IntegrationTestPlugin from GeneratedPluginRegistrant.java
+// before release Java compilation so `flutter pub get` never breaks release APK builds.
+tasks.configureEach {
+    if (name == "compileReleaseJavaWithJavac") {
+        doFirst {
+            val registrant = file("src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java")
+            if (registrant.exists()) {
+                val content = registrant.readText()
+                val cleaned = content.replace(
+                    Regex("""\s*try\s*\{\s*flutterEngine\.getPlugins\(\)\.add\(new dev\.flutter\.plugins\.integration_test\.IntegrationTestPlugin\(\)\);\s*\}\s*catch\s*\(Exception e\)\s*\{[^}]*\}\s*"""),
+                    "\n",
+                )
+                if (cleaned != content) {
+                    registrant.writeText(cleaned)
+                }
+            }
+        }
+    }
+}

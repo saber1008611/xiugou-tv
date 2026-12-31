@@ -55,7 +55,11 @@ VideoController _playbackVideoController(Player player, PlayerSettings settings)
     VideoController(
       player,
       configuration: VideoControllerConfiguration(
-        hwdec: Platform.isWindows ? settings.mpvHwdec : null,
+        hwdec: Platform.isWindows
+            ? settings.mpvHwdec
+            : Platform.isAndroid
+                ? (settings.mpvHwdec == 'no' ? 'no' : 'mediacodec-copy')
+                : null,
       ),
     );
 
