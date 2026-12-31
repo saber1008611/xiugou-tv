@@ -249,6 +249,8 @@ class Live {
   /// 脚本调用超时，单位为秒。
   final int? timeout;
   final String? format;
+  /// TVBox TVBus 直播核心配置（auth/name/pass/domain/broker/so/option）。
+  final Map<String, dynamic>? core;
   /// 播放模式（仅直链：自动识别/手动点播/手动直播）；null = 未指定，默认按直播
   final PlaybackMode? playbackMode;
   /// 模式来源（仅用于诊断，不落盘）
@@ -273,6 +275,7 @@ class Live {
     this.timeZone,
     this.timeout,
     this.format,
+    this.core,
     this.playbackMode,
     this.playbackModeSource,
     this.playbackModeReason,
@@ -369,6 +372,11 @@ class Live {
       timeZone: _liveText(json['timeZone']),
       timeout: json['timeout'] == null ? null : _asInt(json['timeout']),
       format: _liveText(json['format']),
+      core: json['core'] is Map
+          ? Map<String, dynamic>.unmodifiable(
+              Map<String, dynamic>.from(json['core'] as Map),
+            )
+          : null,
       isPlaylist: json['isPlaylist'] is bool
           ? json['isPlaylist'] as bool
           : json.containsKey('type') ||
@@ -397,6 +405,7 @@ class Live {
     String? timeZone,
     int? timeout,
     String? format,
+    Map<String, dynamic>? core,
     PlaybackMode? playbackMode,
     PlaybackModeSource? playbackModeSource,
     String? playbackModeReason,
@@ -417,6 +426,7 @@ class Live {
     timeZone: timeZone ?? this.timeZone,
     timeout: timeout ?? this.timeout,
     format: format ?? this.format,
+    core: core ?? this.core,
     playbackMode: playbackMode ?? this.playbackMode,
     playbackModeSource: playbackModeSource ?? this.playbackModeSource,
     playbackModeReason: playbackModeReason ?? this.playbackModeReason,
@@ -439,6 +449,7 @@ class Live {
     if (timeZone != null) 'timeZone': timeZone,
     if (timeout != null) 'timeout': timeout,
     if (format != null) 'format': format,
+    if (core != null) 'core': core,
     // 非 null 才写，保持旧文件形状（回滚后未知键被忽略）
     if (playbackMode != null) 'playbackMode': playbackMode!.name,
   };
@@ -624,6 +635,7 @@ class VodConfig {
       String? logo,
       String? format,
       String? timeZone,
+      Map<String, dynamic>? core,
       Map<String, String> headers = const {},
       bool channel = false,
     }) {
@@ -632,6 +644,7 @@ class VodConfig {
       final inheritedLogo = own.logo ?? logo;
       final inheritedFormat = own.format ?? format;
       final inheritedTimeZone = own.timeZone ?? timeZone;
+      final inheritedCore = own.core ?? core;
       final inheritedHeaders = {...headers, ...own.headers};
       if (own.isScripted) {
         result.add(own.copyWith(
@@ -640,6 +653,7 @@ class VodConfig {
           logo: _inheritLiveTemplate(own.logo, logo, 'logo'),
           format: inheritedFormat,
           timeZone: inheritedTimeZone,
+          core: inheritedCore,
           headers: Map.unmodifiable(inheritedHeaders),
         ));
         return;
@@ -661,6 +675,7 @@ class VodConfig {
             logo: inheritedLogo,
             format: inheritedFormat,
             timeZone: inheritedTimeZone,
+            core: inheritedCore,
             headers: inheritedHeaders,
             channel: channels is List,
           );
@@ -673,6 +688,7 @@ class VodConfig {
           headers: Map.unmodifiable(inheritedHeaders),
           format: inheritedFormat,
           timeZone: inheritedTimeZone,
+          core: inheritedCore,
           isPlaylist: channel ? false : own.isPlaylist,
         ));
       }

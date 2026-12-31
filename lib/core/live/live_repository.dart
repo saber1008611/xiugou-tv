@@ -8,6 +8,7 @@ import '../bounded_map.dart';
 import '../config/models/vod_config.dart';
 import '../config/windows_config_storage.dart';
 import '../net/http_client_factory.dart';
+import '../platform/android_system_bridge.dart';
 import '../player/models/player_state.dart';
 import '../storage/data_restore_guard.dart';
 import '../settings/models/source_categories.dart';
@@ -928,6 +929,9 @@ class LiveRepository {
     String cacheKey, {
     bool Function()? isCurrent,
   }) async {
+    if (source.core != null && Platform.isAndroid) {
+      unawaited(AndroidSystemBridge.instance.setTvBusCore(source.core));
+    }
     if (source.isScripted) {
       try {
         final loader = _loadScript;
@@ -937,11 +941,14 @@ class LiveRepository {
         final resolved = _scriptCatalog.resolveSource(source, baseUri);
         final content = await loader(resolved);
         // 代理地址包含进程注册令牌，脚本结果不能进入静态清单缓存。
-        return _scriptCatalog.parse(
+        final parsed = _scriptCatalog.parse(
           content,
           source: resolved,
           baseUri: baseUri,
         );
+        return source.core == null
+            ? parsed
+            : parsed.map((c) => c.copyWith(core: c.core ?? source.core)).toList();
       } catch (error) {
         warnings.add('${source.name}：脚本直播加载失败。${liveErrorMessage(error)}');
         return const [];
@@ -1020,7 +1027,7 @@ class LiveRepository {
       allowFile: baseUri?.scheme == 'file',
       maxBytes: 5 * 1024 * 1024,
     );
-    return _parser.parse(
+    final parsed = _parser.parse(
       document.content,
       baseUri: document.uri,
       group: source.group,
@@ -1028,6 +1035,9 @@ class LiveRepository {
       logo: source.logo,
       headers: source.headers,
     );
+    return source.core == null
+        ? parsed
+        : parsed.map((c) => c.copyWith(core: c.core ?? source.core)).toList();
   }
 
   /// 设置页「直播源」输入：自动识别并生效。

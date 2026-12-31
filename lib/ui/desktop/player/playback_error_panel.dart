@@ -16,7 +16,6 @@ class PlaybackErrorPanel extends StatefulWidget {
   final MediaPlaySpec? spec;
   final List<String> engineLogs;
   final PlayerSourceSwitchNav? sourceSwitchNav;
-  final PlayerExternalNav? externalNav;
   final VoidCallback? onOpenChannelList;
   final VoidCallback? onOpenEpisodeList;
   final VoidCallback? onOpenLineList;
@@ -30,7 +29,6 @@ class PlaybackErrorPanel extends StatefulWidget {
     required this.spec,
     required this.engineLogs,
     this.sourceSwitchNav,
-    this.externalNav,
     this.onOpenChannelList,
     this.onOpenEpisodeList,
     this.onOpenLineList,
@@ -47,15 +45,6 @@ class _PlaybackErrorPanelState extends State<PlaybackErrorPanel> {
   bool _expanded = false;
 
   void _toggleExpanded() => setState(() => _expanded = !_expanded);
-
-  bool get _hasExternalPlayer =>
-      widget.externalNav != null && widget.spec?.url.trim().isNotEmpty == true;
-
-  void _launchExternalPlayer() {
-    final nav = widget.externalNav;
-    if (!_hasExternalPlayer || nav == null || !nav.enabled || nav.busy) return;
-    nav.onLaunch();
-  }
 
   Future<void> _copyDiagnostics() async {
     final text = buildPlaybackDiagnosticText(
@@ -83,8 +72,6 @@ class _PlaybackErrorPanelState extends State<PlaybackErrorPanel> {
 
   Widget _buildPanel(BuildContext context) {
     final palette = context.palette;
-    final externalNav = _hasExternalPlayer ? widget.externalNav : null;
-    final externalStatus = externalNav?.statusText?.trim();
     final sourceNav = widget.sourceSwitchNav;
     return Semantics(
       container: true,
@@ -184,15 +171,6 @@ class _PlaybackErrorPanelState extends State<PlaybackErrorPanel> {
                         onPressed: sourceNav.onCancel,
                       ),
                   ],
-                  if (externalNav != null)
-                    _PanelTextButton(
-                      key: const ValueKey('playback-error-external'),
-                      label: externalNav.busy ? '正在打开外部播放器…' : '外部播放器',
-                      busy: externalNav.busy,
-                      onPressed: externalNav.enabled && !externalNav.busy
-                          ? _launchExternalPlayer
-                          : null,
-                    ),
                   if (widget.onOpenChannelList != null)
                     _PanelTextButton(
                       key: const ValueKey('playback-error-channels'),
@@ -228,17 +206,6 @@ class _PlaybackErrorPanelState extends State<PlaybackErrorPanel> {
                     ),
                 ],
               ),
-              if (externalStatus != null && externalStatus.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.xs),
-                  child: Text(
-                    externalStatus,
-                    style: TextStyle(
-                      color: palette.playerText.withValues(alpha: 0.7),
-                      fontSize: AppType.caption,
-                    ),
-                  ),
-                ),
               if (sourceNav?.statusText?.trim().isNotEmpty == true)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.sm),

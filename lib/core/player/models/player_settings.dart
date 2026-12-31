@@ -1,7 +1,6 @@
 import 'dart:io' show Platform;
 
 import '../../danmaku/danmaku_settings.dart';
-import '../../settings/models/external_player_settings.dart';
 import '../../settings/models/player_shortcut_bindings.dart';
 import 'anime4k.dart';
 import 'color_hdr_settings.dart';
@@ -172,9 +171,6 @@ class PlayerSettings {
 
   final PlayerShortcutBindings shortcuts;
 
-  /// 第三方播放器的程序路径与模式，嵌套保存为 `externalPlayer`。
-  final ExternalPlayerSettings externalPlayer;
-
   /// §55 播放中鼠标静止 [cursorIdleDelay] 后自动隐藏光标。默认 true；
   /// 关闭后光标在播放页始终可见。鼠标一动光标立即出现，与控制条显隐互不牵连。
   final bool autoHideCursor;
@@ -240,7 +236,6 @@ class PlayerSettings {
     this.nextEpisodePreloadBufferMiB = defaultNextEpisodePreloadBufferMiB,
     this.holdRate = defaultHoldRate,
     this.shortcuts = PlayerShortcutBindings.defaults,
-    this.externalPlayer = ExternalPlayerSettings.defaults,
     this.autoHideCursor = true,
     this.browserHeaders = true,
     this.anime4k = Anime4K.off,
@@ -400,7 +395,6 @@ class PlayerSettings {
       ),
       holdRate: _pickHoldRate(json['holdRate']),
       shortcuts: PlayerShortcutBindings.fromJson(json['shortcuts']),
-      externalPlayer: ExternalPlayerSettings.fromJson(json['externalPlayer']),
       autoHideCursor: json['autoHideCursor'] != false,
       browserHeaders: json['browserHeaders'] != false,
       anime4k: Anime4K.parse(json['anime4k']),
@@ -459,7 +453,6 @@ class PlayerSettings {
         'nextEpisodePreloadBufferMiB': nextEpisodePreloadBufferMiB,
         'holdRate': holdRate,
         'shortcuts': shortcuts.toJson(),
-        'externalPlayer': externalPlayer.toJson(),
         'autoHideCursor': autoHideCursor,
         'browserHeaders': browserHeaders,
         'anime4k': anime4k.name,
@@ -561,7 +554,6 @@ class PlayerSettings {
     int? nextEpisodePreloadBufferMiB,
     double? holdRate,
     PlayerShortcutBindings? shortcuts,
-    ExternalPlayerSettings? externalPlayer,
     bool? autoHideCursor,
     bool? browserHeaders,
     Anime4K? anime4k,
@@ -612,7 +604,6 @@ class PlayerSettings {
           nextEpisodePreloadBufferMiB ?? this.nextEpisodePreloadBufferMiB,
       holdRate: holdRate ?? this.holdRate,
       shortcuts: shortcuts ?? this.shortcuts,
-      externalPlayer: externalPlayer ?? this.externalPlayer,
       autoHideCursor: autoHideCursor ?? this.autoHideCursor,
       browserHeaders: browserHeaders ?? this.browserHeaders,
       anime4k: anime4k ?? this.anime4k,
@@ -665,7 +656,6 @@ class PlayerSettings {
       other.nextEpisodePreloadBufferMiB == nextEpisodePreloadBufferMiB &&
       other.holdRate == holdRate &&
       other.shortcuts == shortcuts &&
-      other.externalPlayer == externalPlayer &&
       other.autoHideCursor == autoHideCursor &&
       other.browserHeaders == browserHeaders &&
       other.anime4k == anime4k &&
@@ -682,7 +672,7 @@ class PlayerSettings {
       autoSearchOnResourceFailure,
       autoPlayNextEpisode, preloadNextEpisode,
       nextEpisodePreloadProgressPercent, nextEpisodePreloadBufferMiB, holdRate, shortcuts,
-      externalPlayer, autoHideCursor, browserHeaders, autoDetectLiveDirectMode,
+      autoHideCursor, browserHeaders, autoDetectLiveDirectMode,
       anime4k, videoEnhancement,
       independentPlaybackWindow, multiplePlaybackWindows]);
 }

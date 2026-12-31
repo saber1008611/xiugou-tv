@@ -19,6 +19,7 @@ class _EmbeddedRoute {
 
 const _pollInterval = Duration(milliseconds: 200);
 const _frameTimeout = Duration(seconds: 10);
+const _exoFrameTimeout = Duration(seconds: 20);
 
 extension _EmbeddedRouting on MpvPlayerEngine {
   bool _owns(_EmbeddedRoute route) => !_disposed && identical(_route, route);
@@ -32,6 +33,7 @@ extension _EmbeddedRouting on MpvPlayerEngine {
     final route = _EmbeddedRoute(backend)
       ..pendingSeek = spec.isLive ? null : spec.startPosition;
     _route = route;
+    _mpvHasCurrentMedia = false;
     _embeddedSubtitleText.value = '';
     _duration = Duration.zero;
     _position = spec.isLive ? Duration.zero : (spec.startPosition ?? Duration.zero);
@@ -40,7 +42,10 @@ extension _EmbeddedRouting on MpvPlayerEngine {
     _subtitleTracks = const [];
     _publishBackendCapabilities();
     _updateStatus(PlaybackStatus.buffering);
-    route.deadline = Timer(_frameTimeout, () => unawaited(_fallback(route)));
+    route.deadline = Timer(
+      backend == NativePlaybackBackend.exo ? _exoFrameTimeout : _frameTimeout,
+      () => unawaited(_fallback(route)),
+    );
     await _enterBackend(route, null, spec, channel, directStart: true);
   }
 
@@ -103,7 +108,10 @@ extension _EmbeddedRouting on MpvPlayerEngine {
     if (!route.ended) _updateStatus(PlaybackStatus.buffering);
     _publishBackendCapabilities();
     if (backend != null) {
-      route.deadline = Timer(_frameTimeout, () => unawaited(_fallback(route)));
+      route.deadline = Timer(
+        backend == NativePlaybackBackend.exo ? _exoFrameTimeout : _frameTimeout,
+        () => unawaited(_fallback(route)),
+      );
     }
     unawaited(_enterBackend(route, closing, spec, channel));
     return route.selected.future;
@@ -235,6 +243,26 @@ extension _EmbeddedRouting on MpvPlayerEngine {
       if (!route.selected.isCompleted) route.selected.complete(false);
       return;
     }
+    if (!_mpvHasCurrentMedia) {
+      final spec = _currentSpec;
+      final target = route.pendingSeek ?? _position;
+      _route = null;
+      _volumeNeedsSync = false;
+      _publishBackendCapabilities();
+      if (!route.selected.isCompleted) route.selected.complete(spec != null);
+      if (spec != null) {
+        final nextSpec =
+            spec.isLive ? spec : spec.copyWith(startPosition: target);
+        await _open(
+          nextSpec,
+          play: !_pauseIntent && !route.ended,
+          sessionEpoch: _sessionEpoch,
+        );
+      } else {
+        _updateStatus(PlaybackStatus.idle);
+      }
+      return;
+    }
     // Control calls made while closing update intent here, not the parked mpv.
     var at = _parkedPosition;
     double? appliedVolume;
@@ -298,7 +326,14 @@ extension _EmbeddedRouting on MpvPlayerEngine {
     route.reading = true;
     final revision = route.revision;
     var delay = _pollInterval;
-    route.deadline ??= Timer(_frameTimeout, () => unawaited(_fallback(route)));
+    if (!route.ready || route.backend != NativePlaybackBackend.exo) {
+      route.deadline ??= Timer(
+        route.backend == NativePlaybackBackend.exo
+            ? _exoFrameTimeout
+            : _frameTimeout,
+        () => unawaited(_fallback(route)),
+      );
+    }
     try {
       final session = route.session!;
       final state = await session.read();
@@ -339,6 +374,9 @@ extension _EmbeddedRouting on MpvPlayerEngine {
           (state.phase == EmbeddedPhase.loading ||
               state.width <= 0 ||
               state.height <= 0)) {
+        if (route.backend == NativePlaybackBackend.exo && route.ready) {
+          _embeddedTexture.value = session;
+        }
         _updateStatus(PlaybackStatus.buffering);
         return; // Registration, duration or a requested pause is not a decoded frame.
       }

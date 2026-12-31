@@ -138,7 +138,6 @@ class ColorHdrSettings {
     this.videoOutputLevels = 'auto',
     this.deband = false,
     this.ditherDepth = 'auto',
-    this.externalMpvHdrPassthrough = true,
   });
 
   static const ColorHdrSettings defaults = ColorHdrSettings();
@@ -175,10 +174,6 @@ class ColorHdrSettings {
 
   /// mpv `dither-depth`：抖动位深。
   final String ditherDepth;
-
-  /// 使用外部 mpv 播放 HDR / 杜比视界片源时，自动附加
-  /// `--vo=gpu-next --target-colorspace-hint=yes` 以启用真 10-bit HDR 与 DV 渲染。
-  final bool externalMpvHdrPassthrough;
 
   static const int minTargetPeak = 0;
   static const int maxTargetPeak = 1000;
@@ -266,7 +261,6 @@ class ColorHdrSettings {
       videoOutputLevels: pick('videoOutputLevels', videoOutputLevelsOptions, 'auto'),
       deband: raw['deband'] == true,
       ditherDepth: pick('ditherDepth', ditherDepthOptions, 'auto'),
-      externalMpvHdrPassthrough: raw['externalMpvHdrPassthrough'] != false,
     );
   }
 
@@ -282,7 +276,6 @@ class ColorHdrSettings {
         'videoOutputLevels': videoOutputLevels,
         'deband': deband,
         'ditherDepth': ditherDepth,
-        'externalMpvHdrPassthrough': externalMpvHdrPassthrough,
       };
 
   /// 转为 mpv 属性映射。
@@ -315,7 +308,6 @@ class ColorHdrSettings {
     String? videoOutputLevels,
     bool? deband,
     String? ditherDepth,
-    bool? externalMpvHdrPassthrough,
   }) =>
       ColorHdrSettings(
         hdrComputePeak: hdrComputePeak ?? this.hdrComputePeak,
@@ -329,8 +321,6 @@ class ColorHdrSettings {
         videoOutputLevels: videoOutputLevels ?? this.videoOutputLevels,
         deband: deband ?? this.deband,
         ditherDepth: ditherDepth ?? this.ditherDepth,
-        externalMpvHdrPassthrough:
-            externalMpvHdrPassthrough ?? this.externalMpvHdrPassthrough,
       );
 
   @override
@@ -346,8 +336,7 @@ class ColorHdrSettings {
       other.targetTrc == targetTrc &&
       other.videoOutputLevels == videoOutputLevels &&
       other.deband == deband &&
-      other.ditherDepth == ditherDepth &&
-      other.externalMpvHdrPassthrough == externalMpvHdrPassthrough;
+      other.ditherDepth == ditherDepth;
 
   @override
   int get hashCode => Object.hash(
@@ -362,6 +351,5 @@ class ColorHdrSettings {
         videoOutputLevels,
         deband,
         ditherDepth,
-        externalMpvHdrPassthrough,
       );
 }

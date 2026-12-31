@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:math' show Random;
 import 'package:window_manager/window_manager.dart' show windowManager;
 import 'core/companion/process_job.dart';
+import 'core/platform/android_system_bridge.dart';
 import 'core/player/detached_playback_protocol.dart';
 import 'core/emby/emby_repository.dart';
 import 'core/emby/emby_playback.dart';
@@ -186,12 +187,10 @@ import 'ui/theme/app_theme_style.dart';
 import 'core/player/cross_site_failover_planner.dart';
 import 'core/player/cross_site_search_service.dart';
 import 'core/player/playback_source_loader.dart';
-import 'core/player/external_player_launcher.dart';
 import 'core/player/detail_site_choice.dart';
 import 'ui/desktop/player/skip_marker_action.dart';
 
 part 'playback_source_actions.dart';
-part 'playback_external_actions.dart';
 part 'catalog_navigation_state.dart';
 part 'playback_episode_preload.dart';
 part 'desktop_playback_controls.dart';
@@ -1505,6 +1504,9 @@ Future<bool> _startLiveChannel(WidgetRef ref, List<Live> channels, int index,
       .read(liveRepositoryProvider)
       .saveLastChannelKey(liveChannelBookmark(live)));
   try {
+    if (Platform.isAndroid && live.core != null) {
+      await AndroidSystemBridge.instance.setTvBusCore(live.core);
+    }
     final spec = await _resolveLivePlaySpec(ref, live, serial, lineIndex);
     if (spec == null || stale()) return false;
     await _launchPlayback(ref, spec,
@@ -5218,37 +5220,6 @@ class XiugouTvApp extends ConsumerWidget {
                                                             : ref.read(
                                                                     switchPlaybackQualityProvider)(
                                                                 index)),
-                                                  ),
-                                            externalNav: activePlaySpec == null ||
-                                                    activePlaySpec.embyId != null ||
-                                                    prepareIntent != null
-                                                ? null
-                                                : PlayerExternalNav(
-                                                    busy: sourceChange?.kind ==
-                                                        PlaybackSourceChangeKind
-                                                            .external,
-                                                    enabled: !refreshBusy &&
-                                                        !autoSwitchBusy &&
-                                                        !(activeSession
-                                                                ?.switching ??
-                                                            false),
-                                                    statusText: sourceChange
-                                                                ?.kind ==
-                                                            PlaybackSourceChangeKind
-                                                                .external
-                                                        ? sourceChange
-                                                            ?.statusText
-                                                        : null,
-                                                    onLaunch: () => unawaited(ref
-                                                            .read(
-                                                                launchExternalPlaybackProvider)(
-                                                        (warnings) =>
-                                                            _confirmExternalPlayback(
-                                                                playerContext,
-                                                                ref,
-                                                                warnings
-                                                                )
-                                                          )),
                                                   ),
                                             sourceSwitchNav: sourceSearchReady
                                                 ? PlayerSourceSwitchNav(

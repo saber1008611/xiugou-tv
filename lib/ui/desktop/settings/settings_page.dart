@@ -35,8 +35,7 @@ import '../../../core/live/live_source_history.dart';
 import '../../../core/live/local_live_services.dart';
 import '../../../core/player/models/player_settings.dart';
 import '../../../core/settings/models/appearance_preferences.dart';
-import '../../../core/player/external_player_launcher.dart';
-import '../../../core/settings/models/external_player_settings.dart';
+import '../../../core/platform/android_system_bridge.dart';
 import '../../theme/app_icon_assets.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/ios_glass.dart';
@@ -95,7 +94,6 @@ import 'custom_theme_settings_card.dart';
 export 'settings_search.dart' show SettingsSection;
 
 part 'player_shortcuts_panel.dart';
-part 'external_player_panel.dart';
 part 'outbound_proxy_settings_card.dart';
 part 'settings_panel_layout.dart';
 part 'config_sources_panel.dart';

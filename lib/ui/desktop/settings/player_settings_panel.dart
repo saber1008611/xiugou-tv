@@ -12,15 +12,11 @@ class PlayerSettingsPanel extends StatefulWidget {
   /// 「自定义接口」地址，分组必须能看到，否则源码构建根本没法开启弹幕。
   final bool? danmakuAvailable;
 
-  /// 第三方播放器程序选择器；缺省使用系统 .exe 文件选择框。
-  final Future<String?> Function()? pickExternalPlayerExecutable;
-
   const PlayerSettingsPanel({
     super.key,
     required this.settingsRepository,
     this.application,
     this.danmakuAvailable,
-    this.pickExternalPlayerExecutable,
   });
 
   static const List<double> rateOptions = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0];
@@ -833,24 +829,6 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
               ),
             ],
             SettingsGroup(
-              title: '第三方播放器',
-              note: const Text(
-                '在播放页打开第三方播放器，启动成功后暂停内置播放器。'
-                '外部播放进度不会回传；使用本地代理地址时，请保持本应用运行。',
-              ),
-              children: [
-                _ExternalPlayerSettingsCard(
-                  value: s.externalPlayer,
-                  pickExecutable: widget.pickExternalPlayerExecutable,
-                  onChanged: (value) => _update(
-                    settingsRepository.playerSettings.copyWith(
-                      externalPlayer: value,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            SettingsGroup(
               title: 'HLS 广告',
               children: [
                 SettingsRow(
@@ -1362,23 +1340,6 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                     value: s.colorHdr.ditherDepth,
                     onChanged: (v) => _update(
                       s.copyWith(colorHdr: s.colorHdr.copyWith(ditherDepth: v)),
-                    ),
-                  ),
-                ),
-                SettingsRow(
-                  title: '外部 mpv 启用 HDR / 杜比视界直通',
-                  description:
-                      '当检测到 HDR10 / HLG / 杜比视界并移交外部 mpv 播放时，'
-                      '自动附加 --vo=gpu-next --target-colorspace-hint=yes 以开启原生 10-bit HDR 与 DV 渲染',
-                  trailing: Switch.adaptive(
-                    key: const ValueKey('setting-external-mpv-hdr'),
-                    value: s.colorHdr.externalMpvHdrPassthrough,
-                    onChanged: (v) => _update(
-                      s.copyWith(
-                        colorHdr: s.colorHdr.copyWith(
-                          externalMpvHdrPassthrough: v,
-                        ),
-                      ),
                     ),
                   ),
                 ),

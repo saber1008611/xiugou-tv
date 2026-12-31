@@ -150,6 +150,7 @@ class MpvPlayerEngine
   NativePlaybackBackend? _preferredBackend =
       Platform.isAndroid ? NativePlaybackBackend.exo : null;
   _EmbeddedRoute? _route;
+  bool _mpvHasCurrentMedia = false;
   Future<Duration?>? _embeddedClosing;
   Duration? _parkedPosition;
   bool _volumeNeedsSync = false;
@@ -1357,6 +1358,7 @@ class MpvPlayerEngine
     _cancelErrorConfirm();
     _restoredTrackTypes.clear();
     _resetMediaEvidence();
+    _mpvHasCurrentMedia = true;
     if (resumePosition != null) _vodOpenStart = resumePosition;
     late final String openedUri;
     DashManifestInput? prepared;
@@ -1696,37 +1698,6 @@ class MpvPlayerEngine
     }
   }
 
-  /// Pauses a handed-off session without allowing background recovery to reopen
-  /// it. The media and controls stay available for an explicit return to playback.
-  Future<void> pauseForExternalPlayback() async {
-    if (_disposed || _currentSpec == null) return;
-    _clearPausedResume();
-    cancelNextEpisodePreload();
-    if (_route != null) {
-      _pauseIntent = true;
-      final restore = selectPlaybackBackend(null);
-      final epoch = _sessionEpoch;
-      if (!await restore || !_isCurrentSession(epoch) || !_pauseIntent) return;
-    }
-    final epoch = ++_sessionEpoch;
-    _openEpoch++;
-    _externalPlaybackPaused = true;
-    _clearTimelineThumbnail();
-    _clearCacheEvidence();
-    _pauseIntent = true;
-    _cancelLiveReconnect();
-    _cancelErrorConfirm();
-    cancelSeekRecovery();
-    // An invalidated open no longer owns its finally block. Retire its evidence
-    // flags here, while the handoff gate keeps late native events from publishing.
-    _openingMedia = false;
-    _awaitingOpenPosition = false;
-    _nativeBuffering = false;
-    await _player.pause();
-    if (!_isCurrentSession(epoch) || !_externalPlaybackPaused) return;
-    _updateStatus(PlaybackStatus.paused);
-  }
-
   @override
   Future<void> resume() async {
     if (_disposed) return;
@@ -1779,6 +1750,7 @@ class MpvPlayerEngine
     _cancelLiveReconnect();
     _cancelErrorConfirm();
     cancelSeekRecovery();
+    _mpvHasCurrentMedia = false;
     _currentSpec = null;
     videoColorInfoNotifier.value = null;
     _resetSessionSubtitleOverrides(applyToMpv: true);

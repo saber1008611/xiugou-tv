@@ -22,22 +22,6 @@ class PlayerQualityNav {
       : label;
 }
 
-/// 外部播放器仅由显式操作启动；资格、进程与忙态都由宿主管理。
-@immutable
-class PlayerExternalNav {
-  const PlayerExternalNav({
-    required this.onLaunch,
-    this.busy = false,
-    this.enabled = true,
-    this.statusText,
-  });
-
-  final VoidCallback onLaunch;
-  final bool busy;
-  final bool enabled;
-  final String? statusText;
-}
-
 /// 跨站查找由用户显式发起；宿主控制资格、进度、取消和最终播放事务。
 @immutable
 class PlayerSourceSwitchNav {

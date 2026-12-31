@@ -5,6 +5,7 @@ import android.annotation.SuppressLint;
 import androidx.collection.ArrayMap;
 
 import com.github.catvod.net.interceptor.AuthInterceptor;
+import com.github.catvod.net.interceptor.CloudAuthInterceptor;
 import com.github.catvod.net.interceptor.RequestInterceptor;
 import com.github.catvod.net.interceptor.ResponseInterceptor;
 import com.github.catvod.utils.Auth;
@@ -42,6 +43,7 @@ public class OkHttp {
     private final ResponseInterceptor responseInterceptor = new ResponseInterceptor();
     private final RequestInterceptor requestInterceptor = new RequestInterceptor();
     private final AuthInterceptor authInterceptor = new AuthInterceptor();
+    private final CloudAuthInterceptor cloudAuthInterceptor = new CloudAuthInterceptor();
     private final OkDns dns = new OkDns();
     private OkAuthenticator authenticator;
     private OkProxySelector selector;
@@ -66,6 +68,10 @@ public class OkHttp {
 
     public static AuthInterceptor authInterceptor() {
         return get().authInterceptor;
+    }
+
+    public static CloudAuthInterceptor cloudAuthInterceptor() {
+        return get().cloudAuthInterceptor;
     }
 
     public static synchronized OkAuthenticator authenticator() {
@@ -235,6 +241,7 @@ public class OkHttp {
         X509TrustManager trustManager = trustAllCertificates();
         return new OkHttpClient.Builder()
                 .addInterceptor(requestInterceptor())
+                .addInterceptor(cloudAuthInterceptor())
                 .addInterceptor(authInterceptor())
                 .addInterceptor(new ProxyRedirectInterceptor(selector))
                 .addInterceptor(response::interceptWebSocket)
@@ -283,6 +290,7 @@ public class OkHttp {
         dns().clear();
         selector().clear();
         authInterceptor().clear();
+        cloudAuthInterceptor().clear();
         requestInterceptor().clear();
         responseInterceptor().clear();
     }

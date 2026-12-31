@@ -1,5 +1,6 @@
 package com.xiugou.tv
 
+import android.content.Intent
 import android.content.res.Configuration
 import com.github.catvod.Init
 import com.github.catvod.Runtime as CatVodRuntime
@@ -78,6 +79,14 @@ class MainActivity : FlutterActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         systemBridge?.onUserLeaveHint()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (systemBridge?.onActivityResult(requestCode, resultCode, data) == true) {
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {

@@ -128,6 +128,7 @@ class FongMiExoPlaybackBridge(
         }
         val headers = readStringMap(call.argument("headers"))
         val subtitles = readSubtitles(call.argument("subtitles"))
+        val isLive = call.argument<Boolean>("isLive") ?: false
         val positionMs = call.argument<Number>("positionMs")?.toLong()?.coerceAtLeast(0L) ?: 0L
         val volume = call.argument<Number>("volume")?.toFloat()?.coerceIn(0f, 1f) ?: 1f
         val rate = call.argument<Number>("rate")?.toFloat()?.coerceIn(0.25f, 4f) ?: 1f
@@ -141,6 +142,7 @@ class FongMiExoPlaybackBridge(
             source = source,
             headers = headers,
             subtitles = subtitles,
+            isLive = isLive,
             startPositionMs = positionMs,
             initialVolume = volume,
             initialRate = rate,
@@ -228,6 +230,7 @@ class FongMiExoPlaybackBridge(
         private val source: String,
         headers: Map<String, String>,
         private val subtitles: List<SubtitleSpec>,
+        private val isLive: Boolean,
         startPositionMs: Long,
         initialVolume: Float,
         initialRate: Float,
@@ -249,21 +252,25 @@ class FongMiExoPlaybackBridge(
         private val extractorsFactory = DefaultExtractorsFactory()
             .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS)
             .setTsExtractorTimestampSearchBytes(TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES * 10)
+        private val upstreamFactory = DefaultDataSource.Factory(activity, httpFactory)
         private val cacheFactory = CacheDataSource.Factory()
             .setCache(sharedCache(activity))
-            .setUpstreamDataSourceFactory(DefaultDataSource.Factory(activity, httpFactory))
+            .setUpstreamDataSourceFactory(upstreamFactory)
             .setCacheWriteDataSinkFactory(null)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-        private val defaultMediaSourceFactory = DefaultMediaSourceFactory(cacheFactory, extractorsFactory)
+        private val defaultMediaSourceFactory = DefaultMediaSourceFactory(
+            if (isLive) upstreamFactory else cacheFactory,
+            extractorsFactory,
+        )
 
         val player: ExoPlayer = ExoPlayer.Builder(activity)
             .setLoadControl(
                 DefaultLoadControl.Builder()
                     .setBufferDurationsMs(
-                        DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
-                        DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
-                        DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
-                        DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+                        if (isLive) 15_000 else DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
+                        if (isLive) 30_000 else DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
+                        if (isLive) 1_500 else DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+                        if (isLive) 2_500 else DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
                     )
                     .build()
             )

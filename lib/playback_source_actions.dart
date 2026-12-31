@@ -1,6 +1,6 @@
 part of 'app.dart';
 
-enum PlaybackSourceChangeKind { quality, source, external }
+enum PlaybackSourceChangeKind { quality, source }
 
 class PlaybackSourceChange {
   const PlaybackSourceChange(this.kind, this.cancelToken, this.statusText);
@@ -314,13 +314,7 @@ class _SourceChangeOwner {
         cancelToken = token ?? SearchCancelToken() {
     ref.read(playbackSourceChangeProvider.notifier).state =
         PlaybackSourceChange(kind, cancelToken, '正在查找…');
-    final autoLine = ref.read(autoLineSwitchProvider);
-    if (kind == PlaybackSourceChangeKind.external) {
-      // invariant: external launch preserves the existing early-error window and timer.
-      autoLine.rebindEpoch(epoch);
-    } else {
-      autoLine.disarm();
-    }
+    ref.read(autoLineSwitchProvider).disarm();
     _configSubscription = ref.listen(vodConfigProvider, (_, next) {
       if (!identical(config, next)) cancelToken.cancel();
     });
@@ -398,11 +392,7 @@ class _SourceChangeOwner {
     }
     _disposed = true;
     if (owned && rearm && ref.read(_sourceRecoverySnapshotProvider) == null) {
-      if (kind == PlaybackSourceChangeKind.external) {
-        ref.read(autoLineSwitchProvider).resumePendingAttempt();
-      } else {
-        _armSourceSession(ref);
-      }
+      _armSourceSession(ref);
     }
   }
 }

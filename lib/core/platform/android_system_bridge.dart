@@ -170,4 +170,38 @@ class AndroidSystemBridge {
       return (completed: false, url: null, cookie: null);
     }
   }
+
+  Future<void> setTvBusCore(Map<String, dynamic>? core) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<void>('setTvBusCore', {'core': core});
+    } on PlatformException {
+      // Ignore.
+    }
+  }
+
+  Future<({bool saved, String? displayName})> createBackupDocument({
+    required String suggestedName,
+    required String content,
+  }) async {
+    if (!Platform.isAndroid) return (saved: false, displayName: null);
+    final res = await _channel.invokeMapMethod<String, dynamic>(
+      'createBackupDocument',
+      {'suggestedName': suggestedName, 'content': content},
+    );
+    return (
+      saved: res?['saved'] == true,
+      displayName: res?['displayName']?.toString(),
+    );
+  }
+
+  Future<({String path, String? displayName})?> openBackupDocument() async {
+    if (!Platform.isAndroid) return null;
+    final res = await _channel.invokeMapMethod<String, dynamic>(
+      'openBackupDocument',
+    );
+    final path = res?['path']?.toString();
+    if (path == null || path.isEmpty) return null;
+    return (path: path, displayName: res?['displayName']?.toString());
+  }
 }

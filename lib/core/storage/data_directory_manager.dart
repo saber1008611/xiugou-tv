@@ -164,7 +164,9 @@ class DataDirectoryManager {
   /// 旧版本默认目录：`%APPDATA%/XiugouTV`（缺失环境变量时 `%USERPROFILE%/.XiugouTV`）。
   static String legacyDirectoryPath() {
     if (Platform.isAndroid) {
-      return _resolvedDefaultPath ?? Directory.systemTemp.path;
+      return _resolvedDefaultPath ??
+          _resolvedLegacyPath ??
+          Directory.systemTemp.path;
     }
     if (Platform.isMacOS) {
       return p.join(Platform.environment['HOME'] ?? Directory.systemTemp.path,
@@ -242,7 +244,19 @@ class DataDirectoryManager {
     if (Platform.isAndroid && defaultDirectory == null) {
       final supportDir = await getApplicationSupportDirectory();
       final androidDir = p.join(supportDir.path, portableDirectoryName);
+      await Directory(androidDir).create(recursive: true);
+      final legacyCodeCache = Directory.systemTemp.path;
+      if (!_containsUserData(androidDir) &&
+          !_samePath(legacyCodeCache, androidDir) &&
+          _containsUserData(legacyCodeCache)) {
+        await _migrate(
+          from: legacyCodeCache,
+          to: androidDir,
+          defaultPath: androidDir,
+        );
+      }
       defaultDirectory = androidDir;
+      _resolvedDefaultPath = androidDir;
       _resolvedLegacyPath = androidDir;
     }
     final resolution = defaultDirectory == null
@@ -326,7 +340,8 @@ class DataDirectoryManager {
     // 安装目录下的 user_data —— 这就是「数据跟着安装目录走」的实现路径。
     // 仍然只复制不删除、逐文件 sha256 校验，成功后才切换；失败保留旧目录，
     // 记下原因，之后不再自动重试（设置页还能手动迁移）。
-    if (!resetPending &&
+    if (!Platform.isAndroid &&
+        !resetPending &&
         pendingPath == null &&
         unavailable == null &&
         !_samePath(active, portableDirectoryPath()) &&

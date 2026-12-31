@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/player/models/player_settings.dart';
-import '../../../core/settings/models/external_player_settings.dart';
 import '../../../core/player/mpv_player_engine.dart';
 import '../../../core/settings/settings_repository.dart';
 import '../../theme/app_palette.dart';
@@ -13,18 +12,16 @@ import '../widgets/app_select_menu.dart';
 /// 播放页「画面与音轨」抽屉中的色彩与 HDR / 杜比视界快捷控制块。
 ///
 /// 展示实时检测到的动态范围徽章（SDR / HLG / HDR10 / Dolby Vision），
-/// 在 HDR/DV 片源下提供一键外部 mpv 原生直通入口，并与设置中心同步色调映射与四项色彩 EQ。
+/// 并与设置中心同步色调映射与四项色彩 EQ。
 class PlayerColorHdrPanel extends StatefulWidget {
   const PlayerColorHdrPanel({
     super.key,
     required this.engine,
     required this.settingsRepository,
-    this.onLaunchExternalHdr,
   });
 
   final MpvPlayerEngine engine;
   final SettingsRepository settingsRepository;
-  final VoidCallback? onLaunchExternalHdr;
 
   @override
   State<PlayerColorHdrPanel> createState() => _PlayerColorHdrPanelState();
@@ -58,11 +55,7 @@ class _PlayerColorHdrPanelState extends State<PlayerColorHdrPanel> {
               valueListenable: widget.engine.videoColorInfoNotifier,
               builder: (context, info, _) {
                 if (info == null) return const SizedBox.shrink();
-                return _DynamicRangeBanner(
-                  info: info,
-                  externalKind: s.externalPlayer.kind,
-                  onLaunchExternalHdr: info.isHdr ? widget.onLaunchExternalHdr : null,
-                );
+                return _DynamicRangeBanner(info: info);
               },
             ),
             Padding(
@@ -225,15 +218,9 @@ class _PlayerColorHdrPanelState extends State<PlayerColorHdrPanel> {
 }
 
 class _DynamicRangeBanner extends StatelessWidget {
-  const _DynamicRangeBanner({
-    required this.info,
-    required this.externalKind,
-    this.onLaunchExternalHdr,
-  });
+  const _DynamicRangeBanner({required this.info});
 
   final VideoColorInfo info;
-  final ExternalPlayerKind externalKind;
-  final VoidCallback? onLaunchExternalHdr;
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -289,7 +276,7 @@ class _DynamicRangeBanner extends StatelessWidget {
           if (info.isDolbyVisionProfile5) ...[
             const SizedBox(height: 6),
             Text(
-              '内置 8-bit 通道不支持杜比视界 Profile 5 色彩重塑，建议使用外部 mpv（gpu-next）原盘输出。',
+              '内置 8-bit 通道暂不支持杜比视界 Profile 5 色彩重塑。',
               style: TextStyle(
                 color: palette.playerText.withValues(alpha: 0.78),
                 fontSize: AppType.caption,
@@ -298,26 +285,10 @@ class _DynamicRangeBanner extends StatelessWidget {
           ] else if (info.isHdr) ...[
             const SizedBox(height: 6),
             Text(
-              '当前由 mpv 实时 HDR→SDR 色调映射输出；如需原生 10-bit HDR 直通可使用外部 mpv。',
+              '当前由内置播放引擎实时 HDR→SDR 色调映射输出。',
               style: TextStyle(
                 color: palette.playerText.withValues(alpha: 0.74),
                 fontSize: AppType.caption,
-              ),
-            ),
-          ],
-          if (onLaunchExternalHdr != null) ...[
-            const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                key: const ValueKey('player-launch-external-hdr'),
-                onPressed: onLaunchExternalHdr,
-                icon: const Icon(Icons.open_in_new_rounded, size: 14),
-                label: Text(
-                  externalKind == ExternalPlayerKind.mpv
-                      ? '外部 mpv 原生 HDR/DV 播放'
-                      : '使用外部播放器打开',
-                ),
               ),
             ),
           ],

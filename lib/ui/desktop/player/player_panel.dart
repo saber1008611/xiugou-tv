@@ -870,7 +870,6 @@ Widget _buildInfoPage(_DesktopVideoPlayerState player) {
   final quality = _currentQuality(widget);
   final refresh = widget.refreshNav;
   final replay = widget.replayNav;
-  final external = player._canShowExternalPlayer ? widget.externalNav : null;
   final reset = widget.resetNav;
   return _scrollPanel([
     PlaybackInfoOverlay(
@@ -916,23 +915,6 @@ Widget _buildInfoPage(_DesktopVideoPlayerState player) {
           player._closePanel();
           player._handleReplay();
         },
-      ),
-    if (external != null)
-      KeyedSubtree(
-        key: const ValueKey('player-external-launch'),
-        child: player._panelActionRow(
-          icon: Icons.open_in_new_rounded,
-          label: external.busy ? '正在打开外部播放器…' : '外部播放器',
-          value: external.statusText,
-          enabled: external.enabled && !external.busy,
-          trailing: external.busy
-              ? const SizedBox.square(
-                  dimension: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : null,
-          onTap: player._launchExternalPlayer,
-        ),
       ),
     if ((player._canShowSourceActions ? widget.sourceSwitchNav : null)
         case final nav?)

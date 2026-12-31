@@ -521,6 +521,26 @@ class _DataBackupCardState extends State<_DataBackupCard> {
 
   Future<void> _export() async {
     if (_busy || _restored) return;
+    if (Platform.isAndroid && widget.pickSavePath == null) {
+      setState(() => _busy = true);
+      try {
+        final backup = await widget.service.buildBackup();
+        final saved = await AndroidSystemBridge.instance.createBackupDocument(
+          suggestedName: _suggestedName(),
+          content: backup.encode(),
+        );
+        if (!mounted || !saved.saved) return;
+        _setStatus('备份已保存：${saved.displayName ?? '所选位置'}');
+        showAppMessage('数据备份已保存', type: AppMessageType.success);
+      } on DataBackupException catch (error) {
+        _setStatus(error.message, error: true);
+      } catch (error) {
+        _setStatus(_errorText(error), error: true);
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
+      return;
+    }
     final path = await _pickSave(_suggestedName());
     if (path == null || path.trim().isEmpty || !mounted) return;
 
@@ -546,8 +566,31 @@ class _DataBackupCardState extends State<_DataBackupCard> {
       _setStatus('请先停止播放，再恢复数据备份', error: true);
       return;
     }
-    final path = await _pickOpen();
-    if (path == null || path.trim().isEmpty || !mounted) return;
+    final bool isAndroidSaf =
+        Platform.isAndroid && widget.pickOpenPath == null;
+    String? tempSafPath;
+    final String? path;
+    if (isAndroidSaf) {
+      try {
+        final opened = await AndroidSystemBridge.instance.openBackupDocument();
+        path = opened?.path;
+        tempSafPath = path;
+      } catch (error) {
+        _setStatus(_errorText(error), error: true);
+        return;
+      }
+    } else {
+      path = await _pickOpen();
+    }
+    if (path == null || path.trim().isEmpty || !mounted) {
+      if (tempSafPath != null) {
+        try {
+          final f = File(tempSafPath);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+      }
+      return;
+    }
 
     setState(() => _busy = true);
     DataBackup backup;
@@ -556,14 +599,34 @@ class _DataBackupCardState extends State<_DataBackupCard> {
     } on DataBackupException catch (error) {
       _setStatus(error.message, error: true);
       if (mounted) setState(() => _busy = false);
+      if (tempSafPath != null) {
+        try {
+          final f = File(tempSafPath);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+      }
       return;
     } catch (error) {
       _setStatus(_errorText(error), error: true);
       if (mounted) setState(() => _busy = false);
+      if (tempSafPath != null) {
+        try {
+          final f = File(tempSafPath);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+      }
       return;
     }
 
-    if (!mounted) return;
+    if (!mounted) {
+      if (tempSafPath != null) {
+        try {
+          final f = File(tempSafPath);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+      }
+      return;
+    }
     final confirmed = await confirmSettingsAction(
       context,
       title: '恢复数据备份？',
@@ -580,6 +643,12 @@ class _DataBackupCardState extends State<_DataBackupCard> {
     );
     if (!confirmed || !mounted) {
       if (mounted) setState(() => _busy = false);
+      if (tempSafPath != null) {
+        try {
+          final f = File(tempSafPath);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+      }
       return;
     }
 
@@ -620,6 +689,12 @@ class _DataBackupCardState extends State<_DataBackupCard> {
     } catch (error) {
       _setStatus(_errorText(error), error: true);
     } finally {
+      if (tempSafPath != null) {
+        try {
+          final f = File(tempSafPath);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+      }
       if (mounted) setState(() => _busy = false);
     }
   }

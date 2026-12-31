@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/companion/browser_verification_request.dart';
@@ -70,7 +72,9 @@ class _BrowserVerificationBannerState extends State<BrowserVerificationBanner> {
         setState(() {
           _canRestart = true;
           _message = operation == 'open'
-              ? '无法打开验证窗口，请确认已安装 Edge 或 Chrome 后重试'
+              ? (Platform.isAndroid
+                  ? '无法打开内置验证网页，请重试'
+                  : '无法打开验证窗口，请确认已安装 Edge 或 Chrome 后重试')
               : '无法确认验证结果：请检查网页是否仍在验证、窗口是否仍打开';
         });
       }

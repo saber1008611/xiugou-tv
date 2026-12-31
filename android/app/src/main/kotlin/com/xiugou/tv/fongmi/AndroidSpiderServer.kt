@@ -1,17 +1,22 @@
 package com.xiugou.tv.fongmi
 
 import android.content.Context
+import android.net.Uri
+import android.util.Base64
 import android.util.Log
+import android.webkit.CookieManager
 import com.github.catvod.Proxy as CatVodProxy
 import com.github.catvod.bean.Doh
 import com.github.catvod.bean.Proxy
 import com.github.catvod.crawler.SpiderNull
 import com.github.catvod.net.OkHttp
+import com.github.catvod.utils.Path
 import com.google.gson.JsonParser
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.io.File
 import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -72,6 +77,7 @@ class AndroidSpiderServer(
                 )
                 path == "/config/proxy" -> handleConfigProxy(files)
                 path == "/config/cloud-accounts" -> handleConfigCloudAccounts(files)
+                path == "/config/site-cookie" -> handleConfigSiteCookie(files)
                 path == "/spider/load" -> handleSpiderLoad(files)
                 path == "/spider/call" -> handleSpiderCall(files)
                 path == "/spider/cancel" -> handleSpiderCancel(files)
@@ -140,8 +146,52 @@ class AndroidSpiderServer(
 
     private fun handleConfigCloudAccounts(files: Map<String, String>): Response {
         val payload = readJsonBody(files)
-        cloudAccounts = payload
+        val accounts = payload.optJSONObject("accounts") ?: payload
+        cloudAccounts = accounts
         val gen = proxyGeneration.incrementAndGet()
+        runCatching {
+            val interceptor = OkHttp.cloudAuthInterceptor()
+            interceptor.clearCloudAccounts()
+            val tvDir = Path.tv()
+            tvDir.mkdirs()
+
+            val keys = accounts.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val entry = accounts.optJSONObject(id) ?: continue
+                val cookie = entry.optString("cookie").trim()
+                val token = entry.optString("token").trim()
+                val mountUrl = entry.optString("mountUrl").trim()
+                val mountProtocol = entry.optString("mountProtocol").trim().lowercase()
+                val username = entry.optString("username").trim()
+                val password = entry.optString("password")
+
+                val domains = if (id == "mount") {
+                    listOfNotNull(Uri.parse(mountUrl).host?.lowercase()?.takeIf { it.isNotBlank() })
+                } else {
+                    CLOUD_DOMAINS[id].orEmpty()
+                }
+                val authHeader = when {
+                    id == "mount" && mountProtocol == "webdav" && (username.isNotEmpty() || password.isNotEmpty()) -> {
+                        val raw = "$username:$password".toByteArray(Charsets.UTF_8)
+                        "Basic ${Base64.encodeToString(raw, Base64.NO_WRAP)}"
+                    }
+                    token.isNotEmpty() && (id == "p123" || id == "guangya") && !token.contains(' ') ->
+                        "Bearer $token"
+                    token.isNotEmpty() -> token
+                    else -> ""
+                }
+                for (domain in domains) {
+                    interceptor.setDomainAuth(domain, cookie, authHeader)
+                    if (cookie.isNotEmpty()) {
+                        syncCookieToWebView("https://$domain", cookie)
+                    }
+                }
+                writeCloudCredentialFile(tvDir, id, cookie, token)
+            }
+        }.onFailure { err ->
+            Log.w(TAG, "Failed applying cloud account credentials", err)
+        }
         return jsonResponse(
             Response.Status.OK,
             JSONObject()
@@ -149,6 +199,43 @@ class AndroidSpiderServer(
                 .put("generation", gen)
                 .put("revision", payload.optInt("revision", 0))
         )
+    }
+
+    private fun handleConfigSiteCookie(files: Map<String, String>): Response {
+        val payload = readJsonBody(files)
+        val url = payload.optString("url").trim()
+        val host = payload.optString("host").trim()
+            .ifBlank { Uri.parse(url).host.orEmpty() }
+            .lowercase()
+        val cookie = payload.optString("cookie").trim()
+        if (host.isNotEmpty() && cookie.isNotEmpty()) {
+            OkHttp.cloudAuthInterceptor().setSiteCookie(host, cookie)
+            val targetUrl = url.ifBlank { "https://$host" }
+            syncCookieToWebView(targetUrl, cookie)
+        }
+        return jsonResponse(Response.Status.OK, JSONObject().put("code", 0))
+    }
+
+    private fun syncCookieToWebView(url: String, cookie: String) {
+        runCatching {
+            val cm = CookieManager.getInstance()
+            cm.setAcceptCookie(true)
+            for (part in cookie.split(';')) {
+                val trimmed = part.trim()
+                if (trimmed.contains('=')) {
+                    cm.setCookie(url, trimmed)
+                }
+            }
+            cm.flush()
+        }
+    }
+
+    private fun writeCloudCredentialFile(tvDir: File, id: String, cookie: String, token: String) {
+        val spec = CLOUD_COOKIE_FILES[id] ?: return
+        val value = if (spec.useToken) token else cookie
+        if (value.isNotEmpty()) {
+            runCatching { File(tvDir, spec.fileName).writeText(value, Charsets.UTF_8) }
+        }
     }
 
     private fun handleSpiderLoad(files: Map<String, String>): Response {
@@ -359,7 +446,14 @@ class AndroidSpiderServer(
         return try {
             val params = LinkedHashMap<String, String>()
             session.parms?.let { params.putAll(it) }
-            session.headers?.let { params.putAll(it) }
+            session.headers?.let { headers ->
+                params.putAll(headers)
+                val range = headers.entries.firstOrNull { it.key.equals("range", ignoreCase = true) }?.value
+                if (!range.isNullOrBlank()) {
+                    params["range"] = range
+                    params["Range"] = range
+                }
+            }
             params.putAll(files)
             val rs = engine.proxy(params)
                 ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "No proxy handler")
@@ -369,8 +463,18 @@ class AndroidSpiderServer(
             val stream = rs.getOrNull(2) as? InputStream
                 ?: return newFixedLengthResponse(Response.Status.NO_CONTENT, mime, "")
             val status = Response.Status.lookup(statusCode) ?: Response.Status.OK
-            val response = newChunkedResponse(status, mime, stream)
             val extraHeaders = rs.getOrNull(3) as? Map<String, String>
+            val contentLength = extraHeaders?.entries
+                ?.firstOrNull { it.key.equals("Content-Length", ignoreCase = true) }
+                ?.value
+                ?.trim()
+                ?.toLongOrNull()
+                ?.takeIf { it >= 0L }
+            val response = if (contentLength != null) {
+                newFixedLengthResponse(status, mime, stream, contentLength)
+            } else {
+                newChunkedResponse(status, mime, stream)
+            }
             extraHeaders?.forEach { (k, v) -> response.addHeader(k, v) }
             response
         } catch (t: Throwable) {
@@ -439,8 +543,36 @@ class AndroidSpiderServer(
         return res
     }
 
+    private data class CloudFileSpec(val fileName: String, val useToken: Boolean = false)
+
     companion object {
         private const val TAG = "AndroidSpiderServer"
         private const val MAX_CALLS = 32
+
+        private val CLOUD_DOMAINS: Map<String, List<String>> = mapOf(
+            "quark" to listOf("pan.quark.cn", "drive.quark.cn", "drive-pc.quark.cn", "quark.cn"),
+            "uc" to listOf("drive.uc.cn", "fast.uc.cn", "pc-api.uc.cn", "uc.cn"),
+            "baidu" to listOf("pan.baidu.com", "pcs.baidu.com", "yun.baidu.com", "baidu.com"),
+            "p115" to listOf("115.com", "115cdn.com", "anxia.com"),
+            "bilibili" to listOf("bilibili.com", "api.bilibili.com", "www.bilibili.com"),
+            "xunlei" to listOf("pan.xunlei.com", "api-pan.xunlei.com", "xunlei.com"),
+            "guangya" to listOf("guangya.com", "pan.guangya.com", "guangyapan.com"),
+            "tianyi" to listOf("cloud.189.cn", "api.cloud.189.cn", "m.cloud.189.cn", "189.cn"),
+            "p123" to listOf("123pan.com", "123pan.cn", "123684.com", "123865.com", "123912.com", "123592.com"),
+            "yun139" to listOf("yun.139.com", "caiyun.139.com", "139.com"),
+        )
+
+        private val CLOUD_COOKIE_FILES: Map<String, CloudFileSpec> = mapOf(
+            "quark" to CloudFileSpec("quark_cookie.txt"),
+            "uc" to CloudFileSpec("uc_cookie.txt"),
+            "baidu" to CloudFileSpec("baidu_cookie.txt"),
+            "p115" to CloudFileSpec("115_cookie.txt"),
+            "bilibili" to CloudFileSpec("bili_cookie.txt"),
+            "xunlei" to CloudFileSpec("xunlei_cookie.txt"),
+            "tianyi" to CloudFileSpec("189_cookie.txt"),
+            "p123" to CloudFileSpec("123_cookie.txt"),
+            "yun139" to CloudFileSpec("139_cookie.txt"),
+            "mount" to CloudFileSpec("alist_token.txt", useToken = true),
+        )
     }
 }

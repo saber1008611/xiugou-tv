@@ -447,9 +447,6 @@ class DesktopVideoPlayer extends ConsumerStatefulWidget {
   final PlayerQualityNav? qualityNav;
   final PlayerSourceSwitchNav? sourceSwitchNav;
 
-  /// 外部播放器入口；宿主取得播放地址并具备启动资格时提供。
-  final PlayerExternalNav? externalNav;
-
   /// 兼容宿主传入的 seek 能力；恢复状态不参与提示或控制栏显隐。
   final SeekRecoveryCapable? seekRecovery;
 
@@ -589,7 +586,6 @@ class DesktopVideoPlayer extends ConsumerStatefulWidget {
     this.lineNav,
     this.qualityNav,
     this.sourceSwitchNav,
-    this.externalNav,
     this.seekRecovery,
     this.playbackModeNav,
     this.liveSourceNav,
@@ -828,12 +824,6 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
   bool get _hasQualityChoices =>
       !widget.windowManager.isPipNotifier.value &&
       (widget.qualityNav?.names.length ?? 0) > 1;
-  bool get _canShowExternalPlayer =>
-      !_usingEmbedded &&
-      widget.externalNav != null &&
-      widget.preparing == null &&
-      !widget.windowManager.isPipNotifier.value &&
-      widget.playerEngine.currentSpec?.url.trim().isNotEmpty == true;
 
   /// 活跃操作和播放错误期间，控制区必须保持可用。
   bool _touchLocked = false;
@@ -2127,7 +2117,6 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
             rawError: engine.currentError,
             spec: engine.currentSpec,
             engineLogs: engine.recentPlayerLogs,
-            externalNav: _canShowExternalPlayer ? widget.externalNav : null,
             sourceSwitchNav: _canShowSourceActions
                 ? widget.sourceSwitchNav
                 : null,
@@ -3503,14 +3492,6 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     );
   }
 
-  void _launchExternalPlayer() {
-    final nav = widget.externalNav;
-    if (!_canShowExternalPlayer || nav == null || !nav.enabled || nav.busy)
-      return;
-    _onUserActivity();
-    nav.onLaunch();
-  }
-
   void _toggleWindowPin() async {
     try {
       await widget.windowManager.toggleAlwaysOnTop();
@@ -4134,12 +4115,6 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
           PlayerColorHdrPanel(
             engine: widget.playerEngine,
             settingsRepository: settingsRepo,
-            onLaunchExternalHdr: widget.externalNav?.enabled == true
-                ? () {
-                    _closePanel();
-                    widget.externalNav!.onLaunch();
-                  }
-                : null,
           ),
           _panelSection('工具箱'),
           PlayerToolboxPanel(

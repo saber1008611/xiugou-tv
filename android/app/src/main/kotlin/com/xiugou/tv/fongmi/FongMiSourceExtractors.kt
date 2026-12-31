@@ -51,6 +51,7 @@ object FongMiSourceExtractors {
         return path.endsWith(".strm") ||
             scheme == "video" ||
             scheme == "push" ||
+            scheme == "tvbus" ||
             scheme in setOf("tvbox-xg", "jianpian", "ftp", "magnet", "ed2k", "thunder") ||
             FORCE_PATTERN.matcher(scheme).find() ||
             YOUTUBE_PATTERN.matcher(rawUrl).find()
@@ -64,6 +65,7 @@ object FongMiSourceExtractors {
 
         return when {
             scheme == "push" -> rawUrl.removePrefix("push://")
+            scheme == "tvbus" -> FongMiTVBusExtractor.fetch(rawUrl)
             scheme == "video" -> {
                 val target = rawUrl.removePrefix("video://")
                 FongMiWebSniffer.sniff(context, target)?.url ?: target
@@ -228,10 +230,12 @@ object FongMiSourceExtractors {
     fun stop() {
         stopJianPian()
         stopThunder()
+        FongMiTVBusExtractor.stop()
     }
 
     fun exit() {
         stop()
+        FongMiTVBusExtractor.exit()
         forceConnection?.let { conn ->
             if (forceReady.isNotEmpty()) {
                 runCatching { Init.context().unbindService(conn) }

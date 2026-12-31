@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../config/models/vod_config.dart';
+import '../platform/android_system_bridge.dart';
 import 'browser_verification_request.dart';
 import 'companion_process_manager.dart';
 
@@ -77,6 +79,31 @@ class BrowserVerificationController
     if (!isCurrent(request) ||
         !const {'open', 'complete'}.contains(operation)) {
       throw StateError('验证请求已失效，请重新打开站点后重试');
+    }
+    if (Platform.isAndroid && operation == 'open') {
+      final generation = _generation;
+      final res = await AndroidSystemBridge.instance.openVerificationWebView(
+        request.origin.toString(),
+      );
+      if (_disposed || generation != _generation || !isCurrent(request)) {
+        throw StateError('验证请求已取消或站点已切换');
+      }
+      if (!res.completed) return 'required';
+      final cookie = res.cookie?.trim();
+      if (cookie != null && cookie.isNotEmpty && processManager.isRunning) {
+        try {
+          await _dio.post<dynamic>(
+            '${processManager.baseUrl}/config/site-cookie',
+            data: {
+              'host': request.origin.host,
+              'url': res.url ?? request.origin.toString(),
+              'cookie': cookie,
+            },
+            options: Options(validateStatus: (status) => status != null),
+          );
+        } catch (_) {}
+      }
+      return 'verified';
     }
     final generation = _generation;
     final result = await _send(request, operation);

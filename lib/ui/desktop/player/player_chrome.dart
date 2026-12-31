@@ -143,6 +143,7 @@ class _PlayerTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final window = windowManager;
     final mac = Theme.of(context).platform == TargetPlatform.macOS;
+    final isAndroid = Theme.of(context).platform == TargetPlatform.android;
     final glass = context.isGlass;
     final width = MediaQuery.sizeOf(context).width;
     Widget lens(Widget child, {bool windows = false}) {
@@ -184,7 +185,7 @@ class _PlayerTopBar extends StatelessWidget {
             child: GestureDetector(
               key: const ValueKey('player-drag-region'),
               behavior: HitTestBehavior.opaque,
-              onPanStart: window == null || mac
+              onPanStart: window == null || mac || isAndroid
                   ? null
                   : (_) => window.startDragging(),
               child: Align(
@@ -227,7 +228,7 @@ class _PlayerTopBar extends StatelessWidget {
           if (mode case final mode?) mode,
           if (liveSource case final source?) source,
           if (mac) const SizedBox(width: 4),
-          if (window != null && !mac)
+          if (window != null && !mac && !isAndroid)
             lens(Row(
               mainAxisSize: MainAxisSize.min,
               children: [

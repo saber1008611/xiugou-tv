@@ -4,14 +4,17 @@ import android.app.Activity
 import android.app.Dialog
 import android.app.PictureInPictureParams
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Rational
 import android.view.Gravity
@@ -24,9 +27,12 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.xiugou.tv.fongmi.FongMiTVBusExtractor
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileOutputStream
 import kotlin.math.roundToInt
 
 class AndroidSystemBridge(
@@ -42,6 +48,8 @@ class AndroidSystemBridge(
     private var autoPipEnabled: Boolean = false
     private var pipWidth: Int = 16
     private var pipHeight: Int = 9
+    private var pendingCreateBackup: Pair<String, MethodChannel.Result>? = null
+    private var pendingOpenBackup: MethodChannel.Result? = null
 
     init {
         channel.setMethodCallHandler(this)
@@ -111,6 +119,13 @@ class AndroidSystemBridge(
                     openVerificationWebView(url, userAgent, result)
                 }
             }
+            "setTvBusCore" -> {
+                val core = call.argument<Map<String, Any?>>("core")
+                FongMiTVBusExtractor.configure(core)
+                result.success(null)
+            }
+            "createBackupDocument" -> createBackupDocument(call, result)
+            "openBackupDocument" -> openBackupDocument(result)
             else -> result.notImplemented()
         }
     }
@@ -348,12 +363,145 @@ class AndroidSystemBridge(
         }
     }
 
+    private fun createBackupDocument(call: MethodCall, result: MethodChannel.Result) {
+        val suggestedName = call.argument<String>("suggestedName")?.trim().orEmpty()
+            .ifEmpty { "xiugou-tv-backup.json" }
+        val content = call.argument<String>("content") ?: ""
+        pendingCreateBackup?.second?.success(mapOf("saved" to false))
+        pendingCreateBackup = content to result
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, suggestedName)
+        }
+        try {
+            activity.startActivityForResult(intent, REQ_CREATE_BACKUP)
+        } catch (t: Throwable) {
+            pendingCreateBackup = null
+            result.error("SAF_FAILED", t.message ?: "无法打开系统保存对话框", null)
+        }
+    }
+
+    private fun openBackupDocument(result: MethodChannel.Result) {
+        pendingOpenBackup?.success(null)
+        pendingOpenBackup = result
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(
+                Intent.EXTRA_MIME_TYPES,
+                arrayOf("application/json", "text/plain", "application/octet-stream"),
+            )
+        }
+        try {
+            activity.startActivityForResult(intent, REQ_OPEN_BACKUP)
+        } catch (t: Throwable) {
+            pendingOpenBackup = null
+            result.error("SAF_FAILED", t.message ?: "无法打开系统文件选择器", null)
+        }
+    }
+
+    fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        when (requestCode) {
+            REQ_CREATE_BACKUP -> {
+                val pending = pendingCreateBackup ?: return false
+                pendingCreateBackup = null
+                val (content, result) = pending
+                val uri = data?.data
+                if (resultCode != Activity.RESULT_OK || uri == null) {
+                    result.success(mapOf("saved" to false))
+                    return true
+                }
+                Thread {
+                    try {
+                        val bytes = content.toByteArray(Charsets.UTF_8)
+                        val out = activity.contentResolver.openOutputStream(uri, "wt")
+                            ?: error("无法写入目标文件")
+                        out.use {
+                            it.write(bytes)
+                            it.flush()
+                        }
+                        val displayName = queryDisplayName(uri)
+                        mainHandler.post {
+                            result.success(mapOf("saved" to true, "displayName" to displayName))
+                        }
+                    } catch (t: Throwable) {
+                        mainHandler.post {
+                            result.error("SAF_WRITE_FAILED", t.message ?: "保存备份失败", null)
+                        }
+                    }
+                }.start()
+                return true
+            }
+            REQ_OPEN_BACKUP -> {
+                val result = pendingOpenBackup ?: return false
+                pendingOpenBackup = null
+                val uri = data?.data
+                if (resultCode != Activity.RESULT_OK || uri == null) {
+                    result.success(null)
+                    return true
+                }
+                Thread {
+                    var tempFile: File? = null
+                    try {
+                        val input = activity.contentResolver.openInputStream(uri)
+                            ?: error("无法读取所选备份文件")
+                        val file = File(activity.cacheDir, "saf-import-${System.currentTimeMillis()}.json")
+                        tempFile = file
+                        var total = 0L
+                        val buf = ByteArray(16 * 1024)
+                        input.use { stream ->
+                            FileOutputStream(file).use { out ->
+                                while (true) {
+                                    val n = stream.read(buf)
+                                    if (n <= 0) break
+                                    total += n
+                                    if (total > MAX_SAF_IMPORT_BYTES) {
+                                        error("备份文件超过大小上限")
+                                    }
+                                    out.write(buf, 0, n)
+                                }
+                            }
+                        }
+                        val displayName = queryDisplayName(uri)
+                        mainHandler.post {
+                            result.success(mapOf("path" to file.absolutePath, "displayName" to displayName))
+                        }
+                    } catch (t: Throwable) {
+                        tempFile?.delete()
+                        mainHandler.post {
+                            result.error("SAF_READ_FAILED", t.message ?: "读取备份失败", null)
+                        }
+                    }
+                }.start()
+                return true
+            }
+            else -> return false
+        }
+    }
+
+    private fun queryDisplayName(uri: Uri): String? {
+        return runCatching {
+            activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+        }.getOrNull()
+    }
+
     fun dispose() {
+        pendingCreateBackup?.second?.success(mapOf("saved" to false))
+        pendingCreateBackup = null
+        pendingOpenBackup?.success(null)
+        pendingOpenBackup = null
         clearMediaSession()
         channel.setMethodCallHandler(null)
     }
 
     companion object {
         private const val CHANNEL_NAME = "xiugou/android_system"
+        private const val REQ_CREATE_BACKUP = 9401
+        private const val REQ_OPEN_BACKUP = 9402
+        private const val MAX_SAF_IMPORT_BYTES = 320L * 1024L * 1024L
     }
 }

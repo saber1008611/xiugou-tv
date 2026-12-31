@@ -74,7 +74,6 @@ class GlassSettingsGroup extends StatelessWidget {
     '播放页': Icons.play_circle_outline_rounded,
     '弹幕': Icons.chat_bubble_outline_rounded,
     '画面': Icons.tune_rounded,
-    '第三方播放器': Icons.open_in_new_rounded,
     'HLS 广告': Icons.block_outlined,
     '片头片尾': Icons.skip_next_outlined,
     '全局快捷键': Icons.keyboard_outlined,
