@@ -8,6 +8,11 @@ import '../settings/models/network_preferences.dart';
 import 'doh_resolver.dart';
 import 'outbound_proxy_routing.dart';
 
+/// Smart Clash split-routing is configured in Clash Verge Rev's Script.js
+/// so domestic TVBox sites & video streams stay DIRECT while blocked script
+/// CDNs (e.g. jsdelivr.net) and overseas hosts route through Clash proxy.
+const bool kForceWindowsDirectBypassClash = false;
+
 /// 应用内 HTTP 客户端统一出口（§14）。
 ///
 /// 所有 Dart 侧 `HttpClient` / `Dio` 都从这里创建，好处有二：
@@ -37,15 +42,20 @@ class HttpClientFactory {
     NetworkPreferences preferences, {
     String? Function()? systemProxy,
   }) {
+    final effective = Platform.isWindows &&
+            kForceWindowsDirectBypassClash &&
+            systemProxy == null
+        ? preferences.copyWith(proxyMode: OutboundProxyMode.direct)
+        : preferences;
     final previous = _proxyRouting;
     final next = systemProxy == null
-        ? OutboundProxyRouting(preferences)
-        : OutboundProxyRouting(preferences, systemProxy: systemProxy);
+        ? OutboundProxyRouting(effective)
+        : OutboundProxyRouting(effective, systemProxy: systemProxy);
     if (previous == null ||
-        previous.preferences.proxyMode != preferences.proxyMode ||
+        previous.preferences.proxyMode != effective.proxyMode ||
         previous.preferences.proxyMode == OutboundProxyMode.manual &&
             previous.preferences.manualProxyEndpoint !=
-                preferences.manualProxyEndpoint ||
+                effective.manualProxyEndpoint ||
         previous.systemProxyServer != next.systemProxyServer) {
       _outboundProxyRevision++;
     }
@@ -65,6 +75,7 @@ class HttpClientFactory {
 
   /// Null preserves the implicit native default; an empty value clears it.
   static String? mediaProxyFor(Uri uri, {String? Function()? legacyProxy}) {
+    if (Platform.isWindows && kForceWindowsDirectBypassClash) return '';
     if (uri.host.isEmpty || OutboundProxyRouting.isLoopback(uri)) return '';
     final routing = _proxyRouting;
     if (routing == null || !routing.isExplicit) return legacyProxy?.call();
@@ -73,6 +84,11 @@ class HttpClientFactory {
   }
 
   static String _findProxy(Uri uri, [String? Function()? legacyProxy]) {
+    if (Platform.isWindows &&
+        kForceWindowsDirectBypassClash &&
+        _proxyRouting == null) {
+      return 'DIRECT';
+    }
     String legacyRoute() => legacyProxy == null
         ? HttpClient.findProxyFromEnvironment(uri)
         : pacFor(legacyProxy());

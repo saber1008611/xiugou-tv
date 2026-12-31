@@ -137,7 +137,7 @@ class _SiteSelfCheckDialogState extends State<SiteSelfCheckDialog> {
     final timeout = _entries.where((e) => e.isTimeout).length;
     final failed = _entries.length - ok - degraded - timeout;
     final buffer = StringBuffer()
-      ..writeln('修狗TV 站点体检结果')
+      ..writeln('XTV 站点体检结果')
       ..writeln(
         '共 ${_entries.length} 站：可用 $ok / 降级 $degraded / 失败 $failed / 超时 $timeout',
       );

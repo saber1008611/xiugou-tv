@@ -210,26 +210,23 @@ class _HeroPlateState extends State<_HeroPlate>
   void _update({bool sameFrame = false}) {
     final frame = widget.frame;
     final image = frame?.image;
-    if (!sameFrame) {
-      blur?.dispose();
-      blur = image == null ? null : _blurPoster(image);
+    if (!sameFrame && image != null) {
+      // Asynchronously bake the 96x96 global ambient glow once per frame change.
+      // Never run synchronous toImageSync or Gaussian blur on the UI thread!
+      AmbientPosterBackdropController.instance.publishFromImage(
+        image,
+        identity: frame,
+      );
     }
     _sample?.dispose();
     _sample = null;
-    final size = widget.size;
-    if (image != null && !size.isEmpty && !widget.classic) {
-      // Register the exact top-aligned cover crop shown in the hero slide.
-      _sample = _raster(size, 384, (canvas, bounds) {
-        _paintCover(canvas, bounds, image, alignment: _alignment);
-      });
-    }
     _page.hero = this;
     _page.schedule();
     final home = _page.widget.home;
-    home.onHeroArtworkFrame?.call(frame, size);
+    home.onHeroArtworkFrame?.call(frame, widget.size);
     home.onTitleBarArtwork?.call(
-      _sample == null ? null : ImageInfo(image: _sample!),
-      size,
+      null,
+      widget.size,
       _alignment,
       widget.masks,
     );

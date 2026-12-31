@@ -159,7 +159,7 @@ class DesktopWindowManager with WindowListener {
       titleBarStyle: Platform.isMacOS
           ? TitleBarStyle.normal
           : TitleBarStyle.hidden,
-      title: '修狗TV',
+      title: 'XTV',
     );
 
     // Readiness can depend on runApp's first frame. Reserve the lifecycle queue

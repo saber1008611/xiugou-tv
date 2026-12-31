@@ -39,16 +39,55 @@ class _GlassHero extends StatelessWidget {
     };
     final copy = SizedBox(key: const ValueKey('hero-copy'), width: copyWidth, child: _intro(context));
     final controlInset = w <= 575 ? 19.0 : 16.0;
+    final topPad = desktopTitleBarHeightOf(context) + 16;
     // Use a minimum, not a forced height: increased text scale or wrapped
-    // actions can push the rails down without covering the title bar.
+    // actions can push the sheet down without covering the title bar.
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: extent),
       child: Stack(
         alignment: Alignment.bottomLeft,
         children: [
-          Positioned.fill(child: artwork),
+          Positioned.fill(
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (rect) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0.0, 0.66, 0.90, 1.0],
+                colors: [
+                  Colors.white,
+                  Colors.white,
+                  Color(0x99FFFFFF),
+                  Colors.transparent,
+                ],
+              ).createShader(rect),
+              child: artwork,
+            ),
+          ),
+          // Soft readability scrim fading cleanly to transparent at the bottom
+          // so the Hero melts into the full-window frosted poster backdrop.
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: [0.0, 0.20, 0.48, 0.78, 1.0],
+                    colors: [
+                      Color(0x44000000),
+                      Color(0x00000000),
+                      Color(0x00000000),
+                      Color(0x52060912),
+                      Color(0x00060912),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
           Padding(
-            padding: EdgeInsets.fromLTRB(gutter, desktopTitleBarHeightOf(context) + 8, gutter,
+            padding: EdgeInsets.fromLTRB(gutter, topPad, gutter,
                 stacked && controls != null ? controlInset : bottom),
             child: stacked
                 ? Column(

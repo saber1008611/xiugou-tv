@@ -200,7 +200,7 @@ class _SiteSelectorDialogState extends State<SiteSelectorDialog> {
               child: TextField(
                 controller: _search,
                 focusNode: _searchFocus,
-                autofocus: true,
+                autofocus: false,
                 style: TextStyle(fontSize: AppType.label, color: palette.t1),
                 textInputAction: TextInputAction.search,
                 onChanged: _filter,

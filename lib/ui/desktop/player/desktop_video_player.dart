@@ -844,7 +844,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
         ? widget.playbackTitle!.trim()
         : spec?.title?.trim().isNotEmpty == true
             ? spec!.title!.trim()
-            : '修狗TV');
+            : 'XTV');
     unawaited(
       AndroidSystemBridge.instance.updateMediaSession(
         title: title,

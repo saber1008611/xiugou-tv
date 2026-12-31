@@ -15,12 +15,14 @@ import '../../../core/config/models/history_record.dart';
 import '../../../core/net/http_client_factory.dart';
 import '../../../core/net/tmdb_image_router.dart';
 import '../../../core/settings/models/tmdb_preferences.dart';
+import '../../theme/ambient_poster_backdrop.dart';
 import '../../theme/app_appearance.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../../theme/liquid_glass.dart';
 import '../catalog/catalog_poster_tags.dart';
 import '../catalog/poster_image.dart';
+import '../catalog/vod_grid_view.dart';
 import '../components/curtain_panels.dart';
 import '../dialogs/history_sections.dart' show formatPlaybackTime;
 import '../library/emby_tag.dart';
@@ -88,12 +90,29 @@ class NetflixHomeView extends StatelessWidget {
     this.onTitleBarArtwork,
     this.showHistoryRail = true,
     this.quickCategories,
+    this.activeCategoryId,
+    this.onSelectInPageCategory,
+    this.activeCategorySlivers,
+    this.categoryLoading = false,
+    this.onItemSearch,
+    this.gridImageProviderFor,
   });
 
   final Map<String, List<VodItem>> categoryItemsMap;
   final List<VodCategory> categories;
   final bool showHistoryRail;
   final List<VodCategory>? quickCategories;
+
+  /// Null = `全部推荐` (Hero + unified vertical poster grid). Non-null = selected
+  /// category grid rendered inline inside the SAME `CustomScrollView` (zero
+  /// page rebuild; Hero stays permanently mounted above and only scrolls away
+  /// on vertical user scrolling).
+  final String? activeCategoryId;
+  final ValueChanged<VodCategory?>? onSelectInPageCategory;
+  final List<Widget>? activeCategorySlivers;
+  final bool categoryLoading;
+  final ValueChanged<VodItem>? onItemSearch;
+  final ImageProvider? Function(VodItem item)? gridImageProviderFor;
 
   /// null 表示没有独立推荐接口，可取首个非空分类；空榜不伪装成有榜单数据。
   final List<VodItem>? billboardItems;
@@ -130,33 +149,47 @@ class NetflixHomeView extends StatelessWidget {
 
   static const double topBarExtent = 52;
 
-  /// 头图高度（逻辑像素）；给下一栏预留首屏空间，矮窗优先保留可操作区。
+  /// 顶部高清不透明海报区高度（+50% 高度，底部柔滑融入下方 VeneraX 半透底图）。
   static double heroExtentOf(
     BuildContext context, {
     double? width,
     double? viewportHeight,
   }) {
     final w = width ?? MediaQuery.sizeOf(context).width;
-    final h = viewportHeight ?? MediaQuery.sizeOf(context).height;
-    if (context.isGlass) {
-      return switch (w) {
-        <= 575 => 530,
-        <= 720 => 520,
-        <= 979 => 465,
-        _ => math.min(w * .455, h * .66).clamp(475.0, 910.0),
-      };
+    final topChrome =
+        (context.isGlass ? desktopTitleBarHeightOf(context) : topBarExtent) +
+        12;
+    return topChrome + (w < 640 ? 236.0 : 324.0) + 20.0;
+  }
+
+  List<VodItem> _gridItemsForActiveCategory() {
+    final effectiveId = activeCategoryId ??
+        (quickCategories?.firstOrNull?.id ?? categories.firstOrNull?.id);
+    if (effectiveId != null) {
+      return categoryItemsMap[effectiveId] ?? const <VodItem>[];
     }
-    final scale = MediaQuery.textScalerOf(context);
-    final titleExtra = math.max(
-      0.0,
-      scale.scale(AppType.display) - AppType.display,
-    );
-    final copyExtra = math.max(0.0, scale.scale(AppType.body) - AppType.body);
-    final base = w < 320 ? 394.0 : (w < 720 ? 350.0 : 310.0);
-    final minimum = base + titleExtra * 1.2 + copyExtra * 8;
-    final peek = math.max(72.0, scale.scale(AppType.h2) * 1.33 + 40);
-    final preferred = math.max(500.0, w * .48);
-    return math.max(minimum, math.min(preferred, math.min(h * .84, h - peek)));
+    final seen = <(String?, String)>{};
+    final merged = <VodItem>[];
+    void addAll(Iterable<VodItem>? items) {
+      if (items == null) return;
+      for (final item in items) {
+        if (item.isFolder || item.action != null) continue;
+        if (seen.add((item.siteKey, item.id))) {
+          merged.add(item);
+        }
+      }
+    }
+
+    addAll(billboardItems);
+    for (final c in categories) {
+      addAll(categoryItemsMap[c.id]);
+    }
+    if (merged.isEmpty) {
+      for (final items in categoryItemsMap.values) {
+        addAll(items);
+      }
+    }
+    return merged;
   }
 
   List<VodItem> _focusItems() {
@@ -303,11 +336,8 @@ class NetflixHomeView extends StatelessWidget {
 
   Widget _curtain(BuildContext context, List<VodItem> focusItems, Key scope) {
     final resumes = _continueWatching();
-    final resumeTags = _resumeTagsFor(resumes);
-    final rows = categories
-        .where((c) => categoryItemsMap[c.id]?.isNotEmpty ?? false)
-        .toList(growable: false);
-    final covers = _resumeFeedCovers(resumes, focusItems, rows);
+    final pillCategories = quickCategories ?? categories;
+    final gridItems = _gridItemsForActiveCategory();
     return LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
@@ -323,37 +353,6 @@ class NetflixHomeView extends StatelessWidget {
             width: width,
             viewportHeight: height,
           );
-          final historyRail = _HomeRail(
-            key: const ValueKey('home-continue'),
-            title: '继续观看',
-            gutter: railGutter,
-            glass: glass,
-            landscape: true,
-            onViewAll: onViewHistory,
-            count: resumes.length,
-            cardBuilder: (context, i, decode) {
-              final r = resumes[i];
-              final fromFeed = covers[(r.siteKey ?? '', r.vodId)];
-              final started = r.hasResumePosition;
-              final note = _resumeNote(r);
-              final meta = _resumeSubtitle(r);
-              return _HomeCard(
-                key: ValueKey(r.id),
-                title: r.vodName,
-                tags: resumeTags(r),
-                titleLeading: _resumeMarker(r),
-                subtitle: meta,
-                glassData: glass
-                    ? _GlassCardData(width, _resumeCaption(r), note: note)
-                    : null,
-                artwork: _resumeArtwork(r, fromFeed, decode),
-                action: r.isEmby ? '播放' : '继续观看',
-                icon: Icons.play_arrow_rounded,
-                progress: started && r.durationMs > 0 ? r.progress : null,
-                onTap: () => onResume!(r),
-              );
-            },
-          );
           final hero = focusItems.isEmpty
               ? null
               : _HeroBillboard(
@@ -362,10 +361,8 @@ class NetflixHomeView extends StatelessWidget {
                   stillScope: stillScope,
                   items: focusItems,
                   extent: extent,
-                  gutter: math.min(width * .065, railGutter),
-                  footerInset: glass
-                      ? _glassHeroInset(context, width, height)
-                      : AppSpacing.xl,
+                  gutter: railGutter,
+                  footerInset: glass ? 36 : 32,
                   siteName: siteName,
                   resumes: resumes
                       .where((r) => !r.isEmby && r.hasResumePosition && _inCurrentConfig(r))
@@ -377,66 +374,201 @@ class NetflixHomeView extends StatelessWidget {
                   synopsisFor: synopsisFor,
                   imageProviderFor: imageProviderFor,
                 );
-          final view = CustomScrollView(
-            controller: scrollController,
-            primary: false,
-            slivers: [
-              SliverToBoxAdapter(
-                child: hero == null
-                    ? SizedBox(
-                        height:
-                            (glass
-                                ? desktopTitleBarHeightOf(context)
-                                : topBarExtent) +
-                            AppSpacing.lg,
-                      )
-                    : Padding(
-                        padding: EdgeInsets.only(
-                          bottom: glass ? 0 : AppSpacing.sm,
-                        ),
-                        child: hero,
-                      ),
-              ),
-              if (quickCategories != null && quickCategories!.isNotEmpty)
-                SliverToBoxAdapter(
+          final light = Theme.of(context).brightness == Brightness.light;
+          final palette = context.palette;
+          final topSafePad =
+              (glass ? desktopTitleBarHeightOf(context) : topBarExtent) + 12;
+
+          Widget buildResumeCapsule(HistoryRecord latest) {
+            final subtitle = _resumeSubtitle(latest);
+            return Padding(
+              padding: EdgeInsets.fromLTRB(railGutter, 16, railGutter, 0),
+              child: Material(
+                color: light
+                    ? Colors.white.withValues(alpha: 0.62)
+                    : Colors.white.withValues(alpha: 0.10),
+                shape: StadiumBorder(
+                  side: BorderSide(
+                    color: Colors.white.withValues(alpha: light ? 0.85 : 0.18),
+                    width: 0.85,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => onResume?.call(latest),
                   child: Padding(
-                    padding: EdgeInsets.only(
-                      top: hero != null ? 16 : 8,
-                      bottom: 4,
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: palette.accent,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.play_arrow_rounded,
+                            size: 18,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: '继续观看 · ',
+                                  style: TextStyle(
+                                    color: palette.t2,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: latest.vodName,
+                                  style: TextStyle(
+                                    color: palette.t1,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (subtitle.isNotEmpty)
+                                  TextSpan(
+                                    text: ' · $subtitle',
+                                    style: TextStyle(
+                                      color: palette.t2,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: AppType.label),
+                          ),
+                        ),
+                        if (onViewHistory != null) ...[
+                          const SizedBox(width: 8),
+                          InkWell(
+                            onTap: onViewHistory,
+                            borderRadius: BorderRadius.circular(16),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '查看全部',
+                                    style: TextStyle(
+                                      fontSize: AppType.caption,
+                                      fontWeight: FontWeight.w600,
+                                      color: palette.accent,
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 16,
+                                    color: palette.accent,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                    child: SizedBox(
-                      height: 38,
+                  ),
+                ),
+              ),
+            );
+          }
+
+          Widget buildCategoryPillBar() {
+            final cats = pillCategories;
+            final effectiveActiveId =
+                activeCategoryId ?? (cats.isNotEmpty ? cats.first.id : null);
+            return Padding(
+              padding: const EdgeInsets.only(top: 16, bottom: 14),
+              child: SizedBox(
+                height: 38,
+                child: Row(
+                  children: [
+                    Expanded(
                       child: ListView.separated(
                         padding: EdgeInsets.symmetric(horizontal: railGutter),
                         scrollDirection: Axis.horizontal,
-                        itemCount: quickCategories!.length,
+                        itemCount: cats.length,
                         separatorBuilder: (_, _) => const SizedBox(width: 8),
                         itemBuilder: (context, index) {
-                          final cat = quickCategories![index];
-                          final p = context.palette;
+                          final cat = cats[index];
+                          final selected = effectiveActiveId == cat.id;
                           return Semantics(
                             button: true,
+                            selected: selected,
                             child: Material(
-                              color: p.s1,
+                              color: selected
+                                  ? palette.accent
+                                  : Colors.white.withValues(
+                                      alpha: light ? 0.78 : 0.14,
+                                    ),
                               shape: StadiumBorder(
-                                side: BorderSide(color: p.line, width: 0.5),
+                                side: BorderSide(
+                                  color: selected
+                                      ? Colors.transparent
+                                      : Colors.white.withValues(
+                                          alpha: light ? 0.92 : 0.18,
+                                        ),
+                                  width: 0.85,
+                                ),
                               ),
                               clipBehavior: Clip.antiAlias,
                               child: InkWell(
-                                onTap: () => onCategoryTap(cat),
+                                onTap: () {
+                                  if (onSelectInPageCategory != null) {
+                                    onSelectInPageCategory!(cat);
+                                  } else {
+                                    onCategoryTap(cat);
+                                  }
+                                },
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 16,
                                   ),
                                   child: Center(
-                                    child: Text(
-                                      cat.name,
-                                      maxLines: 1,
-                                      style: TextStyle(
-                                        fontSize: AppType.label,
-                                        fontWeight: FontWeight.w600,
-                                        color: p.t1,
-                                      ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          cat.name,
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            fontSize: AppType.label,
+                                            fontWeight: selected
+                                                ? FontWeight.w700
+                                                : FontWeight.w600,
+                                            color: selected
+                                                ? Colors.white
+                                                : palette.t1,
+                                          ),
+                                        ),
+                                        if (selected && categoryLoading) ...[
+                                          const SizedBox(width: 6),
+                                          const SizedBox(
+                                            width: 14,
+                                            height: 14,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 1.8,
+                                              valueColor:
+                                                  AlwaysStoppedAnimation<Color>(
+                                                Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
                                   ),
                                 ),
@@ -446,18 +578,42 @@ class NetflixHomeView extends StatelessWidget {
                         },
                       ),
                     ),
-                  ),
+                  ],
                 ),
+              ),
+            );
+          }
+
+          final defaultGrid = VodGridView(
+            items: gridItems,
+            onItemTap: onItemTap,
+            onItemSearch: onItemSearch,
+            imageProviderFor: gridImageProviderFor,
+            asSliver: true,
+          );
+
+          final view = CustomScrollView(
+            controller: scrollController,
+            primary: false,
+            slivers: [
+              // Sliver #1: Full-bleed cover poster Hero permanently mounted;
+              // melts softly via ShaderMask into the full-window frosted poster
+              // backdrop below. NEVER hidden on category switch.
+              SliverToBoxAdapter(
+                child: hero ?? SizedBox(height: topSafePad),
+              ),
+              // Sliver #2+: Resume capsule, category pills, and vertical poster
+              // grid float DIRECTLY over the vivid full-window frosted poster
+              // (no opaque white/dark sheet cutting the window in half!).
               if (showHistoryRail && resumes.isNotEmpty)
                 SliverToBoxAdapter(
-                  child: glass && hero != null
-                      ? Padding(
-                          padding: EdgeInsets.only(top: width >= 1600 ? 24 : 12),
-                          child: historyRail,
-                        )
-                      : historyRail,
+                  child: buildResumeCapsule(resumes.first),
                 ),
-              if (hero == null && rows.isEmpty)
+              if (pillCategories.isNotEmpty)
+                SliverToBoxAdapter(child: buildCategoryPillBar()),
+              if (activeCategorySlivers != null)
+                ...activeCategorySlivers!
+              else if (hero == null && gridItems.isEmpty)
                 SliverToBoxAdapter(
                   child: CurtainStatusPanel(
                     title: error != null
@@ -477,59 +633,33 @@ class NetflixHomeView extends StatelessWidget {
                         : '浏览片库',
                     onAction: error != null ? onRetry : onBrowse,
                   ),
+                )
+              else if (gridItems.isEmpty && isLoading)
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 48),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                )
+              else
+                categoryLoading
+                    ? SliverOpacity(opacity: 0.55, sliver: defaultGrid)
+                    : defaultGrid,
+              if (activeCategorySlivers == null &&
+                  activeCategoryId != null &&
+                  categoryLoadingMore.contains(activeCategoryId))
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 18),
+                    child: Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  ),
                 ),
-              SliverList.builder(
-                itemCount: rows.length,
-                itemBuilder: (context, index) {
-                  final c = rows[index];
-                  final items = categoryItemsMap[c.id]!;
-                  final tagsFor = posterTagsFor(items);
-                  return Padding(
-                    key: ValueKey(c.id),
-                    // The preceding strip already reserves 10px for shadows.
-                    padding: EdgeInsets.only(
-                      top: glass
-                          ? (width * .02).clamp(24.0, 42.0) -
-                                (index > 0 || resumes.isNotEmpty ? 10 : 0)
-                          : 28,
-                    ),
-                    child: _HomeRail(
-                      key: ValueKey(c.id),
-                      title: c.name,
-                      gutter: railGutter,
-                      glass: glass,
-                      count: items.length,
-                      hasMore: categoryHasMore[c.id] ?? false,
-                      loadingMore: categoryLoadingMore.contains(c.id),
-                      onLoadMore: onLoadMoreCategory == null
-                          ? null
-                          : () => onLoadMoreCategory!(c),
-                      onViewAll: () => onCategoryTap(c),
-                      cardBuilder: (context, i, decode) {
-                        final item = items[i];
-                        final (action, icon) = _itemAction(item, siteName);
-                        return _HomeCard(
-                          key: ValueKey((item.siteKey, item.id)),
-                          title: item.name,
-                          tags: tagsFor(item),
-                          subtitle: _itemMeta(item),
-                          glassData: glass
-                              ? _GlassCardData.poster(width, item)
-                              : null,
-                          score: item.score,
-                          action: action,
-                          icon: icon,
-                          artwork: _Artwork(
-                            title: item.name,
-                            image: _rowCover(item, decode),
-                          ),
-                          onTap: () => onItemTap(item),
-                        );
-                      },
-                    ),
-                  );
-                },
-              ),
               SliverToBoxAdapter(
                 child: SizedBox(
                   height:

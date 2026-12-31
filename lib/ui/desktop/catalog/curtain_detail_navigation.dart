@@ -472,6 +472,7 @@ class _DetailNavigationState extends State<_DetailNavigation> {
 
   Widget _tabs() {
     final p = context.palette;
+    final light = p.brightness == Brightness.light;
     final active = widget.sections.containsKey(_active)
         ? _active
         : _DetailSection.episodes;
@@ -479,11 +480,9 @@ class _DetailNavigationState extends State<_DetailNavigation> {
     final strip = DecoratedBox(
       key: const ValueKey('curtain-detail-anchors'),
       decoration: BoxDecoration(
-        color: glass
-            ? p.bg.withValues(
-                alpha: p.brightness == Brightness.light ? .92 : .88,
-              )
-            : p.bg,
+        color: light
+            ? Colors.white.withValues(alpha: 0.56)
+            : const Color(0x8A0D121E),
       ),
       child: Padding(
         padding: widget.insets,

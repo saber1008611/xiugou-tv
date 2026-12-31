@@ -128,16 +128,19 @@ import 'core/update/update_preferences_store.dart';
 import 'core/update/update_service.dart';
 import 'ui/desktop/catalog/category_filter_bar.dart';
 import 'ui/desktop/catalog/catalog_folder_browser.dart';
+import 'ui/desktop/catalog/detail_inline_player.dart';
 import 'ui/desktop/catalog/douban_poster_image.dart';
 import 'ui/desktop/catalog/poster_image.dart';
 import 'ui/desktop/catalog/site_information_dialog.dart';
 import 'ui/desktop/catalog/vod_detail_dialog.dart';
+import 'ui/theme/ambient_poster_backdrop.dart';
 import 'ui/desktop/home/home_resume_posters.dart';
 import 'ui/desktop/home/netflix_home_view.dart';
 import 'ui/desktop/home/site_home_feed.dart';
 import 'ui/desktop/catalog/search_site_groups.dart';
 import 'ui/desktop/dialogs/depot_selection_dialog.dart';
 import 'ui/desktop/catalog/curtain_catalog_page.dart';
+import 'ui/desktop/catalog/vod_grid_view.dart';
 import 'ui/desktop/library/curtain_library_page.dart';
 import 'ui/desktop/library/history_resume_dialog.dart';
 import 'ui/desktop/library/watch_artwork.dart';
@@ -567,6 +570,8 @@ class LivePlaybackRuntime {
 
 final liveRuntimeProvider = StateProvider<LivePlaybackRuntime?>((ref) => null);
 final _livePreviewProvider = StateProvider<bool>((ref) => false);
+final _detailInlinePlayerProvider = StateProvider<bool>((ref) => false);
+final _detailPageOpenProvider = StateProvider<bool>((ref) => false);
 final _livePreviewReturnProvider = StateProvider<int>((ref) => 0);
 final _returningPlayerProvider = StateProvider<bool>((ref) => false);
 final _playbackDetailReturnPendingProvider = StateProvider<bool>((ref) => false);
@@ -637,6 +642,20 @@ Future<void> _returnFromPlayer(WidgetRef ref, VoidCallback stop,
       }
       ref.read(_livePreviewReturnProvider.notifier).state++;
     }
+    // Detail page inline handoff: exiting fullscreen returns smoothly to the
+    // windowed player without re-buffering or stopping the stream.
+    final inDetailPage = ref.read(_detailPageOpenProvider);
+    if (inDetailPage &&
+        spec != null &&
+        !_isLivePage(spec, ref.read(liveRuntimeProvider))) {
+      final engine = ref.read(playerEngineProvider);
+      if (engine.status == PlaybackStatus.playing ||
+          engine.status == PlaybackStatus.paused ||
+          engine.status == PlaybackStatus.buffering) {
+        ref.read(_detailInlinePlayerProvider.notifier).state = true;
+        return;
+      }
+    }
     if (spec != null && !_isLivePage(spec, ref.read(liveRuntimeProvider))) {
       await ref.read(playbackHistoryTrackerProvider).captureExitSnapshot(spec);
       if (!ref.context.mounted || epoch != _playbackSessionEpoch ||
@@ -647,6 +666,7 @@ Future<void> _returnFromPlayer(WidgetRef ref, VoidCallback stop,
     _liveLaunchSerial++;
     ref.read(livePlaybackProbingProvider.notifier).state = false;
     ref.read(_livePreviewProvider.notifier).state = false;
+    ref.read(_detailInlinePlayerProvider.notifier).state = false;
     stop();
   } finally {
     if (returning.mounted) returning.state = false;
@@ -4700,7 +4720,13 @@ class XiugouTvApp extends ConsumerWidget {
     final playerEngine = ref.watch(playerEngineProvider);
     final showSettings = ref.watch(settingsPageOpenProvider);
     final inlineLive = ref.watch(_livePreviewProvider) && livePage;
-    final showPlayer = (!inlineLive && activePlaySpec != null) || liveEntryLoading || prepareIntent != null;
+    final inlineDetail = ref.watch(_detailInlinePlayerProvider) &&
+        ref.watch(_detailPageOpenProvider) &&
+        !livePage &&
+        !liveEntryLoading;
+    final showPlayer = (!inlineLive && !inlineDetail && activePlaySpec != null) ||
+        liveEntryLoading ||
+        (!inlineDetail && prepareIntent != null);
     final sourceChange = ref.watch(playbackSourceChangeProvider);
     final detailSiteChange = ref.watch(playbackDetailSiteChangeProvider);
     final refreshBusy =
@@ -4729,7 +4755,7 @@ class XiugouTvApp extends ConsumerWidget {
 
     return MaterialApp(
       navigatorKey: desktopCloseNavigatorKey,
-      title: '修狗TV',
+      title: 'XTV',
       debugShowCheckedModeBanner: false,
       themeAnimationDuration: Duration.zero,
       theme: buildAppTheme(
@@ -4951,7 +4977,7 @@ class XiugouTvApp extends ConsumerWidget {
                           summary: configSummary,
                           entries: configEntries,
                           busy: configBusy,
-                          playbackActive: showPlayer || inlineLive,
+                          playbackActive: showPlayer || inlineLive || inlineDetail,
                           siteHeaders: currentSite?.header,
                           onSelect: (entry, {required navigateDepot, required tryBeginCommit, required cancelToken}) =>
                               _switchDesktopConfig(
@@ -4971,7 +4997,7 @@ class XiugouTvApp extends ConsumerWidget {
                           summary: configSummary,
                           entries: configEntries,
                           busy: configBusy,
-                          playbackActive: showPlayer || inlineLive,
+                          playbackActive: showPlayer || inlineLive || inlineDetail,
                           isLiveActive: searchBridge.destination == CurtainDestination.live,
                           onOpenLive: () => searchBridge.onNavigate?.call(CurtainDestination.live),
                           embySourceNav: mainVisible ? _buildEmbySourceNav(ref) : null,
@@ -5586,13 +5612,16 @@ class _WallpaperBackdropState extends ConsumerState<WallpaperBackdrop> {
       _resolved = widget.store.resolvePath(_fileName);
     }
 
+    final showSolidFallback = AppAppearance.of(context).isClassic ||
+        MediaQuery.highContrastOf(context);
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (context.isGlass)
-          DecoratedBox(decoration: GlassTokens.backdrop(context))
-        else
-          ColoredBox(color: palette.background),
+        if (showSolidFallback)
+          if (context.isGlass)
+            DecoratedBox(decoration: GlassTokens.backdrop(context))
+          else
+            ColoredBox(color: palette.background),
         FutureBuilder<String?>(
           future: _resolved,
           builder: (context, snapshot) {
@@ -5890,6 +5919,9 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
     if (mounted && _homeArtworkSample != sample) setState(() => _homeArtworkSample = sample);
   });
   bool _catalogGalleryOpen = true;
+  VodCategory? _catalogActiveCategory;
+  final Map<String, List<VodItem>> _catalogInPageItems = {};
+  List<VodItem> _catalogLastNonEmptyItems = const [];
   SiteHomeFeed _catalogFeed = const SiteHomeFeed();
   VodPageResult? _catalogHomeResult;
   final _catalogGalleryScroll = ScrollController();
@@ -5900,6 +5932,8 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
   final Map<String, SearchCancelToken> _catalogRowRequests = {};
   bool _siteHomeOpen = false;
   bool _homeCollectionOpen = false;
+  VodCategory? _homeActiveCategory;
+  List<VodItem> _homeLastNonEmptyItems = const [];
   SiteHomeFeed _siteHomeFeed = const SiteHomeFeed();
   VodPageResult? _homepageCatalog;
   final _homeScroll = ScrollController();
@@ -6354,6 +6388,9 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         _folderRoot = null;
         _searchNotice = null;
         _catalogGalleryOpen = true;
+        _catalogActiveCategory = null;
+        _catalogInPageItems.clear();
+        _catalogLastNonEmptyItems = const [];
         _pastHero = false;
       });
       unawaited(_loadCatalogGallery(forceRefresh: switchingSite));
@@ -6425,6 +6462,24 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       impliesAppBarDismissal: false,
       onRemove: () {
         if (_detailHistory != null && mounted) {
+          final wasInline = ref.read(_detailInlinePlayerProvider);
+          ref.read(_detailPageOpenProvider.notifier).state = false;
+          ref.read(_detailInlinePlayerProvider.notifier).state = false;
+          _playbackOriginDetail = null;
+          _playbackOriginSite = null;
+          _playbackOriginTmdbScope = null;
+          AmbientPosterBackdropController.instance.clearOverride();
+          if (wasInline) {
+            final spec = ref.read(activePlaySpecProvider);
+            if (spec != null &&
+                !_isLivePage(spec, ref.read(liveRuntimeProvider))) {
+              unawaited(
+                ref.read(playbackHistoryTrackerProvider).captureExitSnapshot(spec),
+              );
+            }
+            cancelPlayPreparation(ref);
+            _stopPlayerForNavigation(ref);
+          }
           setState(() {
             _cinematicPage = null;
             _detailHistory = null;
@@ -6436,10 +6491,11 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       },
     );
     ModalRoute.of(context)!.addLocalHistoryEntry(entry);
+    ref.read(_detailPageOpenProvider.notifier).state = true;
     setState(() {
       _detailHistory = entry;
       _cinematicPage = page;
-      _detailArtwork = true;
+      _detailArtwork = false;
       _detailArtworkSample.value = null;
     });
     _syncSearchBridge(immediate: true);
@@ -6639,13 +6695,18 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
                   !_libraryOpen &&
                   !_liveNavigationActive &&
                   !_isSearching &&
-                  !_catalogGalleryOpen
+                  (!_catalogGalleryOpen || _catalogActiveCategory != null)
               ? () {
+                  final wasGalleryOpen = _catalogGalleryOpen;
                   setState(() {
+                    if (!wasGalleryOpen) _pastHero = false;
                     _catalogGalleryOpen = true;
-                    _pastHero = false;
+                    _catalogActiveCategory = null;
                   });
                   _syncSearchBridge();
+                  if (!wasGalleryOpen && _catalogGalleryScroll.hasClients) {
+                    _catalogGalleryScroll.jumpTo(0);
+                  }
                   unawaited(_loadCatalogGallery());
                 }
               : null;
@@ -6738,6 +6799,8 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       _homeFeedRequest = request;
       _homeFeedError = null;
       if (changed) {
+        _homeActiveCategory = null;
+        _homeLastNonEmptyItems = const [];
         _homeFeedReady = false;
         _siteHomeFeed = const SiteHomeFeed();
         _homepageCatalog = null;
@@ -6864,6 +6927,9 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       _catalogFeedRequest = request;
       _catalogFeedError = null;
       if (changed) {
+        _catalogActiveCategory = null;
+        _catalogInPageItems.clear();
+        _catalogLastNonEmptyItems = const [];
         _catalogFeedReady = false;
         _catalogFeed = const SiteHomeFeed();
         _catalogHomeResult = null;
@@ -7058,16 +7124,23 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
     _homeRowRequests.clear();
   }
 
-  /// 首页各分类横向轨道分页续载：支持豆瓣 5 类与普通站源分类轨道，不设条数/页数硬上限。
+  /// 首页各分类分页续载：支持豆瓣 5 类与普通站源分类，未预载的分类首次点击时从第 1 页拉取。
   Future<void> _loadMoreHomeCategory(VodCategory category) async {
     if (!mounted || category.id.isEmpty) return;
     final identity = _homeFeedIdentity;
     if (identity == null || identity != _homepageIdentity) return;
-    final current = _siteHomeFeed.pagination[category.id];
-    if (current == null || !current.hasMore || current.loadingMore) return;
-
     final site = _homepageSite;
     final douban = isBuiltinSite(site);
+    final existingPagination = _siteHomeFeed.pagination[category.id];
+    final current = existingPagination ??
+        ((_siteHomeFeed.rows[category.id]?.isEmpty ?? true)
+            ? HomeCategoryPageState(
+                nextCursor: douban ? 0 : 1,
+                hasMore: true,
+              )
+            : null);
+    if (current == null || !current.hasMore || current.loadingMore) return;
+
     final token = SearchCancelToken();
     _homeRowRequests.remove(category.id)?.cancel();
     _homeRowRequests[category.id] = token;
@@ -7356,6 +7429,27 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
           _syncSearchBridge();
         }
         _schedulePastHeroUpdate(past);
+      }
+      if (!_isSearching && notification.metrics.extentAfter < 600) {
+        if (_home) {
+          final targetCat = _homeActiveCategory ??
+              (_homepageCatalog?.categories ?? _siteHomeFeed.categories)
+                  .firstOrNull;
+          if (targetCat != null) {
+            unawaited(_loadMoreHomeCategory(targetCat));
+          }
+        } else if (_catalogGallery) {
+          if (_catalogActiveCategory != null) {
+            unawaited(_isDoubanHome ? _loadMoreDouban() : _loadMoreCategory());
+          } else {
+            final firstCat =
+                (_catalogHomeResult?.categories ?? _catalogFeed.categories)
+                    .firstOrNull;
+            if (firstCat != null) {
+              unawaited(_loadMoreCatalogCategory(firstCat));
+            }
+          }
+        }
       }
       return false;
     }
@@ -8714,6 +8808,9 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
           : latestHistoryForDetail(records, vodId: detail.item.id, siteKey: site?.key) ?? history;
       final episode = emby != null ? currentEpisode : currentEpisodeForDetail(session: playbackSession,
           vodId: detail.item.id, siteKey: site?.key) ?? currentEpisode;
+      final inlinePlaying = detailRef.watch(_detailInlinePlayerProvider) &&
+          (detailRef.watch(activePlaySpecProvider) != null ||
+              detailRef.watch(playbackIntentProvider) != null);
       return VodDetailDialog(
         // Keep the mounted detail and update its playback data when the player closes.
         // 原地换站时重建详情状态，不能沿用另一站的收藏、选集和分享链接。
@@ -8867,6 +8964,101 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
             return '收藏保存失败，请稍后重试';
           }
         },
+        isInlinePlaying: inlinePlaying,
+        onEnterFullscreen: () =>
+            ref.read(_detailInlinePlayerProvider.notifier).state = false,
+        onPlayInline: (selection) {
+          ref.read(_detailInlinePlayerProvider.notifier).state = true;
+          _playbackOriginDetail = detail;
+          _playbackOriginSite = site;
+          _playbackOriginTmdbScope = detailScope;
+          final matched = displayedMatch;
+          ref.read(_playbackTitleMatchProvider.notifier).state = matched == null
+              ? null
+              : (
+                  item: detail.item,
+                  siteKey: site?.key,
+                  settings: prefs,
+                  movie: matched,
+                );
+          if (emby != null) {
+            emby.select(selection);
+          } else {
+            unawaited(
+              _startPlayEpisode(detail.item, selection, targetSite: site),
+            );
+          }
+        },
+        inlinePlayerBuilder: (
+          ctx, {
+          required fallbackArtwork,
+          required stageHeight,
+          required onDimensionsChanged,
+          required onPlayDefault,
+        }) => Consumer(
+          builder: (playerCtx, playerRef, _) {
+            final engine = playerRef.watch(playerEngineProvider);
+            final spec = playerRef.watch(activePlaySpecProvider);
+            final intent = playerRef.watch(playbackIntentProvider);
+            final session = playerRef.watch(activePlaybackSessionProvider);
+            final isDetailOpen = playerRef.watch(_detailPageOpenProvider);
+            final isInline = playerRef.watch(_detailInlinePlayerProvider);
+            final live = _isLivePage(spec, playerRef.watch(liveRuntimeProvider));
+            final attachSurface = isDetailOpen && isInline && !live;
+            final matchingSession =
+                session != null &&
+                session.item.id == detail.item.id &&
+                (site == null || session.site?.key == site.key);
+            final epTitle = matchingSession &&
+                    session.index >= 0 &&
+                    session.index < session.episodes.length
+                ? session.episodes[session.index].name
+                : null;
+            final canPrev = matchingSession &&
+                session.hasPrev &&
+                !session.switching;
+            final canNext = matchingSession &&
+                session.hasNext &&
+                !session.switching;
+            return DetailInlinePlayer(
+              engine: engine,
+              activeSpec: live ? null : spec,
+              prepareIntent: live ? null : intent,
+              attachVideoSurface: attachSurface,
+              fallbackArtwork: fallbackArtwork,
+              episodeTitle: epTitle,
+              sourceName: matchingSession ? session.sourceName : site?.name,
+              canPrev: canPrev,
+              canNext: canNext,
+              onPrev: canPrev
+                  ? () => _handleEpisodeSwitch(
+                        playerCtx,
+                        playerRef,
+                        session.index - 1,
+                      )
+                  : null,
+              onNext: canNext
+                  ? () => _handleEpisodeSwitch(
+                        playerCtx,
+                        playerRef,
+                        session.index + 1,
+                      )
+                  : null,
+              onFullscreen: () {
+                if (playerRef.read(activePlaySpecProvider) != null ||
+                    playerRef.read(playbackIntentProvider) != null) {
+                  playerRef.read(_detailInlinePlayerProvider.notifier).state =
+                      false;
+                } else {
+                  onPlayDefault?.call();
+                }
+              },
+              onRetryPrepare: () => unawaited(retryPlayPreparation(playerRef)),
+              onPlayDefault: onPlayDefault,
+              onDimensionsChanged: onDimensionsChanged,
+            );
+          },
+        ),
         onPlayEpisode: emby != null ? emby.select : (selection) {
           _playbackOriginDetail = detail;
           _playbackOriginSite = site;
@@ -9732,11 +9924,90 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
             (value) => value.valueOrNull?.tmdb,
           )) ?? ref.read(settingsRepositoryProvider).appearancePreferences.tmdb;
 
+      final homeCats = _homepageCatalog?.categories ?? feed.categories;
+      final activeHomeCat = _homeActiveCategory ?? homeCats.firstOrNull;
+      final activeHomeItems = activeHomeCat == null
+          ? const <VodItem>[]
+          : (feed.rows[activeHomeCat.id] ?? const <VodItem>[]);
+      if (activeHomeItems.isNotEmpty) {
+        _homeLastNonEmptyItems = activeHomeItems;
+      }
+      final homeCatLoading = activeHomeCat != null &&
+          activeHomeItems.isEmpty &&
+          (_homeRowRequests.containsKey(activeHomeCat.id) ||
+              _homeFeedRequest != null);
+      final homeDisplayItems = activeHomeItems.isNotEmpty
+          ? activeHomeItems
+          : _homeLastNonEmptyItems;
+      final homeGridImageFor = douban
+          ? (VodItem item) => _doubanPosterFor(
+                item,
+                const PosterSpec(targetWidth: VodGridMetrics.posterCacheWidth),
+              )
+          : null;
+      void selectHomeCategory(VodCategory? cat) {
+        final target = cat ?? homeCats.firstOrNull;
+        if (target == null || activeHomeCat?.id == target.id) return;
+        setState(() => _homeActiveCategory = target);
+        if (feed.rows[target.id]?.isEmpty ?? true) {
+          unawaited(_loadMoreHomeCategory(target));
+        }
+      }
+
       final home = NetflixHomeView(
         key: PageStorageKey(_homepageIdentity),
         categoryItemsMap: feed.rows,
         categories: feed.categories,
         billboardItems: feed.recommendations,
+        quickCategories: homeCats,
+        activeCategoryId: activeHomeCat?.id,
+        categoryLoading: homeCatLoading,
+        onSelectInPageCategory: selectHomeCategory,
+        activeCategorySlivers: activeHomeCat == null
+            ? null
+            : [
+                if (activeHomeItems.isEmpty &&
+                    _homeLastNonEmptyItems.isEmpty &&
+                    homeCatLoading)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 48),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                  )
+                else if (homeCatLoading && _homeLastNonEmptyItems.isNotEmpty)
+                  SliverOpacity(
+                    opacity: 0.55,
+                    sliver: VodGridView(
+                      items: homeDisplayItems,
+                      onItemTap: _onItemClicked,
+                      onItemSearch: _searchCatalogItem,
+                      imageProviderFor: homeGridImageFor,
+                      asSliver: true,
+                    ),
+                  )
+                else
+                  VodGridView(
+                    items: activeHomeItems,
+                    onItemTap: _onItemClicked,
+                    onItemSearch: _searchCatalogItem,
+                    imageProviderFor: homeGridImageFor,
+                    asSliver: true,
+                  ),
+                if (feed.pagination[activeHomeCat.id]?.loadingMore == true)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 18),
+                      child: Center(
+                        child: SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
         categoryHasMore: {
           for (final entry in feed.pagination.entries)
             entry.key: entry.value.hasMore,
@@ -9761,22 +10032,9 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         onRetry: _reloadCurrentView,
         onBrowse: () => _navigate(CurtainDestination.catalog),
         onItemTap: _onItemClicked,
-        onCategoryTap: (category) {
-          setState(() {
-            _siteHomeOpen = false;
-            _homeCollectionOpen = douban;
-            _categories = [
-              if (category.id.isEmpty) category,
-              ...(_homepageCatalog?.categories ?? feed.categories)
-                  .where((c) => c.id.isNotEmpty),
-            ];
-            _siteFilters = _homepageCatalog?.filters ?? const {};
-          });
-          final repo = ref.read(configRepositoryProvider);
-          if (repo.selectedSite != site) repo.selectSite(site);
-          unawaited(loadSiteData(category: category, preserveCategories: true,
-            visibleFeed: feed));
-        },
+        onItemSearch: _searchCatalogItem,
+        gridImageProviderFor: homeGridImageFor,
+        onCategoryTap: selectHomeCategory,
         stillUrlsFor: (item) => _homepageStills(item, douban, tmdbPrefs),
         stillScope: tmdbPrefs,
         synopsisFor: douban ? (item) => ref.read(doubanRepositoryProvider).introFor(item.id) : null,
@@ -9795,12 +10053,127 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       final site = ref.read(configRepositoryProvider).selectedSite!;
       final feed = _catalogFeed;
       final douban = isBuiltinSite(site);
+      final activeCat = _catalogActiveCategory;
+      if (activeCat != null &&
+          !_isLoading &&
+          _selectedCategory?.id == activeCat.id &&
+          _items.isNotEmpty) {
+        _catalogInPageItems[activeCat.id] = _items;
+      }
+      final activeItems = activeCat == null
+          ? const <VodItem>[]
+          : (_selectedCategory?.id == activeCat.id && _items.isNotEmpty)
+              ? _items
+              : (_catalogInPageItems[activeCat.id] ??
+                  feed.rows[activeCat.id] ??
+                  const <VodItem>[]);
+      if (activeItems.isNotEmpty) {
+        _catalogLastNonEmptyItems = activeItems;
+      }
+      final catalogCatLoading = activeCat != null &&
+          _isLoading &&
+          activeItems.isEmpty;
+      final catalogGridImageFor = douban
+          ? (VodItem item) => _doubanPosterFor(
+                item,
+                const PosterSpec(targetWidth: VodGridMetrics.posterCacheWidth),
+              )
+          : null;
+      final activeFilters = activeCat == null
+          ? const <VodFilter>[]
+          : _filtersFor(activeCat);
+      final activeFilterSelection = activeFilters.isEmpty
+          ? const <String, String>{}
+          : _filterExtendFor(activeCat);
+      final catalogCats = _catalogHomeResult?.categories ?? feed.categories;
+      final effectiveCatalogCat = activeCat ?? catalogCats.firstOrNull;
       final gallery = NetflixHomeView(
         key: PageStorageKey('catalog-gallery:${_catalogGalleryIdentity ?? site.key}'),
         categoryItemsMap: feed.rows,
         categories: feed.categories,
         billboardItems: feed.recommendations,
-        quickCategories: _catalogHomeResult?.categories ?? feed.categories,
+        quickCategories: catalogCats,
+        activeCategoryId: effectiveCatalogCat?.id,
+        categoryLoading: catalogCatLoading,
+        onItemSearch: _searchCatalogItem,
+        gridImageProviderFor: catalogGridImageFor,
+        onSelectInPageCategory: (cat) {
+          final target = cat ?? catalogCats.firstOrNull;
+          if (target == null) return;
+          if (activeCat?.id == target.id) return;
+          final cached = _catalogInPageItems[target.id] ?? feed.rows[target.id];
+          setState(() {
+            _catalogActiveCategory = target;
+            _selectedCategory = target;
+            _categories = [
+              if (target.id.isEmpty) target,
+              ...catalogCats.where((c) => c.id.isNotEmpty),
+            ];
+            _siteFilters = _catalogHomeResult?.filters ?? const {};
+            if (cached != null) _items = cached;
+          });
+          unawaited(
+            loadSiteData(
+              category: target,
+              preserveCategories: true,
+              visibleFeed: feed,
+            ),
+          );
+        },
+        activeCategorySlivers: activeCat == null
+            ? null
+            : [
+                if (activeFilters.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                      child: CategoryFilterBar(
+                        filters: activeFilters,
+                        selection: activeFilterSelection,
+                        onChanged: _onFilterChanged,
+                      ),
+                    ),
+                  ),
+                if (catalogCatLoading && _catalogLastNonEmptyItems.isEmpty)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 48),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                  )
+                else if (catalogCatLoading && _catalogLastNonEmptyItems.isNotEmpty)
+                  SliverOpacity(
+                    opacity: 0.55,
+                    sliver: VodGridView(
+                      items: _catalogLastNonEmptyItems,
+                      onItemTap: _onItemClicked,
+                      onItemSearch: _searchCatalogItem,
+                      imageProviderFor: catalogGridImageFor,
+                      asSliver: true,
+                    ),
+                  )
+                else
+                  VodGridView(
+                    items: activeItems,
+                    onItemTap: _onItemClicked,
+                    onItemSearch: _searchCatalogItem,
+                    imageProviderFor: catalogGridImageFor,
+                    asSliver: true,
+                  ),
+                if (_doubanLoadingMore || _categoryLoadingMore)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 18),
+                      child: Center(
+                        child: SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
         showHistoryRail: false,
         categoryHasMore: {
           for (final entry in feed.pagination.entries)
@@ -9820,14 +10193,8 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         imageProviderFor: douban ? _doubanPosterFor : null,
         onCategoryTap: (category) {
           setState(() {
-            _catalogGalleryOpen = false;
-            _pastHero = false;
-            _categories = [
-              if (category.id.isEmpty) category,
-              ...(_catalogHomeResult?.categories ?? feed.categories)
-                  .where((c) => c.id.isNotEmpty),
-            ];
-            _siteFilters = _catalogHomeResult?.filters ?? const {};
+            _catalogActiveCategory = category;
+            _selectedCategory = category;
           });
           unawaited(
             loadSiteData(

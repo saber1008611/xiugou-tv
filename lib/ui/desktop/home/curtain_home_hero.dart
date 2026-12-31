@@ -267,7 +267,7 @@ class _HeroBillboardState extends State<_HeroBillboard>
     final item = _item;
     return SizedBox(
       key: const ValueKey('hero-billboard'),
-      height: context.isGlass ? null : widget.extent,
+      height: widget.extent,
       width: double.infinity,
       child: Focus(
         canRequestFocus: false,
@@ -301,92 +301,404 @@ class _HeroBillboardState extends State<_HeroBillboard>
           },
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final w = constraints.maxWidth, stacked = w < 720;
-              if (context.isGlass) {
-                final resume = _resumeFor(item);
-                return _GlassHero(
-                  width: w,
-                  extent: widget.extent,
-                  gutter: widget.gutter,
-                  bottom: widget.footerInset,
-                  item: item,
-                  siteName: widget.siteName,
-                  synopsis: _synopsis(item),
-                  onTap: () => widget.onItemTap(item),
-                  resume: resume,
-                  onResume: resume == null ? null : () => widget.onResume!(resume),
-                  artwork: LayoutBuilder(
-                    builder: (_, bounds) => _art(item, bounds.biggest),
+              final w = constraints.maxWidth;
+              final compact = w < 640;
+              final p = context.palette;
+              final topChrome =
+                  (context.isGlass
+                      ? desktopTitleBarHeightOf(context)
+                      : NetflixHomeView.topBarExtent) +
+                  12;
+              final posterW = compact ? 92.0 : 124.0;
+              final posterH = compact ? 132.0 : 178.0;
+              final rawViewport = MediaQuery.sizeOf(context);
+              final vpW = rawViewport.width > 0 ? rawViewport.width : w;
+              final vpH = rawViewport.height > 0
+                  ? rawViewport.height
+                  : widget.extent;
+              final viewportSize = Size(vpW, vpH);
+              final resume = _resumeFor(item);
+              final (action, icon) = _itemAction(item, widget.siteName);
+              final site = (widget.siteName ?? item.siteName ?? '').trim();
+              final score = item.score?.trim() ?? '';
+              final meta = _itemMeta(item);
+              final synopsis = _synopsis(item);
+              final coverProvider = _homePoster(
+                item,
+                _homeDecodeFor(context, Size(posterW, posterH)),
+                widget.imageProviderFor,
+                highRes: false,
+              );
+
+              Widget roundCtrlBtn({
+                required String tooltip,
+                required IconData iconData,
+                required VoidCallback? onTap,
+              }) => Tooltip(
+                message: tooltip,
+                child: Material(
+                  color: Colors.black.withValues(alpha: 0.34),
+                  shape: CircleBorder(
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.24),
+                      width: 0.85,
+                    ),
                   ),
-                  controls: widget.items.length < 2 ? null : _GlassCarousel(
-                    width: w,
-                    index: _index,
-                    dots: [for (var i = 0; i < widget.items.length; i++) _pip(i, glassWidth: w)],
-                    buttons: _buttons(_GlassCarousel.buttonSize(w)),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: onTap,
+                    child: SizedBox(
+                      width: 32,
+                      height: 32,
+                      child: Icon(
+                        iconData,
+                        size: 18,
+                        color: onTap == null
+                            ? Colors.white.withValues(alpha: 0.4)
+                            : Colors.white,
+                      ),
+                    ),
                   ),
-                );
-              }
-              final h = constraints.maxHeight;
-              final bottom = widget.footerInset;
-              const top = NetflixHomeView.topBarExtent + AppSpacing.sm;
-              final copyRoom = h - top - bottom;
-              final scale = MediaQuery.textScalerOf(context);
-              // 两行简介只有在片名、元信息和操作都有余量时才展开。
-              final wideCopyHeight =
-                  184 + 2 * (scale.scale(AppType.body) * 1.6).ceilToDouble();
-              final copy = SizedBox(
-                key: const ValueKey('hero-copy'),
-                width: math.min(520, stacked ? w - 2 * widget.gutter : w * .48),
-                child: _copy(
-                  item,
-                  compact: w <= 960 || copyRoom < wideCopyHeight,
                 ),
               );
-              final controls = widget.items.length > 1 ? _controls() : null;
+
               return Stack(
                 fit: StackFit.expand,
                 children: [
-                  _art(item, Size(w, h)),
-                  if (posterTagsFor(widget.items)(item) case final tags?)
-                    Positioned(top: top, right: widget.gutter, child: tags),
+                  // Layer 1: Full-width HD non-translucent poster aligned 1:1
+                  // with GlobalAmbientBackdrop beneath, feathered gently out at
+                  // the bottom into the VeneraX washed poster background.
+                  Positioned.fill(
+                    child: ClipRect(
+                      child: ShaderMask(
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (rect) => const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: [0.0, 0.72, 0.92, 1.0],
+                          colors: [
+                            Colors.white,
+                            Colors.white,
+                            Color(0xAAFFFFFF),
+                            Colors.transparent,
+                          ],
+                        ).createShader(rect),
+                        child: OverflowBox(
+                          alignment: Alignment.topCenter,
+                          minWidth: vpW,
+                          maxWidth: vpW,
+                          minHeight: vpH,
+                          maxHeight: vpH,
+                          child: _art(item, viewportSize),
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Layer 2: Gentle localized vignette preserving vivid HD art.
+                  const Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: [0.0, 0.20, 0.42, 0.82, 1.0],
+                            colors: [
+                              Color(0x3D000000),
+                              Color(0x00000000),
+                              Color(0x00000000),
+                              Color(0x8A050811),
+                              Color(0x00050811),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Layer 3: Foreground cover thumbnail & crisp white metadata.
                   Padding(
                     padding: EdgeInsets.fromLTRB(
                       widget.gutter,
-                      top,
+                      topChrome,
                       widget.gutter,
-                      bottom,
+                      28,
                     ),
                     child: Align(
                       alignment: Alignment.bottomLeft,
-                      child: stacked
-                          ? Column(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          GestureDetector(
+                            onTap: () => widget.onItemTap(item),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.36),
+                                    blurRadius: 18,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: Container(
+                                  width: posterW,
+                                  height: posterH,
+                                  foregroundDecoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.35,
+                                      ),
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: _Artwork(
+                                    title: item.name,
+                                    image: coverProvider,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: compact ? 14 : 20),
+                          Expanded(
+                            child: Column(
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                copy,
-                                if (controls != null) ...[
-                                  const SizedBox(height: 12),
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: controls,
-                                  ),
-                                ],
-                              ],
-                            )
-                          : Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                copy,
-                                const SizedBox(width: 16),
-                                if (controls != null)
-                                  Expanded(
-                                    child: Align(
-                                      alignment: Alignment.bottomRight,
-                                      child: controls,
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 3,
+                                      ),
+                                      decoration: ShapeDecoration(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.34,
+                                        ),
+                                        shape: StadiumBorder(
+                                          side: BorderSide(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.24,
+                                            ),
+                                            width: 0.75,
+                                          ),
+                                        ),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.auto_awesome_outlined,
+                                            size: 13,
+                                            color: Color(0xFFFFD573),
+                                          ),
+                                          SizedBox(width: 5),
+                                          Text(
+                                            '今日焦点',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (site.isNotEmpty)
+                                      Text(
+                                        '来自 $site',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Color(0xE6FFFFFF),
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                          shadows: _heroCopyShadows,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                SizedBox(height: compact ? 6 : 10),
+                                Semantics(
+                                  header: true,
+                                  child: GestureDetector(
+                                    onTap: () => widget.onItemTap(item),
+                                    child: Text(
+                                      item.name,
+                                      key: const ValueKey('hero-title'),
+                                      maxLines: compact ? 2 : 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: compact ? 22 : 32,
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.2,
+                                        shadows: _heroCopyShadows,
+                                      ),
                                     ),
                                   ),
+                                ),
+                                if (score.isNotEmpty || meta.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    children: [
+                                      if (score.isNotEmpty) ...[
+                                        const Icon(
+                                          Icons.star_rounded,
+                                          size: 15,
+                                          color: Color(0xFFFFCF69),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          score,
+                                          style: const TextStyle(
+                                            color: Color(0xFFFFCF69),
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            fontFeatures: AppType.numbers,
+                                            shadows: _heroCopyShadows,
+                                          ),
+                                        ),
+                                        if (meta.isNotEmpty)
+                                          const Text(
+                                            '  ·  ',
+                                            style: TextStyle(
+                                              color: Color(0x99F0F4FA),
+                                              shadows: _heroCopyShadows,
+                                            ),
+                                          ),
+                                      ],
+                                      if (meta.isNotEmpty)
+                                        Expanded(
+                                          child: Text(
+                                            meta,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Color(0xFFF0F4FA),
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w500,
+                                              shadows: _heroCopyShadows,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                                if (!compact && synopsis.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    synopsis,
+                                    key: const ValueKey('hero-synopsis'),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Color(0xFFE3ECF8),
+                                      fontSize: 14,
+                                      height: 1.55,
+                                      shadows: _heroCopyShadows,
+                                    ),
+                                  ),
+                                ],
+                                SizedBox(height: compact ? 10 : 14),
+                                Wrap(
+                                  spacing: 10,
+                                  runSpacing: 8,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    FilledButton.icon(
+                                      onPressed: resume != null
+                                          ? () => widget.onResume!(resume)
+                                          : () => widget.onItemTap(item),
+                                      icon: Icon(
+                                        resume != null
+                                            ? Icons.play_arrow_rounded
+                                            : icon,
+                                        size: 18,
+                                      ),
+                                      label: Text(
+                                        resume != null
+                                            ? '继续播放 ${resume.episodeName}'.trim()
+                                            : action,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: p.accent,
+                                        foregroundColor: Colors.white,
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: compact ? 14 : 20,
+                                          vertical: compact ? 8 : 10,
+                                        ),
+                                        shape: const StadiumBorder(),
+                                        textStyle: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    if (widget.items.length > 1)
+                                      Row(
+                                        key: const ValueKey('hero-controls'),
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            '${_index + 1} / ${widget.items.length}',
+                                            style: const TextStyle(
+                                              color: Color(0xE6FFFFFF),
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              fontFeatures: AppType.numbers,
+                                              shadows: _heroCopyShadows,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          roundCtrlBtn(
+                                            tooltip: _paused || _reduced
+                                                ? '继续轮播'
+                                                : '暂停轮播',
+                                            iconData: _paused || _reduced
+                                                ? Icons.play_arrow_rounded
+                                                : Icons.pause_rounded,
+                                            onTap: _reduced
+                                                ? null
+                                                : () {
+                                                    setState(
+                                                      () => _paused = !_paused,
+                                                    );
+                                                    _syncTimer();
+                                                  },
+                                          ),
+                                          const SizedBox(width: 6),
+                                          roundCtrlBtn(
+                                            tooltip: '上一张',
+                                            iconData: Icons.chevron_left_rounded,
+                                            onTap: () => _go(_index - 1),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          roundCtrlBtn(
+                                            tooltip: '下一张',
+                                            iconData:
+                                                Icons.chevron_right_rounded,
+                                            onTap: () => _go(_index + 1),
+                                          ),
+                                        ],
+                                      ),
+                                  ],
+                                ),
                               ],
                             ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],

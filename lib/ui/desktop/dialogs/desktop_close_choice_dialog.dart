@@ -60,7 +60,7 @@ class _DesktopCloseChoiceDialogState extends State<DesktopCloseChoiceDialog> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('直接关闭将退出修狗TV，并停止播放和本地服务。\n缩小到托盘会隐藏窗口，播放和服务继续运行；可从托盘重新打开。'),
+        const Text('直接关闭将退出 XTV，并停止播放和本地服务。\n缩小到托盘会隐藏窗口，播放和服务继续运行；可从托盘重新打开。'),
         CheckboxListTile(
           key: const ValueKey('remember-close-choice'),
           contentPadding: EdgeInsets.zero,

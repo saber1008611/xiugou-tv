@@ -45,6 +45,20 @@ try {
     $sha256.Dispose()
 }
 
+function Get-Sha256Hex([string]$Path) {
+    $hasher = [Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [IO.File]::OpenRead($Path)
+        try {
+            return ([BitConverter]::ToString($hasher.ComputeHash($stream))).Replace('-', '')
+        } finally {
+            $stream.Dispose()
+        }
+    } finally {
+        $hasher.Dispose()
+    }
+}
+
 $jar = Join-Path $stageRoot 'dist/companion-service.jar'
 $signatureFile = Join-Path $stageRoot '.source-signature'
 
@@ -60,7 +74,7 @@ function Initialize-DebugCompanion {
         (Test-Path -LiteralPath $signatureFile -PathType Leaf)) {
         $stamp = @(Get-Content -LiteralPath $signatureFile)
         if ($stamp.Count -eq 2 -and $stamp[0] -eq $sourceSignature -and
-            $stamp[1] -eq (Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash) {
+            $stamp[1] -eq (Get-Sha256Hex $jar)) {
             Write-Host 'Debug Companion is current.'
             return
         }
@@ -83,7 +97,7 @@ function Initialize-DebugCompanion {
     if ($LASTEXITCODE -ne 0) {
         throw "Debug Companion build failed with exit code $LASTEXITCODE."
     }
-    $digest = (Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash
+    $digest = Get-Sha256Hex $jar
     [IO.File]::WriteAllLines($signatureFile, [string[]]@($sourceSignature, $digest), [Text.Encoding]::ASCII)
     Write-Host "Built Debug Companion from current sources: $jar"
 }

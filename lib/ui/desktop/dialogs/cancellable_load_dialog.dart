@@ -1,15 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
-import '../components/curtain_button.dart';
 import '../widgets/desktop_config_loading.dart';
 import 'app_dialog.dart';
 
 /// 等待可放弃的加载；取消不会被当作空结果或加载失败。
-/// 点片详情可用 [useLoadingGif] 启用随机 GIF；其他调用默认保留圆形指示器。
+/// 统一采用原生 iOS 风格毛玻璃指示器浮层（替代旧版小狗 GIF）。
 Future<({T? value, bool cancelled})> loadWithDialog<T>({
   required BuildContext context,
   required Future<T?> Function() load,
@@ -29,32 +29,11 @@ Future<({T? value, bool cancelled})> loadWithDialog<T>({
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) cancel();
       },
-      child: useLoadingGif
-          ? _DetailGifLoading(label: label, onCancel: cancel)
-          : CurtainDialogSurface(
-              key: const ValueKey('detail-loading'),
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.xl),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox.square(
-                      dimension: 28,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        semanticsLabel: label,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    CurtainButton(
-                      label: '取消',
-                      variant: CurtainButtonVariant.secondary,
-                      onPressed: cancel,
-                    ),
-                  ],
-                ),
-              ),
-            ),
+      child: _IosLoadingHud(
+        label: label,
+        onCancel: cancel,
+        showLabel: useLoadingGif,
+      ),
     ),
   );
   unawaited(navigator.push(route).then((_) => cancel()));
@@ -72,40 +51,78 @@ Future<({T? value, bool cancelled})> loadWithDialog<T>({
   }
 }
 
-class _DetailGifLoading extends StatelessWidget {
-  const _DetailGifLoading({required this.label, required this.onCancel});
+class _IosLoadingHud extends StatelessWidget {
+  const _IosLoadingHud({
+    required this.label,
+    required this.onCancel,
+    required this.showLabel,
+  });
 
   final String label;
   final VoidCallback onCancel;
+  final bool showLabel;
 
   @override
-  Widget build(BuildContext context) => Dialog(
-    key: const ValueKey('detail-loading'),
-    backgroundColor: Colors.transparent,
-    elevation: 0,
-    constraints: const BoxConstraints(),
-    insetPadding: const EdgeInsets.all(AppSpacing.xl),
-    // 与配置切换等待面板相同的收缩尺寸、表面和文字按钮。
-    child: Material(
-      color: context.palette.pop,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-        side: BorderSide(color: context.palette.lineStrong),
-      ),
-      shadowColor: AppShadows.level3(Theme.of(context).brightness).first.color,
-      elevation: 4,
-      child: SingleChildScrollView(
-        primary: false,
-        padding: const EdgeInsets.fromLTRB(28, 24, 28, 12),
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final light = palette.brightness == Brightness.light;
+    return Dialog(
+      key: const ValueKey('detail-loading'),
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      constraints: const BoxConstraints(),
+      insetPadding: const EdgeInsets.all(AppSpacing.xl),
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 168),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          color: light
+              ? Colors.white.withValues(alpha: 0.90)
+              : const Color(0xE61C1F2B),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: light ? 0.95 : 0.16),
+            width: 0.9,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: light ? 0.12 : 0.42),
+              blurRadius: 28,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.fromLTRB(28, 22, 28, 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            DesktopConfigLoading(label: label),
-            const SizedBox(height: AppSpacing.xs),
-            TextButton(onPressed: onCancel, child: const Text('取消')),
+            if (showLabel)
+              DesktopConfigLoading(label: label)
+            else
+              Semantics(
+                liveRegion: true,
+                label: label,
+                child: CupertinoActivityIndicator(
+                  radius: 15,
+                  color: palette.t1,
+                ),
+              ),
+            const SizedBox(height: 10),
+            TextButton(
+              onPressed: onCancel,
+              style: TextButton.styleFrom(
+                foregroundColor: palette.accent,
+                shape: const StadiumBorder(),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+                textStyle: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              child: const Text('取消'),
+            ),
           ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }

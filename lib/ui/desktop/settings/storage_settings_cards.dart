@@ -492,7 +492,7 @@ class _DataBackupCardState extends State<_DataBackupCard> {
   String _suggestedName() {
     final now = DateTime.now();
     String two(int value) => value.toString().padLeft(2, '0');
-    return 'xiugou-tv-backup-${now.year}${two(now.month)}${two(now.day)}-'
+    return 'xtv-backup-${now.year}${two(now.month)}${two(now.day)}-'
         '${two(now.hour)}${two(now.minute)}${two(now.second)}.json';
   }
 
@@ -502,7 +502,7 @@ class _DataBackupCardState extends State<_DataBackupCard> {
     final location = await getSaveLocation(
       suggestedName: suggestedName,
       acceptedTypeGroups: const [
-        XTypeGroup(label: '修狗TV 数据备份', extensions: ['json']),
+        XTypeGroup(label: 'XTV 数据备份', extensions: ['json']),
       ],
     );
     return location?.path;
@@ -513,7 +513,7 @@ class _DataBackupCardState extends State<_DataBackupCard> {
     if (pick != null) return pick();
     final file = await openFile(
       acceptedTypeGroups: const [
-        XTypeGroup(label: '修狗TV 数据备份', extensions: ['json']),
+        XTypeGroup(label: 'XTV 数据备份', extensions: ['json']),
       ],
     );
     return file?.path;

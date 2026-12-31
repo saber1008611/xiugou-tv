@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -22,7 +23,7 @@ abstract final class GlassTokens {
       : w <= 720
       ? 12
       : (w * .0136).clamp(14, 28);
-  static double coverRadius(double w) => (w * .0115).clamp(13, 24);
+  static double coverRadius(double w) => (w * .013).clamp(16, 20);
   static int columns(double w, {bool wide = false}) => switch (w) {
     <= 575 => wide ? 2 : 3,
     <= 720 => wide ? 3 : 4,
@@ -189,16 +190,7 @@ class _GlassSceneState extends State<GlassScene> {
   @override
   Widget build(BuildContext context) => _SceneScope(
     scene: _scene,
-    child: NotificationListener<ScrollNotification>(
-      onNotification: (event) {
-        if (event.metrics.axis == Axis.vertical &&
-            event is ScrollUpdateNotification) {
-          _scene.invalidate();
-        }
-        return false;
-      },
-      child: widget.child,
-    ),
+    child: widget.child,
   );
 }
 
@@ -529,7 +521,7 @@ class _Lens extends CustomPainter {
     decoration.paint(canvas, Offset.zero, ImageConfiguration(size: size));
     decoration.dispose();
     final source = scene;
-    if (source != null && source.program != null) {
+    if (!Platform.isAndroid && source != null && source.program != null) {
       final box = context.findRenderObject() as RenderBox;
       final top = box.localToGlobal(Offset.zero);
       for (final entry in source.frames.entries.toList().reversed) {

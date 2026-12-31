@@ -66,7 +66,6 @@ import '../dialogs/depot_selection_dialog.dart';
 import '../dialogs/search_site_selection_dialog.dart';
 import '../dialogs/live_service_dialog.dart';
 import '../wallpaper/wallpaper_size_probe.dart';
-import 'about_easter_egg.dart';
 import 'about_update_section.dart';
 import 'error_log_dialog.dart';
 import 'site_self_check_dialog.dart';
@@ -462,7 +461,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 decoration: GlassTokens.backdrop(context),
                 child: _buildLayout(),
               )
-            : ColoredBox(color: context.palette.bg, child: _buildLayout()),
+            : ColoredBox(color: Colors.transparent, child: _buildLayout()),
       ),
     ),
   );
@@ -1104,7 +1103,9 @@ class _SettingsPageState extends State<SettingsPage> {
             DesktopWindowFrame.bottomDockInsetOf(context) + 8,
           ),
           decoration: BoxDecoration(
-            color: context.palette.bg,
+            color: context.palette.brightness == Brightness.light
+                ? Colors.white.withValues(alpha: 0.42)
+                : const Color(0x6612151E),
             border: Border(
               right: BorderSide(width: 0.5, color: context.palette.line),
             ),

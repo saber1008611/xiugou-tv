@@ -215,7 +215,7 @@ class DesktopTitleBar extends StatelessWidget {
                               const SizedBox(width: 9),
                               Flexible(
                                 child: Text(
-                                  '修狗TV',
+                                  'XTV',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(

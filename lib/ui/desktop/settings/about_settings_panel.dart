@@ -35,15 +35,8 @@ class AboutPanel extends StatefulWidget {
     this.visible = true,
   });
 
-  static const String sourceCodeUrl = 'https://github.com/qfw66/xiugou-tv';
-  static const String issuesUrl = 'https://github.com/qfw66/xiugou-tv/issues';
-  static const String telegramUrl = 'https://t.me/+Z-8NGECyhdkzMDVl';
-  static const String qqGroupNumber = '906197618';
-  static const String qqGroupUrl =
-      'http://qm.qq.com/cgi-bin/qm/qr?_wv=1027'
-      '&k=VSWhghwvdB4F5lcQIxg3upTLWUxiKM44'
-      '&authKey=1uRA6fyah9OH9e9Qd%2BL18uHlDO9m6Kcm0IVHAWPoR9yqXywtRgjC83EItHLe4IkG'
-      '&noverify=0&group_code=906197618';
+  static const String sourceCodeUrl = 'https://github.com/saber1008611/xtv';
+  static const String issuesUrl = 'https://github.com/saber1008611/xtv/issues';
 
   @override
   State<AboutPanel> createState() => _AboutPanelState();
@@ -123,21 +116,6 @@ class _AboutPanelState extends State<AboutPanel> {
     }
   }
 
-  Future<void> _copyQQGroupNumber() async {
-    try {
-      await Clipboard.setData(
-        const ClipboardData(text: AboutPanel.qqGroupNumber),
-      );
-      if (mounted) {
-        showAppMessage('QQ群号已复制：${AboutPanel.qqGroupNumber}');
-      }
-    } catch (_) {
-      if (mounted) {
-        showAppMessage('群号复制失败，请重试', type: AppMessageType.error);
-      }
-    }
-  }
-
   /// 点击：应用内查看本次运行的错误日志（关闭软件即清空，不落盘）。
   void _openErrorLog() => unawaited(showErrorLogDialog(context, _log));
 
@@ -148,7 +126,7 @@ class _AboutPanelState extends State<AboutPanel> {
       context,
       title: '重置所有设置',
       message:
-          '将清空修狗TV 的全部数据并恢复到刚安装的状态：所有设置、播放历史、收藏、配置源、直播源、'
+          '将清空 XTV 的全部数据并恢复到刚安装的状态：所有设置、播放历史、收藏、配置源、直播源、'
           '片头片尾记录、壁纸、本地备份与缓存，以及各站源里的网盘登录状态（需重新扫码）都会被删除，且无法恢复。\n应用随后自动重启。是否继续？',
       confirmLabel: '全部清空并重启',
       confirmKey: const ValueKey('about-reset-confirm'),
@@ -227,64 +205,28 @@ class _AboutPanelState extends State<AboutPanel> {
         ),
       ),
       Expanded(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            const inset = AppSpacing.lg;
-            final idealSize = constraints.maxWidth < 520 ? 72.0 : 104.0;
-            final size = (constraints.biggest.shortestSide - 2 * inset).clamp(
-              0.0,
-              idealSize,
-            );
-            final gutter = inset + size + AppSpacing.sm;
-            final fitsBesideContent =
-                constraints.maxWidth >= _contentWidth + 2 * gutter;
-            // Reserve real space, not just scroll padding: no row can scroll
-            // behind the dog and lose its pointer target on a narrow window.
-            final reserveBottom =
-                !fitsBesideContent && constraints.maxHeight >= gutter + 124;
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                Padding(
-                  padding: EdgeInsets.only(
-                    right: !fitsBesideContent && !reserveBottom ? gutter : 0,
-                    bottom: reserveBottom ? gutter : 0,
-                  ),
-                  child: _SettingsScrollbar(
-                    controller: _scroll,
-                    child: SingleChildScrollView(
-                      key: const ValueKey('settings-about-scroll'),
-                      controller: _scroll,
-                      primary: false,
-                      padding: const EdgeInsets.fromLTRB(
-                        inset,
-                        AppSpacing.sm,
-                        inset,
-                        AppSpacing.xl,
-                      ),
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: _contentWidth,
-                          ),
-                          child: _buildContent(context),
-                        ),
-                      ),
-                    ),
-                  ),
+        child: _SettingsScrollbar(
+          controller: _scroll,
+          child: SingleChildScrollView(
+            key: const ValueKey('settings-about-scroll'),
+            controller: _scroll,
+            primary: false,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.xl,
+            ),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: _contentWidth,
                 ),
-                if (widget.visible && size > 0)
-                  Positioned(
-                    right: inset,
-                    bottom: inset,
-                    width: size,
-                    height: size,
-                    child: const AboutEasterEgg(),
-                  ),
-              ],
-            );
-          },
+                child: _buildContent(context),
+              ),
+            ),
+          ),
         ),
       ),
     ],
@@ -325,7 +267,7 @@ class _AboutPanelState extends State<AboutPanel> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '修狗TV',
+                        'XTV',
                         style: TextStyle(
                           fontSize: context.isGlass ? 21 : AppType.h2,
                           fontWeight: FontWeight.w600,
@@ -334,9 +276,7 @@ class _AboutPanelState extends State<AboutPanel> {
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
-                        Theme.of(context).platform == TargetPlatform.macOS
-                            ? '面向 macOS 的影视桌面客户端'
-                            : '面向 Windows 10/11 的影视桌面客户端',
+                        '全端自适应影视播放器（Windows / macOS / Android）',
                         style: TextStyle(
                           fontSize: AppType.label,
                           color: palette.t2,
@@ -372,18 +312,13 @@ class _AboutPanelState extends State<AboutPanel> {
               ),
               buildInfo,
             ],
-          ],
-        ),
-        SettingsGroup(
-          title: '支持与维护',
-          children: [
             AboutLine(
               key: const ValueKey('about-source-code'),
-              label: 'Source Code',
+              label: 'GitHub 仓库',
               leadingIcon: Icons.code_rounded,
               onTap: () => unawaited(_open(AboutPanel.sourceCodeUrl)),
               trailing: Text(
-                'GitHub',
+                'saber1008611/xtv',
                 style: TextStyle(
                   fontSize: AppType.body,
                   color: palette.textSub,
@@ -391,43 +326,11 @@ class _AboutPanelState extends State<AboutPanel> {
               ),
               tooltip: AboutPanel.sourceCodeUrl,
             ),
-            AboutLine(
-              key: const ValueKey('about-issues'),
-              label: '问题反馈',
-              leadingIcon: Icons.bug_report_outlined,
-              onTap: () => unawaited(_open(AboutPanel.issuesUrl)),
-              trailing: Text(
-                'Issues',
-                style: TextStyle(
-                  fontSize: AppType.body,
-                  color: palette.textSub,
-                ),
-              ),
-              tooltip: AboutPanel.issuesUrl,
-            ),
-            AboutLine(
-              key: const ValueKey('about-telegram'),
-              label: 'Telegram 反馈群',
-              leadingIcon: Icons.send_rounded,
-              onTap: () => unawaited(_open(AboutPanel.telegramUrl)),
-              tooltip: AboutPanel.telegramUrl,
-            ),
-            AboutLine(
-              key: const ValueKey('about-qq-group'),
-              label: 'QQ 反馈群',
-              description: '左键打开群聊，右键复制群号',
-              leadingIcon: Icons.groups_outlined,
-              onTap: () => unawaited(_open(AboutPanel.qqGroupUrl)),
-              onSecondaryTap: () => unawaited(_copyQQGroupNumber()),
-              trailing: Text(
-                AboutPanel.qqGroupNumber,
-                style: TextStyle(
-                  fontSize: AppType.body,
-                  color: palette.textSub,
-                ),
-              ),
-              tooltip: '打开 QQ 反馈群；右键复制群号 ${AboutPanel.qqGroupNumber}',
-            ),
+          ],
+        ),
+        SettingsGroup(
+          title: '诊断与重置',
+          children: [
             SettingsRow(
               title: '错误日志',
               description: '仅记录本次运行，关闭软件后清空。',
@@ -468,12 +371,7 @@ class _AboutPanelState extends State<AboutPanel> {
                 ),
               ),
             ),
-          ],
-        ),
-        if (widget.onResetAll != null)
-          SettingsGroup(
-            title: '重置',
-            children: [
+            if (widget.onResetAll != null)
               SettingsRow(
                 title: '重置所有设置',
                 description: '清空全部数据并恢复到刚安装的状态，应用随后自动重启',
@@ -488,8 +386,8 @@ class _AboutPanelState extends State<AboutPanel> {
                       : () => unawaited(_confirmReset()),
                 ),
               ),
-            ],
-          ),
+          ],
+        ),
       ],
     );
   }

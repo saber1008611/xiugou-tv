@@ -74,9 +74,27 @@ class SettingsGroup extends StatelessWidget {
       ),
       DecoratedBox(
         decoration: BoxDecoration(
-          color: context.palette.s1,
-          border: Border.all(width: 0.5, color: context.palette.line),
-          borderRadius: BorderRadius.circular(16),
+          color: context.palette.brightness == Brightness.light
+              ? Colors.white.withValues(alpha: 0.72)
+              : const Color(0x9E1C1F2B),
+          border: Border.all(
+            width: 0.85,
+            color: context.palette.brightness == Brightness.light
+                ? Colors.white.withValues(alpha: 0.88)
+                : Colors.white.withValues(alpha: 0.14),
+          ),
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(
+                alpha: context.palette.brightness == Brightness.light
+                    ? 0.05
+                    : 0.24,
+              ),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
         ),
         child: Padding(
           padding: const EdgeInsets.all(0.5),

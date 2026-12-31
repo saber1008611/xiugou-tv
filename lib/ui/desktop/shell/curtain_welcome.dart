@@ -49,7 +49,7 @@ class CurtainWelcome extends StatelessWidget {
             SizedBox(height: context.isGlass ? AppSpacing.xl : AppSpacing.lg),
             Semantics(
               header: true,
-              child: Text('欢迎来到修狗TV', style: type.headlineLarge),
+              child: Text('欢迎来到 XTV', style: type.headlineLarge),
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
@@ -154,7 +154,7 @@ class CurtainWelcome extends StatelessWidget {
               Semantics(
                 header: true,
                 child: Text(
-                  '修狗TV',
+                  'XTV',
                   style: TextStyle(
                     fontSize: ClassicTokens.pageTitle,
                     fontWeight: FontWeight.bold,

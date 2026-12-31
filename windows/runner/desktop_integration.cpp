@@ -261,7 +261,7 @@ DesktopTrayStatus DesktopIntegration::RebuildTray(bool explorer_restarted) {
   data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
   data.uCallbackMessage = kTrayCallback;
   data.hIcon = replacement;
-  wcscpy_s(data.szTip, L"修狗TV");
+  wcscpy_s(data.szTip, L"XTV");
   const DWORD operation = tray_added_ ? NIM_MODIFY : NIM_ADD;
   if (!api_.shell_notify(operation, &data)) {
     const DWORD error = api_.last_error();

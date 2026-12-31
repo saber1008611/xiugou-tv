@@ -22,6 +22,8 @@ import '../../../core/config/models/vod_config.dart';
 import '../../../core/player/cross_site_failover_planner.dart';
 import '../../../core/player/cross_site_search_service.dart';
 import '../../../core/player/line_switch_planner.dart';
+import '../../../core/player/models/player_state.dart' show VideoDimensions;
+import '../../theme/ambient_poster_backdrop.dart';
 import '../../theme/app_appearance.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
@@ -229,6 +231,14 @@ EmbyPosterTags? _detailPosterTag(VodItem item, VodNativeDetail? native) =>
           (native?.isPlayed?.call() ?? item.embyPlayed),
     );
 
+typedef DetailInlinePlayerBuilder = Widget Function(
+  BuildContext context, {
+  required Widget fallbackArtwork,
+  required double stageHeight,
+  required ValueChanged<VideoDimensions> onDimensionsChanged,
+  required VoidCallback? onPlayDefault,
+});
+
 /// 桌面点播详情：按本次运行的外观使用经典弹窗或流行版页面。
 class VodDetailDialog extends StatefulWidget {
   final VodDetail detail;
@@ -311,6 +321,19 @@ class VodDetailDialog extends StatefulWidget {
   /// Called after a confirmed candidate's detail has loaded and this view closes.
   final void Function(VodDetail detail, Site site)? onOpenCrossSiteDetail;
 
+  /// Optional embedded adaptive-ratio windowed player builder (Bilibili-style on
+  /// wide screens, pinned-top on compact screens).
+  final DetailInlinePlayerBuilder? inlinePlayerBuilder;
+
+  /// Plays an episode inline inside the Detail Page WITHOUT popping the page.
+  final PlayEpisodeCallback? onPlayInline;
+
+  /// Promotes the active inline stream to fullscreen playback.
+  final VoidCallback? onEnterFullscreen;
+
+  /// Whether an inline playback session is currently active for this detail.
+  final bool isInlinePlaying;
+
   const VodDetailDialog({
     super.key,
     required this.detail,
@@ -347,6 +370,10 @@ class VodDetailDialog extends StatefulWidget {
     this.loadCrossSiteCandidates,
     this.loadCrossSiteCandidate,
     this.onOpenCrossSiteDetail,
+    this.inlinePlayerBuilder,
+    this.onPlayInline,
+    this.onEnterFullscreen,
+    this.isInlinePlaying = false,
   });
 
   @override
@@ -867,6 +894,10 @@ class _VodDetailDialogState extends State<VodDetailDialog> {
           ? null
           : () => _openConfigCenter(configUrl),
       error: _error,
+      inlinePlayerBuilder: widget.inlinePlayerBuilder,
+      onPlayInline: widget.onPlayInline,
+      onEnterFullscreen: widget.onEnterFullscreen,
+      isInlinePlaying: widget.isInlinePlaying,
     );
   }
 }
@@ -920,42 +951,34 @@ ButtonStyle _detailOverlayButtonStyle(
   BuildContext context, {
   bool selected = false,
 }) {
-  final glass = context.isGlass;
-  final size = WidgetStatePropertyAll(
-    Size.square(_detailActionHeight(context)),
-  );
+  final light = Theme.of(context).brightness == Brightness.light;
+  final palette = context.palette;
+  final size = const WidgetStatePropertyAll(Size.square(40));
   return ButtonStyle(
     animationDuration: Duration.zero,
     minimumSize: size,
     maximumSize: size,
-    backgroundBuilder: glass
-        ? (context, states, child) => LiquidGlass(
-            artwork: true,
-            interactive: true,
-            selected: states.contains(WidgetState.hovered),
-            child: child ?? const SizedBox.shrink(),
-          )
-        : null,
     visualDensity: VisualDensity.standard,
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     padding: const WidgetStatePropertyAll(EdgeInsets.zero),
     shape: const WidgetStatePropertyAll(StadiumBorder()),
-    iconSize: WidgetStatePropertyAll(glass ? 20 : 18),
+    iconSize: const WidgetStatePropertyAll(19),
     foregroundColor: WidgetStateProperty.fromMap({
-      WidgetState.disabled: AppPalette.dark.t3,
+      WidgetState.disabled: palette.t3,
       WidgetState.any: selected
-          ? (glass ? const Color(0xffff93ab) : AppPalette.dark.ink)
-          : AppOverlay.foreground,
+          ? (light ? const Color(0xFFE0315B) : const Color(0xFFFF8CA8))
+          : palette.t1,
     }),
-    backgroundColor: glass
-        ? const WidgetStatePropertyAll(Colors.transparent)
-        : const WidgetStateProperty.fromMap({
-            WidgetState.hovered: AppOverlay.fillHover,
-            WidgetState.pressed: AppOverlay.fillHover,
-            WidgetState.any: AppOverlay.fill,
-          }),
+    backgroundColor: WidgetStateProperty.fromMap({
+      WidgetState.hovered: Colors.white.withValues(alpha: light ? 0.94 : 0.22),
+      WidgetState.pressed: Colors.white.withValues(alpha: light ? 0.98 : 0.26),
+      WidgetState.any: Colors.white.withValues(alpha: light ? 0.82 : 0.14),
+    }),
     side: WidgetStatePropertyAll(
-      glass ? BorderSide.none : const BorderSide(color: AppOverlay.line),
+      BorderSide(
+        color: Colors.white.withValues(alpha: light ? 0.88 : 0.20),
+        width: 0.85,
+      ),
     ),
     overlayColor: const WidgetStatePropertyAll(Colors.transparent),
   );

@@ -35,9 +35,9 @@ Future<void> main(List<String> arguments) async {
   }
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
-    // ⑥ 内存批：海报 / 台标等网络图解码缓存默认上限 100MB，收紧到 48MB；
-    // 超出按 LRU 淘汰、重复浏览会再解码，换取常驻内存下降。
-    PaintingBinding.instance.imageCache.maximumSizeBytes = 48 << 20;
+    // 扩容解码图片缓存，避免滚动与切页时封面反复驱逐重载（原图字节另有 PosterDiskCache）。
+    PaintingBinding.instance.imageCache.maximumSizeBytes = 128 << 20;
+    PaintingBinding.instance.imageCache.maximumSize = 500;
     await loadAppVersionLabel();
     // §43：可选服务是否启用（只打印是否配置，不打印地址 / 令牌）
     debugPrint('[xiugou-tv] 弹幕服务：${danmakuServiceConfigured ? '已配置' : '未配置（config/app.env）'}');
@@ -94,6 +94,7 @@ Future<void> main(List<String> arguments) async {
       final revision = ++networkApplyRevision;
       final previous = appliedNetworkPreferences;
       final needsSystemSnapshot =
+          !(Platform.isWindows && kForceWindowsDirectBypassClash) &&
           (previous == null || previous.proxyMode != preferences.proxyMode) &&
           (preferences.proxyMode == OutboundProxyMode.legacy ||
               preferences.proxyMode == OutboundProxyMode.system);

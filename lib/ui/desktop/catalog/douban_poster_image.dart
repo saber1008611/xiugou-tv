@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 import '../../../core/api/douban_repository.dart';
+import '../../../core/cache/poster_disk_cache.dart';
 import '../../../core/net/http_client_factory.dart';
 
 /// 豆瓣海报解码器（§17）。
@@ -126,6 +127,8 @@ class DoubanPosterImage extends ImageProvider<DoubanPosterImage> {
   }
 
   static Future<Uint8List> _get(String url) async {
+    final cached = await PosterDiskCache.instance.get(url);
+    if (cached != null) return cached;
     final request =
         await _client.getUrl(Uri.parse(url)).timeout(_timeout);
     // 必须用 set：add 会和 dart:io 默认 UA 叠成两条，豆瓣直接 403
@@ -140,7 +143,9 @@ class DoubanPosterImage extends ImageProvider<DoubanPosterImage> {
     await for (final chunk in response.timeout(_timeout)) {
       builder.add(chunk);
     }
-    return builder.takeBytes();
+    final bytes = builder.takeBytes();
+    PosterDiskCache.instance.put(url, bytes);
+    return bytes;
   }
 
   @override

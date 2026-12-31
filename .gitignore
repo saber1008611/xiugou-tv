@@ -197,3 +197,7 @@ $RECYCLE.BIN/
 /scripts/js_bridge_regression.py
 /scripts/js_fixture_server.py
 /scripts/qnys_fixture_regression.py
+
+# Local UDF native build artifacts (never commit)
+companion/udf/
+companion/udf-build/

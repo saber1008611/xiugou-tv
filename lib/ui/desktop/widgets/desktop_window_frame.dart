@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../core/settings/models/appearance_preferences.dart';
 import '../window/desktop_window_manager.dart';
 import '../../theme/app_palette.dart';
+import '../../theme/ambient_poster_backdrop.dart';
 import '../../theme/ios_glass.dart';
 import '../../theme/liquid_glass.dart';
 import '../../theme/app_appearance.dart';
@@ -148,7 +149,7 @@ class DesktopWindowFrame extends StatelessWidget {
     final height = desktopTitleBarHeightOf(context);
     final contentUnderlay = !AppAppearance.of(context).isClassic && underlay;
     final frame = Scaffold(
-      backgroundColor: palette.background,
+      backgroundColor: Colors.transparent,
       body: ValueListenableBuilder<bool>(
         valueListenable: windowManager.isPipNotifier,
         builder: (context, pip, _) => ValueListenableBuilder<bool>(
@@ -183,6 +184,10 @@ class DesktopWindowFrame extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
+                    if (hideTitleBar)
+                      const ColoredBox(color: Colors.black)
+                    else
+                      const Positioned.fill(child: GlobalAmbientBackdrop()),
                     // 固定内容槽位，切换普通顶栏、悬浮顶栏或沉浸模式时不重新挂载页面。
                     Column(
                       children: [

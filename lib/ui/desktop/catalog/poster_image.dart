@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 import '../../../core/api/douban_repository.dart';
+import '../../../core/cache/poster_disk_cache.dart';
 import '../../../core/net/http_client_factory.dart';
 import '../../../core/net/tmdb_image_router.dart';
 import '../../../core/settings/models/tmdb_preferences.dart';
@@ -134,6 +135,9 @@ ImageProvider? posterImageProvider(String pic, {int? targetWidth}) {
     return DoubanPosterImage(source.url, targetWidth: targetWidth);
   }
   if (source.needsCustomFetch) {
+    return SitePosterImage(source, targetWidth: targetWidth);
+  }
+  if (source.url.startsWith('http://') || source.url.startsWith('https://')) {
     return SitePosterImage(source, targetWidth: targetWidth);
   }
   final network = NetworkImage(source.url);
@@ -320,6 +324,8 @@ class SitePosterImage extends ImageProvider<SitePosterImage> {
     if (TmdbImageEndpoint.ownsUrl(url)) {
       return TmdbImageRouter.shared.readBytes(url);
     }
+    final cached = await PosterDiskCache.instance.get(url);
+    if (cached != null) return cached;
     final request = await _client.getUrl(Uri.parse(url)).timeout(_timeout);
     // 必须 set：add 会与 dart:io 默认 UA 叠成两条
     headers.forEach(request.headers.set);
@@ -332,7 +338,9 @@ class SitePosterImage extends ImageProvider<SitePosterImage> {
     await for (final chunk in response) {
       builder.add(chunk);
     }
-    return builder.takeBytes();
+    final bytes = builder.takeBytes();
+    PosterDiskCache.instance.put(url, bytes);
+    return bytes;
   }
 
   @override

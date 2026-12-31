@@ -1,54 +1,51 @@
-import 'dart:math';
-
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 
-class DesktopGifLoading extends StatefulWidget {
+/// Clean native iOS-style loading indicator (replaces legacy dog GIF assets).
+class DesktopGifLoading extends StatelessWidget {
   const DesktopGifLoading({super.key, required this.label});
 
+  // Kept for source/test compatibility.
   static const firstAsset = 'assets/config_loading/load01.gif';
   final String label;
 
   @override
-  State<DesktopGifLoading> createState() => _DesktopGifLoadingState();
-}
-
-class _DesktopGifLoadingState extends State<DesktopGifLoading> {
-  static const _assets = [
-    DesktopGifLoading.firstAsset,
-    'assets/config_loading/load02.gif',
-  ];
-  static final _random = Random();
-  final _asset = _assets[_random.nextInt(_assets.length)];
-
-  @override
   Widget build(BuildContext context) {
-    final color = context.palette.t2;
-    final still = Icon(Icons.hourglass_empty_rounded, color: color);
+    final palette = context.palette;
+    final light = palette.brightness == Brightness.light;
     return Semantics(
       liveRegion: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox.square(
-            dimension: 96,
-            child: AppMotion.reduced(context)
-                ? still
-                : Image.asset(
-                    _asset,
-                    fit: BoxFit.contain,
-                    cacheWidth: 192,
-                    excludeFromSemantics: true,
-                    errorBuilder: (_, _, _) => still,
-                  ),
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: light
+                  ? Colors.black.withValues(alpha: 0.05)
+                  : Colors.white.withValues(alpha: 0.10),
+            ),
+            child: Center(
+              child: CupertinoActivityIndicator(
+                radius: 14,
+                color: palette.t1,
+              ),
+            ),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.md),
           Text(
-            widget.label,
+            label,
             textAlign: TextAlign.center,
-            style: TextStyle(color: color),
+            style: TextStyle(
+              color: palette.t1,
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ],
       ),

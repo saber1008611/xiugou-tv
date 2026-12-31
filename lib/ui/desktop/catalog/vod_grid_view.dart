@@ -17,7 +17,7 @@ import 'search_site_groups.dart';
 
 abstract final class VodGridMetrics {
   static const double spacing = AppSpacing.lg;
-  static const int posterCacheWidth = 512;
+  static const int posterCacheWidth = 360;
   static const _rowPosterSize = Size(60, 90);
   static const _posterHoverScale = 1.03;
 
@@ -631,13 +631,24 @@ class _CatalogCardState extends State<_CatalogCard> {
                     item.name,
                     maxLines: widget.titleLines,
                     overflow: TextOverflow.ellipsis,
-                    style:
-                        glass?.title ??
-                        TextStyle(
-                          fontSize: AppType.label,
-                          height: 1.4,
-                          fontWeight: FontWeight.w500,
-                          color: p.t1,
+                    style: (glass?.title ??
+                            TextStyle(
+                              fontSize: AppType.label,
+                              height: 1.4,
+                              fontWeight: FontWeight.w600,
+                              color: p.t1,
+                            ))
+                        .copyWith(
+                          fontWeight: FontWeight.w600,
+                          shadows: p.brightness == Brightness.dark
+                              ? const [
+                                  Shadow(
+                                    color: Color(0xA6000000),
+                                    blurRadius: 6,
+                                    offset: Offset(0, 1),
+                                  ),
+                                ]
+                              : null,
                         ),
                   ),
                 ),
@@ -647,12 +658,22 @@ class _CatalogCardState extends State<_CatalogCard> {
                       details,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style:
-                          glass?.subtitle ??
-                          TextStyle(
-                            fontSize: AppType.caption,
-                            height: 1.5,
-                            color: p.t3,
+                      style: (glass?.subtitle ??
+                              TextStyle(
+                                fontSize: AppType.caption,
+                                height: 1.5,
+                                color: p.t3,
+                              ))
+                          .copyWith(
+                            shadows: p.brightness == Brightness.dark
+                                ? const [
+                                    Shadow(
+                                      color: Color(0x88000000),
+                                      blurRadius: 5,
+                                      offset: Offset(0, 1),
+                                    ),
+                                  ]
+                                : null,
                           ),
                     ),
                   ),

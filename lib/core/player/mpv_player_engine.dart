@@ -748,8 +748,30 @@ class MpvPlayerEngine
     } catch (_) {}
   }
 
+  void _publishEffectiveDimensions() {
+    if (!_acceptMediaEvents) return;
+    if (_awaitingPausedLiveOpen) {
+      // Player.state may still contain the other dimension of the old file.
+      _readPendingLiveEvidence();
+      return;
+    }
+    final params = _player.state.videoParams;
+    final rawW = params.dw ?? params.w ?? _player.state.width ?? 0;
+    final rawH = params.dh ?? params.h ?? _player.state.height ?? 0;
+    if (rawW <= 0 || rawH <= 0) return;
+    final rotated = params.rotate == 90 || params.rotate == 270;
+    final next = rotated
+        ? VideoDimensions(width: rawH, height: rawW)
+        : VideoDimensions(width: rawW, height: rawH);
+    if (next.width != _dimensions.width || next.height != _dimensions.height) {
+      _dimensions = next;
+      _dimensionsController.add(_dimensions);
+    }
+  }
+
   void _bindNativeStreams() {
     _subscriptions.add(_player.stream.videoParams.listen((_) {
+      _publishEffectiveDimensions();
       if ((Platform.isWindows || Platform.isMacOS) &&
           _hasVideoController &&
           playbackSettings.videoEnhancement
@@ -854,31 +876,11 @@ class MpvPlayerEngine
     );
 
     _subscriptions.add(
-      _player.stream.width.listen((w) {
-        if (!_acceptMediaEvents) return;
-        if (_awaitingPausedLiveOpen) {
-          // Player.state may still contain the other dimension of the old file.
-          _readPendingLiveEvidence();
-          return;
-        }
-        _dimensions =
-            VideoDimensions(width: w ?? 0, height: _player.state.height ?? 0);
-        _dimensionsController.add(_dimensions);
-      }),
+      _player.stream.width.listen((_) => _publishEffectiveDimensions()),
     );
 
     _subscriptions.add(
-      _player.stream.height.listen((h) {
-        if (!_acceptMediaEvents) return;
-        if (_awaitingPausedLiveOpen) {
-          // Player.state may still contain the other dimension of the old file.
-          _readPendingLiveEvidence();
-          return;
-        }
-        _dimensions =
-            VideoDimensions(width: _player.state.width ?? 0, height: h ?? 0);
-        _dimensionsController.add(_dimensions);
-      }),
+      _player.stream.height.listen((_) => _publishEffectiveDimensions()),
     );
 
     _subscriptions.add(
@@ -1312,6 +1314,8 @@ class MpvPlayerEngine
     _proxyHttpFailure = false;
     _usingOutboundProxy = false;
     _startupHttpStatus = null;
+    _dimensions = const VideoDimensions();
+    _dimensionsController.add(_dimensions);
     cancelSeekRecovery();
     _subtitleChoice++;
     _subtitleAutoFallback = false;

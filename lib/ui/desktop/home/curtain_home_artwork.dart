@@ -160,8 +160,8 @@ String? _heroPreviewUrl(String url) {
 }
 
 typedef _HomeDecode = ({int width, int height, bool cover});
-const _homeDecodeEdge = 3072;
-const _homeDecodePixels = 4 * 1024 * 1024;
+const _homeDecodeEdge = 1280;
+const _homeDecodePixels = 1280 * 720;
 
 _HomeDecode _homeDecodeFor(
   BuildContext context,
@@ -170,9 +170,10 @@ _HomeDecode _homeDecodeFor(
   int step = 64,
 }) {
   final dpr = MediaQuery.devicePixelRatioOf(context);
+  final cap = size.width <= 320 ? 384 : _homeDecodeEdge;
   // Use stable physical decode tiers independently of continuous layout.
   int pixels(double length) => math.min(
-    _homeDecodeEdge,
+    cap,
     math.max(step, (length * dpr / step).ceil() * step),
   );
   return (width: pixels(size.width), height: pixels(size.height), cover: cover);

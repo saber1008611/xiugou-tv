@@ -88,7 +88,7 @@ class DataBackup {
 
   factory DataBackup.fromJson(Map<String, dynamic> json) {
     if (json['format'] != format) {
-      throw const FormatException('不是 修狗TV 数据备份文件');
+      throw const FormatException('不是 XTV 数据备份文件');
     }
     if (json['version'] != version) {
       throw const FormatException('备份格式版本不受支持');
