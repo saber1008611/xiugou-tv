@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import '../../net/site_icon_url.dart';
 import '../../player/models/player_state.dart';
@@ -64,8 +65,8 @@ class Site {
   bool get usesCompanion => type != 4 &&
       (type == 3 || isJavaScriptSource || isPythonSource || isJarSource);
 
-  /// 当前桌面端无法执行的站源（缺少 Chaquopy 等运行时）。
-  bool get isUnsupportedSource => isPythonSource;
+  /// 当前桌面端无法执行的站源（缺少 Chaquopy 等运行时）；Android 端已接入 Chaquopy。
+  bool get isUnsupportedSource => !Platform.isAndroid && isPythonSource;
 
   /// 聚合配置允许在 sites 中列出订阅；没有 api/type 的 url 条目不是站点。
   static bool isConfigReference(Map<dynamic, dynamic> json) {

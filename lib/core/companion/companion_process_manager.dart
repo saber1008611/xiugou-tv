@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../net/http_client_factory.dart';
@@ -140,16 +141,18 @@ class CompanionProcessManager implements CompanionRecoveryHost {
   /// Apply policy in place; never restart a healthy JVM or interrupt a stream.
   Future<bool> synchronizeOutboundProxy() => !isRunning
       ? Future.value(false)
-      : _synchronizeOutboundProxy(_process!, _port!);
+      : _synchronizeOutboundProxy(Platform.isAndroid ? null : _process, _port!);
 
-  Future<bool> _synchronizeOutboundProxy(Process process, int port) =>
+  Future<bool> _synchronizeOutboundProxy(Process? process, int port) =>
       _synchronizingProxy ??= _sendProxyPolicy(process, port).whenComplete(() {
         _synchronizingProxy = null;
       });
 
-  Future<bool> _sendProxyPolicy(Process process, int port) async {
+  Future<bool> _sendProxyPolicy(Process? process, int port) async {
     try {
-      while (!_stopRequested && identical(_process, process) && _port == port) {
+      while (!_stopRequested &&
+          (Platform.isAndroid || identical(_process, process)) &&
+          _port == port) {
         final policy = _desiredProxyPolicy();
         if (mapEquals(policy, _acknowledgedProxy)) return true;
         final revision = ++_proxyRequestRevision;
@@ -161,7 +164,10 @@ class CompanionProcessManager implements CompanionRecoveryHost {
           data: {...policy, 'revision': revision},
           options: Options(followRedirects: false),
         );
-        if (!identical(_process, process) || _port != port) return false;
+        if ((!Platform.isAndroid && !identical(_process, process)) ||
+            _port != port) {
+          return false;
+        }
         final body = response.data;
         if (body is! Map || body['generation'] is! int ||
             body['revision'] != revision ||
@@ -188,23 +194,28 @@ class CompanionProcessManager implements CompanionRecoveryHost {
   /// 将当前统一网盘凭据同步到运行中的伴随服务；未运行时返回 false（下次启动时自动同步）。
   Future<bool> synchronizeCloudAccounts() => !isRunning
       ? Future.value(false)
-      : _synchronizeCloudAccounts(_process!, _port!);
+      : _synchronizeCloudAccounts(
+          Platform.isAndroid ? null : _process, _port!);
 
-  Future<bool> _synchronizeCloudAccounts(Process process, int port) =>
+  Future<bool> _synchronizeCloudAccounts(Process? process, int port) =>
       _synchronizingCloudAccounts ??= _sendCloudAccounts(process, port)
           .whenComplete(() {
             _synchronizingCloudAccounts = null;
           });
 
-  Future<bool> _sendCloudAccounts(Process process, int port) async {
+  Future<bool> _sendCloudAccounts(Process? process, int port) async {
     final reader = cloudAccountsProvider;
     if (reader == null) return true;
     try {
-      while (!_stopRequested && identical(_process, process) && _port == port) {
+      while (!_stopRequested &&
+          (Platform.isAndroid || identical(_process, process)) &&
+          _port == port) {
         final currentReader = cloudAccountsProvider;
         if (currentReader == null) return true;
         final raw = await currentReader();
-        if (_stopRequested || !identical(_process, process) || _port != port) {
+        if (_stopRequested ||
+            (!Platform.isAndroid && !identical(_process, process)) ||
+            _port != port) {
           return false;
         }
         final dynamic accountsNode =
@@ -223,7 +234,10 @@ class CompanionProcessManager implements CompanionRecoveryHost {
           data: {'revision': revision, 'accounts': accounts},
           options: Options(followRedirects: false),
         );
-        if (!identical(_process, process) || _port != port) return false;
+        if ((!Platform.isAndroid && !identical(_process, process)) ||
+            _port != port) {
+          return false;
+        }
         final body = response.data is String
             ? jsonDecode(response.data as String)
             : response.data;
@@ -473,12 +487,37 @@ class CompanionProcessManager implements CompanionRecoveryHost {
   }
 
   /// 同一生命周期内的预热与按需请求共享一次启动。
+  static const MethodChannel _androidChannel =
+      MethodChannel('xiugou/android_companion');
+
   @override
   Future<bool> start({String? jarPath, int targetPort = 0}) async {
     if (Platform.isAndroid) {
-      _status = CompanionStatus.unsupported;
-      _lastError = 'Android 伴随服务将在 M2 接入 FongMi 解析核';
-      return false;
+      if (_closed) return false;
+      if (isRunning) return true;
+      _status = CompanionStatus.starting;
+      try {
+        final res = await _androidChannel.invokeMapMethod<String, Object?>('start');
+        final port = res?['port'];
+        if (port is! int || port <= 0) {
+          _status = CompanionStatus.failed;
+          _lastError = 'Android FongMi 解析服务未返回有效端口';
+          return false;
+        }
+        _port = port;
+        _status = CompanionStatus.running;
+        _readyPort.value = port;
+        _lastError = '';
+        _lastActivity = DateTime.now();
+        await synchronizeOutboundProxy();
+        await synchronizeCloudAccounts();
+        return true;
+      } catch (e) {
+        _status = CompanionStatus.failed;
+        _lastError = 'Android FongMi 解析服务启动失败: $e';
+        _log.write('[android] $_lastError');
+        return false;
+      }
     }
     if (_closed) return false;
     // 空闲停用（或普通 stop）进行中：等待停止收尾后按需重启，避免恰逢停用
@@ -789,6 +828,14 @@ class CompanionProcessManager implements CompanionRecoveryHost {
   Future<void> _stop() async {
     _status = CompanionStatus.stopping;
     _readyPort.value = null;
+    if (Platform.isAndroid) {
+      try {
+        await _androidChannel.invokeMethod<void>('stop');
+      } catch (_) {}
+      _port = null;
+      _status = CompanionStatus.stopped;
+      return;
+    }
     try {
       // Process.start 不能撤销；等待所有权交接后再终止迟到的子进程。
       await _starting;

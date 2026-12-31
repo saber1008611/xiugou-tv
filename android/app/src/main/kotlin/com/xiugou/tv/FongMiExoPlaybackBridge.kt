@@ -2,8 +2,11 @@ package com.xiugou.tv
 
 import android.app.Activity
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import android.view.WindowManager
+import com.github.catvod.net.OkHttp
+import com.xiugou.tv.fongmi.FongMiSourceExtractors
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -36,11 +39,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.view.TextureRegistry
-import okhttp3.ConnectionPool
-import okhttp3.OkHttpClient
 import java.io.File
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -117,9 +117,14 @@ class FongMiExoPlaybackBridge(
         if (backend != "exo") {
             return result.error("UNSUPPORTED_BACKEND", "Backend $backend is not available on Android", null)
         }
-        val source = call.argument<String>("source")?.trim().orEmpty()
-        if (source.isEmpty()) {
+        val rawSource = call.argument<String>("source")?.trim().orEmpty()
+        if (rawSource.isEmpty()) {
             return result.error("INVALID_SOURCE", "Empty media source", null)
+        }
+        val source = if (FongMiSourceExtractors.needsExtraction(rawSource)) {
+            runCatching { FongMiSourceExtractors.fetch(rawSource) }.getOrDefault(rawSource)
+        } else {
+            rawSource
         }
         val headers = readStringMap(call.argument("headers"))
         val subtitles = readSubtitles(call.argument("subtitles"))
@@ -238,7 +243,7 @@ class FongMiExoPlaybackBridge(
                     .build()
             )
         }
-        private val httpFactory = OkHttpDataSource.Factory(sharedOkHttpClient()).apply {
+        private val httpFactory = OkHttpDataSource.Factory(OkHttp.player()).apply {
             if (headers.isNotEmpty()) setDefaultRequestProperties(headers)
         }
         private val extractorsFactory = DefaultExtractorsFactory()
@@ -277,6 +282,8 @@ class FongMiExoPlaybackBridge(
         private var subtitleText = ""
         private var retriedMime: String? = null
         private var released = false
+        private var firstFrameLogged = false
+        private val openStartedAtMs = SystemClock.elapsedRealtime()
         private val trackMap = LinkedHashMap<String, Pair<androidx.media3.common.TrackGroup, Int>>()
 
         init {
@@ -370,6 +377,14 @@ class FongMiExoPlaybackBridge(
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             onStateChanged()
+        }
+
+        override fun onRenderedFirstFrame() {
+            if (!firstFrameLogged) {
+                firstFrameLogged = true
+                val elapsed = SystemClock.elapsedRealtime() - openStartedAtMs
+                Log.i(TAG, "session=$id first-frame elapsed=${elapsed}ms size=${width}x${height}")
+            }
         }
 
         override fun onCues(cueGroup: CueGroup) {
@@ -523,26 +538,7 @@ class FongMiExoPlaybackBridge(
         private const val EXO_CACHE_BYTES = 256L * 1024L * 1024L
 
         @Volatile
-        private var okHttpClient: OkHttpClient? = null
-
-        @Volatile
         private var simpleCache: SimpleCache? = null
-
-        private fun sharedOkHttpClient(): OkHttpClient {
-            okHttpClient?.let { return it }
-            return synchronized(this) {
-                okHttpClient ?: OkHttpClient.Builder()
-                    .connectTimeout(15, TimeUnit.SECONDS)
-                    .readTimeout(30, TimeUnit.SECONDS)
-                    .writeTimeout(30, TimeUnit.SECONDS)
-                    .retryOnConnectionFailure(true)
-                    .followRedirects(true)
-                    .followSslRedirects(true)
-                    .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
-                    .build()
-                    .also { okHttpClient = it }
-            }
-        }
 
         private fun sharedCache(activity: Activity): SimpleCache {
             simpleCache?.let { return it }

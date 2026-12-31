@@ -5,18 +5,18 @@ plugins {
 
 android {
     namespace = "com.xiugou.tv"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = "28.2.13676358"
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     kotlin {
         compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
         }
     }
 
@@ -39,15 +39,45 @@ android {
             isShrinkResources = false
         }
     }
+
+    configurations.configureEach {
+        exclude(group = "stax", module = "stax-api")
+        exclude(group = "xpp3", module = "xpp3")
+        exclude(group = "com.android.support")
+        resolutionStrategy {
+            force("com.squareup.okhttp3:okhttp:5.5.1")
+        }
+    }
+
+    packaging {
+        resources {
+            excludes += listOf(
+                "META-INF/DEPENDENCIES",
+                "META-INF/LICENSE",
+                "META-INF/LICENSE.txt",
+                "META-INF/LICENSE.md",
+                "META-INF/NOTICE",
+                "META-INF/NOTICE.txt",
+                "META-INF/NOTICE.md",
+                "META-INF/*.kotlin_module",
+                "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
+            )
+        }
+    }
 }
 
 dependencies {
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
-    implementation("androidx.annotation:annotation:1.10.0")
+    implementation(project(":catvod"))
+    implementation(project(":quickjs"))
+    implementation(project(":chaquo"))
+    implementation("androidx.annotation:annotation:1.11.0")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.media:media:1.8.0")
-    implementation("com.google.guava:guava:33.6.0-android")
-    implementation("com.squareup.okhttp3:okhttp:5.3.2")
+    implementation("com.google.guava:guava:33.8.0-android")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.26.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 }
 
