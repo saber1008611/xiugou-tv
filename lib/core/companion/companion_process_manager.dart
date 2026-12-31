@@ -475,6 +475,11 @@ class CompanionProcessManager implements CompanionRecoveryHost {
   /// 同一生命周期内的预热与按需请求共享一次启动。
   @override
   Future<bool> start({String? jarPath, int targetPort = 0}) async {
+    if (Platform.isAndroid) {
+      _status = CompanionStatus.unsupported;
+      _lastError = 'Android 伴随服务将在 M2 接入 FongMi 解析核';
+      return false;
+    }
     if (_closed) return false;
     // 空闲停用（或普通 stop）进行中：等待停止收尾后按需重启，避免恰逢停用
     // 窗口的请求直接失败；应用退出已被上面的 _closed 拦截。

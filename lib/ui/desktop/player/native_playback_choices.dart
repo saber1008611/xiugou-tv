@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/player/embedded_playback.dart';
@@ -37,8 +39,9 @@ class _NativePlaybackChoicesState extends State<NativePlaybackChoices> {
         )
         .reason;
     if (reason != null) return reason;
-    if (e.rate != 1.0) return '此倍速需要 mpv';
-    if (e.status != PlaybackStatus.playing &&
+    if (!Platform.isAndroid && e.rate != 1.0) return '此倍速需要 mpv';
+    if (!Platform.isAndroid &&
+        e.status != PlaybackStatus.playing &&
         e.status != PlaybackStatus.paused) {
       return '等待节目起播';
     }
@@ -82,29 +85,44 @@ class _NativePlaybackChoicesState extends State<NativePlaybackChoices> {
             collapsedIconColor: context.palette.playerText,
             leading: const Icon(Icons.video_settings_outlined),
             title: const Text('播放内核'),
-            subtitle: Text(_busy ? '切换中…' : (session?.backend.label ?? 'mpv')),
+            subtitle: Text(_busy
+                ? '切换中…'
+                : (session?.backend.label ??
+                    widget.engine.preferredBackend?.label ??
+                    'mpv')),
             children: [
               FutureBuilder<Set<NativePlaybackBackend>>(
                 future: _available,
                 builder: (context, available) => StreamBuilder<PlaybackStatus>(
                   stream: widget.engine.statusStream,
                   builder: (context, _) {
+                    final choices = Platform.isAndroid
+                        ? const <NativePlaybackBackend?>[
+                            NativePlaybackBackend.exo,
+                            null,
+                          ]
+                        : const <NativePlaybackBackend?>[
+                            null,
+                            NativePlaybackBackend.mf,
+                          ];
                     return Column(
                       children: [
-                        for (final backend in <NativePlaybackBackend?>[
-                          null,
-                          ...NativePlaybackBackend.values,
-                        ])
+                        for (final backend in choices)
                           Builder(
                             builder: (context) {
-                              final current = session?.backend == backend;
+                              final current =
+                                  (session?.backend ??
+                                      widget.engine.preferredBackend) ==
+                                  backend;
                               final why = backend == null
                                   ? null
                                   : !available.hasData
                                   ? '正在检查…'
                                   : available.data!.contains(backend)
                                   ? _reason(backend)
-                                  : 'Windows 媒体组件不可用';
+                                  : (Platform.isAndroid
+                                        ? 'ExoPlayer 组件不可用'
+                                        : 'Windows 媒体组件不可用');
                               return ListTile(
                                 key: ValueKey(
                                   'native-playback-${backend?.name ?? 'mpv'}',

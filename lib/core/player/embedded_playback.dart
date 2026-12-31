@@ -10,6 +10,7 @@ import '../companion/companion_process_manager.dart';
 import '../danmaku/danmaku_api.dart';
 import '../net/http_client_factory.dart';
 import 'models/player_state.dart';
+import 'models/track_info.dart';
 import 'playback_http_headers.dart';
 
 part 'native_http_relay.dart';
@@ -106,7 +107,8 @@ bool _mfDirectHls(MediaPlaySpec spec, Uri origin) =>
     HttpClientFactory.resolver == null;
 
 enum NativePlaybackBackend {
-  mf('Media Foundation');
+  mf('Media Foundation'),
+  exo('ExoPlayer (FongMi)');
 
   const NativePlaybackBackend(this.label);
   final String label;
@@ -143,6 +145,13 @@ class EmbeddedPlaybackChannel {
     required bool browserHeaders,
     NativePlaybackBackend? backend,
   }) {
+    if (backend == NativePlaybackBackend.exo) {
+      final raw = spec.url.trim();
+      if (raw.isEmpty || _controlChars.hasMatch(raw)) {
+        return (source: null, reason: '无效的媒体地址');
+      }
+      return (source: raw, reason: null);
+    }
     final result = _input(spec, browserHeaders: browserHeaders);
     final origin = result.relay?.origin;
     if (result.source != null &&
@@ -257,8 +266,46 @@ class EmbeddedPlaybackChannel {
     required Duration position,
     required double volume,
     required bool paused,
+    double rate = 1.0,
     Future<void>? cancelled,
   }) async {
+    if (backend == NativePlaybackBackend.exo) {
+      final raw = spec.url.trim();
+      if (raw.isEmpty || _controlChars.hasMatch(raw)) {
+        throw StateError('无效的媒体地址');
+      }
+      final headers = withBrowserHeaderFallbacks(
+        spec.headers,
+        raw,
+        enabled: browserHeaders,
+      );
+      final result = await channel.invokeMapMethod<String, Object?>('open', {
+        'backend': backend.name,
+        'source': raw,
+        if (headers != null && headers.isNotEmpty) 'headers': headers,
+        if (spec.subtitles.isNotEmpty)
+          'subtitles': [
+            for (final sub in spec.subtitles)
+              {
+                'url': sub.uri.toString(),
+                'name': sub.name,
+              },
+          ],
+        'isLive': spec.isLive,
+        'positionMs': position.isNegative ? 0 : position.inMilliseconds,
+        'volume': _unitVolume(volume),
+        'rate': rate.isFinite ? rate.clamp(0.25, 4.0) : 1.0,
+        'paused': paused,
+      });
+      final id = result?['id'];
+      final texture = result?['textureId'];
+      if (id is! int || id < 0) throw const FormatException('无效的播放会话');
+      if (texture is! int || texture < 0) {
+        await channel.invokeMapMethod<String, Object?>('close', {'id': id});
+        throw const FormatException('未能创建视频纹理');
+      }
+      return EmbeddedPlaybackSession._(channel, backend, id, texture, null);
+    }
     final request = _input(spec, browserHeaders: browserHeaders);
     final source = request.source;
     if (source == null) throw StateError(request.reason!);
@@ -338,10 +385,21 @@ class EmbeddedPlaybackState {
     required this.duration,
     required this.width,
     required this.height,
+    this.buffer = Duration.zero,
+    this.rate = 1.0,
+    this.error,
+    this.audioTracks = const [],
+    this.subtitleTracks = const [],
+    this.subtitleText = '',
   });
   final EmbeddedPhase phase;
-  final Duration position, duration;
+  final Duration position, duration, buffer;
   final int width, height;
+  final double rate;
+  final String? error;
+  final List<TrackInfo> audioTracks;
+  final List<TrackInfo> subtitleTracks;
+  final String subtitleText;
 
   factory EmbeddedPlaybackState._fromWire(Map<String, Object?>? raw) {
     int nonnegative(String field) {
@@ -350,16 +408,44 @@ class EmbeddedPlaybackState {
       throw const FormatException('无效的播放状态');
     }
 
+    List<TrackInfo> parseTracks(String key, TrackType type) {
+      final list = raw?[key];
+      if (list is! List) return const [];
+      return [
+        for (final item in list)
+          if (item is Map && item['id'] is String)
+            TrackInfo(
+              id: item['id'] as String,
+              type: type,
+              title: item['label'] as String?,
+              language: item['language'] as String?,
+              isSelected: item['selected'] == true,
+            ),
+      ];
+    }
+
     final phase = EmbeddedPhase.values
         .where((e) => e.name == raw?['phase'])
         .firstOrNull;
     if (phase == null) throw const FormatException('未知播放状态');
+    final bufferMs = raw?['bufferMs'];
+    final rateVal = raw?['rate'];
+    final errVal = raw?['error'];
+    final subVal = raw?['subtitleText'];
     return EmbeddedPlaybackState(
       phase: phase,
       position: Duration(milliseconds: nonnegative('positionMs')),
       duration: Duration(milliseconds: nonnegative('durationMs')),
+      buffer: bufferMs is int && bufferMs >= 0
+          ? Duration(milliseconds: bufferMs)
+          : Duration.zero,
       width: nonnegative('width'),
       height: nonnegative('height'),
+      rate: rateVal is num && rateVal.isFinite ? rateVal.toDouble() : 1.0,
+      error: errVal is String && errVal.isNotEmpty ? errVal : null,
+      audioTracks: parseTracks('audioTracks', TrackType.audio),
+      subtitleTracks: parseTracks('subtitleTracks', TrackType.subtitle),
+      subtitleText: subVal is String ? subVal : '',
     );
   }
 }
@@ -395,6 +481,21 @@ class EmbeddedPlaybackSession {
     'volume',
     {'id': id, 'volume': _unitVolume(value)},
   );
+  Future<void> setRate(double rate) => _channel.invokeMethod<void>(
+    'setRate',
+    {'id': id, 'rate': rate.isFinite ? rate.clamp(0.25, 4.0) : 1.0},
+  );
+  Future<void> selectAudioTrack(String trackId) => _channel.invokeMethod<void>(
+    'selectAudioTrack',
+    {'id': id, 'trackId': trackId},
+  );
+  Future<void> selectSubtitleTrack(String trackId) =>
+      _channel.invokeMethod<void>(
+        'selectSubtitleTrack',
+        {'id': id, 'trackId': trackId},
+      );
+  Future<void> disableSubtitle() =>
+      _channel.invokeMethod<void>('disableSubtitle', {'id': id});
 
   Future<Duration?> close() => _closing ??= _close();
   Future<Duration?> _close() async {

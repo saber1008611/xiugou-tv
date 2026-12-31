@@ -4741,12 +4741,13 @@ class XiugouTvApp extends ConsumerWidget {
               right: 0,
               child: const Center(child: PrewarmBanner()),
             ),
-            if (!Platform.isMacOS)
+            if (Platform.isWindows)
               DialogDragStrip(windowManager: windowMgr, observer: observer),
             AggregateImportHost(repository: iconRepository),
           ],
         );
-        if (windowMgr.cornerRadius > 0) {
+        if ((Platform.isWindows || Platform.isMacOS) &&
+            windowMgr.cornerRadius > 0) {
           return WindowCornerMask(windowManager: windowMgr, child: shell);
         }
         if (!Platform.isMacOS) return shell;
@@ -5177,7 +5178,9 @@ class XiugouTvApp extends ConsumerWidget {
                                                                 danmakuDefault),
                                                       ),
                                             playerEngine: playerEngine,
-                                            embeddedPlayback: isRealMpvEngine && Platform.isWindows
+                                            embeddedPlayback: isRealMpvEngine &&
+                                                    (Platform.isWindows ||
+                                                        Platform.isAndroid)
                                                 ? playerEngine.embeddedSession
                                                 : null,
                                             windowManager: windowMgr,

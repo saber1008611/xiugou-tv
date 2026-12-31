@@ -170,7 +170,10 @@ class DesktopTitleBar extends StatelessWidget {
                       return Stack(
                         fit: StackFit.expand,
                         children: [
-                          if (!mac) drag,
+                          if (!mac &&
+                              Theme.of(context).platform !=
+                                  TargetPlatform.android)
+                            drag,
                           Row(
                             children: [
                               Expanded(

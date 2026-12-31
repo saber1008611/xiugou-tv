@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'app_data_files.dart';
 
@@ -162,6 +163,9 @@ class DataDirectoryManager {
 
   /// 旧版本默认目录：`%APPDATA%/XiugouTV`（缺失环境变量时 `%USERPROFILE%/.XiugouTV`）。
   static String legacyDirectoryPath() {
+    if (Platform.isAndroid) {
+      return _resolvedDefaultPath ?? Directory.systemTemp.path;
+    }
     if (Platform.isMacOS) {
       return p.join(Platform.environment['HOME'] ?? Directory.systemTemp.path,
           'Library', 'Application Support', legacyDirectoryName);
@@ -176,7 +180,8 @@ class DataDirectoryManager {
 
   /// 便携数据目录：安装目录（exe 所在目录）下的 `user_data`。
   static String portableDirectoryPath() =>
-      Platform.isMacOS && _installDirectoryOverride == null
+      (Platform.isMacOS || Platform.isAndroid) &&
+              _installDirectoryOverride == null
           ? legacyDirectoryPath()
           : p.join(_installDirectory(), portableDirectoryName);
 
@@ -233,6 +238,12 @@ class DataDirectoryManager {
   }) async {
     if (installDirectory != null && installDirectory.trim().isNotEmpty) {
       _installDirectoryOverride = p.normalize(p.absolute(installDirectory));
+    }
+    if (Platform.isAndroid && defaultDirectory == null) {
+      final supportDir = await getApplicationSupportDirectory();
+      final androidDir = p.join(supportDir.path, portableDirectoryName);
+      defaultDirectory = androidDir;
+      _resolvedLegacyPath = androidDir;
     }
     final resolution = defaultDirectory == null
         ? await _resolveDefaultDirectory(legacyDirectory: legacyDirectory)

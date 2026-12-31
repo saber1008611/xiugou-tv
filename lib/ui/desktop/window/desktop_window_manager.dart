@@ -89,6 +89,8 @@ class DesktopWindowManager with WindowListener {
     controls.attachCloseCallback(close);
   }
 
+  bool get _isDesktopWindow => Platform.isWindows || Platform.isMacOS;
+
   /// 初始化原生窗口尺寸、位置、标题与无边框属性
   ///
   /// [backgroundColor] 由调用方按已保存的主题给出，避免浅色主题启动时闪深色边；
@@ -98,6 +100,10 @@ class DesktopWindowManager with WindowListener {
     Color backgroundColor = const Color(0xFF101014),
     String? iconPath,
   }) async {
+    if (!_isDesktopWindow) {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      return;
+    }
     await windowManager.ensureInitialized();
     windowManager.addListener(this);
     await windowManager.setPreventClose(true);
@@ -233,6 +239,7 @@ class DesktopWindowManager with WindowListener {
   }
 
   Future<void> _updateBackground(Color color) async {
+    if (!_isDesktopWindow) return;
     try {
       if (!await _setRegionBackground(color)) {
         await windowManager.setBackgroundColor(color);
@@ -250,6 +257,7 @@ class DesktopWindowManager with WindowListener {
   }
 
   Future<void> _setIconQuietly(String iconPath) async {
+    if (!_isDesktopWindow) return;
     try {
       if (!File(iconPath).existsSync()) return;
       await windowManager.setIcon(iconPath);
@@ -300,6 +308,13 @@ class DesktopWindowManager with WindowListener {
 
   /// 原生侧回传实际生效的状态（取不到显示器信息时保持原状）。
   Future<void> _setFullScreen(bool value) async {
+    if (!_isDesktopWindow) {
+      await SystemChrome.setEnabledSystemUIMode(
+        value ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+      );
+      isFullScreenNotifier.value = value;
+      return;
+    }
     if (Platform.isMacOS) {
       if (await windowManager.isFullScreen() == value) {
         isFullScreenNotifier.value = value;
@@ -328,6 +343,7 @@ class DesktopWindowManager with WindowListener {
 
   /// 切换置顶状态
   Future<void> toggleAlwaysOnTop() async {
+    if (!_isDesktopWindow) return;
     final nextState = !isAlwaysOnTopNotifier.value;
     await windowManager.setAlwaysOnTop(nextState);
     isAlwaysOnTopNotifier.value = nextState;
@@ -339,6 +355,7 @@ class DesktopWindowManager with WindowListener {
   /// 标题栏（无边框）。小窗保持可缩放：可拖四边 / 四角自由拉伸，退出时仍按
   /// 进入前快照全量还原。PiP 期间窗口几何不写入配置（见 [_flushPersistWindowGeometry]）。
   Future<void> enterPip() async {
+    if (!_isDesktopWindow) return;
     if (_pipBusy || _fullScreenBusy || isPipNotifier.value) return;
     _pipBusy = true;
     _debounceSaveTimer?.cancel();
@@ -400,6 +417,7 @@ class DesktopWindowManager with WindowListener {
 
   /// 退出画中画：恢复原尺寸 / 位置 / 置顶值与最小窗口，并恢复几何落盘。
   Future<void> exitPip() async {
+    if (!_isDesktopWindow) return;
     if (_pipBusy || !isPipNotifier.value) return;
     _pipBusy = true;
     try {
@@ -433,6 +451,7 @@ class DesktopWindowManager with WindowListener {
 
   /// 切换窗口最大化 / 还原
   Future<void> toggleMaximize() async {
+    if (!_isDesktopWindow) return;
     if (_ordinaryWindowCommandsBlocked || isPipNotifier.value) return;
     final isMax = await windowManager.isMaximized();
     if (_ordinaryWindowCommandsBlocked || isPipNotifier.value) return;
@@ -459,12 +478,14 @@ class DesktopWindowManager with WindowListener {
 
   /// 开始拖拽移动窗口
   Future<void> startDragging() async {
+    if (!_isDesktopWindow) return;
     if (_ordinaryWindowCommandsBlocked) return;
     await windowManager.startDragging();
   }
 
   /// 最小化遵循托盘策略；未接入桌面控制器的宿主保留原行为。
   Future<void> minimize() async {
+    if (!_isDesktopWindow) return;
     final controls = _desktopControls;
     if (controls != null) {
       await controls.minimize();
@@ -508,6 +529,7 @@ class DesktopWindowManager with WindowListener {
       });
 
   Future<void> _close() async {
+    if (!_isDesktopWindow) return;
     dismissCloseChoice?.call();
     _debounceSaveTimer?.cancel();
     // 关闭过慢优化：先把窗口从用户眼前移除（原生调用，瞬时），再在后台完成
@@ -608,6 +630,7 @@ class DesktopWindowManager with WindowListener {
 
   /// 防抖保存窗口几何参数至持久化配置，避免高频拖拽导致频繁磁盘 I/O
   void _schedulePersistWindowGeometry() {
+    if (!_isDesktopWindow) return;
     // PiP 期间的小窗移动 / 缩放不入队落盘（关闭时由 _flush 用快照兜底）。
     if (_closing != null ||
         _fullScreenBusy ||

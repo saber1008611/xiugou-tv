@@ -22,7 +22,10 @@ extension _CaptionControls on DesktopTitleBar {
     ),
   ];
 
-  List<Widget> _windowActions(BuildContext context) => [
+  List<Widget> _windowActions(BuildContext context) {
+    final platform = Theme.of(context).platform;
+    if (platform == TargetPlatform.android) return const [];
+    return [
     ValueListenableBuilder<bool>(
       valueListenable: windowManager.isAlwaysOnTopNotifier,
       builder: (context, pinned, _) => _WindowButton(
@@ -34,7 +37,7 @@ extension _CaptionControls on DesktopTitleBar {
         onPressed: windowManager.toggleAlwaysOnTop,
       ),
     ),
-    if (Theme.of(context).platform != TargetPlatform.macOS) ...[
+    if (platform != TargetPlatform.macOS) ...[
       _WindowButton(
         key: const ValueKey('title-minimize-slot'),
         icon: context.isGlass ? Icons.remove_rounded : Icons.minimize_rounded,
@@ -61,6 +64,7 @@ extension _CaptionControls on DesktopTitleBar {
       ),
     ],
   ];
+  }
 
   Widget _glassBar(BuildContext context, double height) {
     final p = context.palette;
@@ -120,7 +124,8 @@ extension _CaptionControls on DesktopTitleBar {
                 return Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (!mac)
+                    if (!mac &&
+                        Theme.of(context).platform != TargetPlatform.android)
                       GestureDetector(
                         key: ValueKey(
                           onDetailBack == null

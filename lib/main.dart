@@ -97,7 +97,9 @@ Future<void> main(List<String> arguments) async {
           (previous == null || previous.proxyMode != preferences.proxyMode) &&
           (preferences.proxyMode == OutboundProxyMode.legacy ||
               preferences.proxyMode == OutboundProxyMode.system);
-      if (needsSystemSnapshot) await WindowsManualProxy.refreshServer();
+      if (Platform.isWindows && needsSystemSnapshot) {
+        await WindowsManualProxy.refreshServer();
+      }
       if (revision != networkApplyRevision ||
           settingsRepository.networkPreferences != preferences) {
         return;
@@ -173,7 +175,9 @@ Future<void> main(List<String> arguments) async {
     );
     final DesktopIntegration desktopIntegration = Platform.isWindows
         ? MethodChannelDesktopIntegration()
-        : WindowManagerDesktopIntegration();
+        : Platform.isMacOS
+            ? WindowManagerDesktopIntegration()
+            : NoopDesktopIntegration();
     final desktopControls = DesktopControlsController(
       settings: settingsRepository,
       integration: desktopIntegration,

@@ -3586,18 +3586,62 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
           };
           return ColoredBox(
             color: Colors.black,
-            child: ClipRect(
-              child: FittedBox(
-                fit: videoFitForScale(widget.scale),
-                child: SizedBox(
-                  width: ratio * 100,
-                  height: 100,
-                  child: Texture(
-                    key: ValueKey('embedded-video-${session.backend.name}'),
-                    textureId: session.textureId,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ClipRect(
+                  child: FittedBox(
+                    fit: videoFitForScale(widget.scale),
+                    child: SizedBox(
+                      width: ratio * 100,
+                      height: 100,
+                      child: Texture(
+                        key: ValueKey('embedded-video-${session.backend.name}'),
+                        textureId: session.textureId,
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                if (session.backend == NativePlaybackBackend.exo)
+                  IgnorePointer(
+                    child: Align(
+                      alignment: const Alignment(0, 0.84),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: ValueListenableBuilder<String>(
+                          valueListenable:
+                              widget.playerEngine.embeddedSubtitleText,
+                          builder: (_, text, __) => text.isEmpty
+                              ? const SizedBox.shrink()
+                              : Text(
+                                  text,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontFamily: AppType.family,
+                                    fontFamilyFallback: AppType.fallback,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w500,
+                                    color: Colors.white,
+                                    height: 1.35,
+                                    shadows: [
+                                      Shadow(
+                                        color: Colors.black,
+                                        blurRadius: 6,
+                                        offset: Offset(0, 1),
+                                      ),
+                                      Shadow(
+                                        color: Colors.black,
+                                        blurRadius: 2,
+                                        offset: Offset(1, 1),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           );
         },

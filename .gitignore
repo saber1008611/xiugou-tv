@@ -164,6 +164,9 @@ $RECYCLE.BIN/
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/local.properties
+/android/.gradle/
+/android/captures/
 
 # ---- 公开发布排除（第三方内容 / 二进制 / 内部记录，2026-10-19）----
 /docs/

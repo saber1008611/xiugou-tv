@@ -23,6 +23,27 @@ const _frameTimeout = Duration(seconds: 10);
 extension _EmbeddedRouting on MpvPlayerEngine {
   bool _owns(_EmbeddedRoute route) => !_disposed && identical(_route, route);
 
+  Future<void> _startEmbeddedBackend(
+    NativePlaybackBackend backend,
+    MediaPlaySpec spec,
+    EmbeddedPlaybackChannel channel, {
+    required int sessionEpoch,
+  }) async {
+    final route = _EmbeddedRoute(backend)
+      ..pendingSeek = spec.isLive ? null : spec.startPosition;
+    _route = route;
+    _embeddedSubtitleText.value = '';
+    _duration = Duration.zero;
+    _position = spec.isLive ? Duration.zero : (spec.startPosition ?? Duration.zero);
+    _buffer = Duration.zero;
+    _audioTracks = const [];
+    _subtitleTracks = const [];
+    _publishBackendCapabilities();
+    _updateStatus(PlaybackStatus.buffering);
+    route.deadline = Timer(_frameTimeout, () => unawaited(_fallback(route)));
+    await _enterBackend(route, null, spec, channel, directStart: true);
+  }
+
   Future<bool> _selectBackend(
     NativePlaybackBackend? backend,
     EmbeddedPlaybackChannel channel, {
@@ -30,18 +51,28 @@ extension _EmbeddedRouting on MpvPlayerEngine {
   }) {
     final spec = _currentSpec;
     final old = _route;
-    if (_disposed || spec == null || _externalPlaybackPaused) {
+    if (_disposed || _externalPlaybackPaused) {
       return Future.value(false);
+    }
+    if (!failed && Platform.isAndroid) {
+      _preferredBackend = backend;
+    }
+    if (spec == null) {
+      return Future.value(true);
     }
     if (old?.backend == backend) {
       return old?.selected.future ?? Future.value(_mpvOwnsPlayback);
     }
     if (backend != null) {
+      final allowUnstarted =
+          Platform.isAndroid && backend == NativePlaybackBackend.exo;
       final started =
           _status == PlaybackStatus.playing || _status == PlaybackStatus.paused;
-      if (old == null && !started) return Future.value(false);
+      if (!allowUnstarted && old == null && !started) return Future.value(false);
       final source = channel
-          .input(spec, browserHeaders: playbackSettings.browserHeaders)
+          .input(spec,
+              browserHeaders: playbackSettings.browserHeaders,
+              backend: backend)
           .source;
       if (source == null) return Future.value(false);
     }
@@ -112,6 +143,7 @@ extension _EmbeddedRouting on MpvPlayerEngine {
       );
     }
     _embeddedTexture.value = null;
+    _embeddedSubtitleText.value = '';
     return _embeddedClosing;
   }
 
@@ -135,8 +167,9 @@ extension _EmbeddedRouting on MpvPlayerEngine {
     _EmbeddedRoute route,
     Future<Duration?>? closing,
     MediaPlaySpec spec,
-    EmbeddedPlaybackChannel channel,
-  ) async {
+    EmbeddedPlaybackChannel channel, {
+    bool directStart = false,
+  }) async {
     try {
       if (closing != null) {
         final last = await closing;
@@ -148,18 +181,21 @@ extension _EmbeddedRouting on MpvPlayerEngine {
         await _restoreMpv(route);
         return;
       }
-      await _player.pause();
+      if (!directStart && _nativeCreated) await _player.pause();
       if (!_owns(route)) return;
       route.sentVolume = _volume;
-      final start = route.pendingSeek ?? _position;
+      final start = route.pendingSeek ?? (spec.isLive ? Duration.zero : _position);
       route.pendingSeek = null;
+      final startPaused = directStart ? _pauseIntent : true;
+      route.sentPaused = startPaused;
       final session = await channel.open(
         backend,
         spec,
         browserHeaders: playbackSettings.browserHeaders,
         position: start,
         volume: route.sentVolume,
-        paused: true,
+        rate: _rate,
+        paused: startPaused,
         cancelled: route.cancelOpen.future,
       );
       if (!_owns(route)) {
@@ -190,6 +226,15 @@ extension _EmbeddedRouting on MpvPlayerEngine {
   }
 
   Future<void> _restoreMpv(_EmbeddedRoute route) async {
+    if (!_nativeCreated) {
+      _route = null;
+      final spec = _currentSpec;
+      _currentError = 'mpv 副内核尚未就绪';
+      _errorController.add(_currentError);
+      _updateStatus(spec == null ? PlaybackStatus.idle : PlaybackStatus.error);
+      if (!route.selected.isCompleted) route.selected.complete(false);
+      return;
+    }
     // Control calls made while closing update intent here, not the parked mpv.
     var at = _parkedPosition;
     double? appliedVolume;
@@ -262,8 +307,32 @@ extension _EmbeddedRouting on MpvPlayerEngine {
       }
       if (state.phase == EmbeddedPhase.failed ||
           !route.ready && state.phase == EmbeddedPhase.ended) {
+        if (state.error != null) {
+          _recentLogs.add('[${route.backend!.name}] ${state.error}');
+        }
         await _fallback(route);
         return;
+      }
+      if (route.backend == NativePlaybackBackend.exo) {
+        if (state.buffer != _buffer) {
+          _buffer = state.buffer;
+          _bufferController.add(_buffer);
+        }
+        if ((state.rate - _rate).abs() > 0.001) {
+          _rate = state.rate;
+          _rateController.add(_rate);
+        }
+        if (!_trackListEquals(_audioTracks, state.audioTracks)) {
+          _audioTracks = state.audioTracks;
+          _audioTracksController.add(_audioTracks);
+        }
+        if (!_trackListEquals(_subtitleTracks, state.subtitleTracks)) {
+          _subtitleTracks = state.subtitleTracks;
+          _subtitleTracksController.add(_subtitleTracks);
+        }
+        if (_embeddedSubtitleText.value != state.subtitleText) {
+          _embeddedSubtitleText.value = state.subtitleText;
+        }
       }
       final ended = state.phase == EmbeddedPhase.ended;
       if (!ended &&
@@ -396,4 +465,16 @@ extension _EmbeddedRouting on MpvPlayerEngine {
     _volumeController.add(value);
     await _embeddedCommand(_route, (s) => s.setVolume(value));
   }
+}
+
+bool _trackListEquals(List<TrackInfo> a, List<TrackInfo> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i].id != b[i].id ||
+        a[i].isSelected != b[i].isSelected ||
+        a[i].title != b[i].title) {
+      return false;
+    }
+  }
+  return true;
 }

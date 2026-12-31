@@ -122,7 +122,12 @@ class DesktopWindowFrame extends StatelessWidget {
     final contentUnderlay = !AppAppearance.of(context).isClassic && underlay;
     final frame = Scaffold(
       backgroundColor: palette.background,
-      body: ValueListenableBuilder<bool>(
+      body: SafeArea(
+        top: Theme.of(context).platform == TargetPlatform.android,
+        bottom: false,
+        left: false,
+        right: false,
+        child: ValueListenableBuilder<bool>(
         valueListenable: windowManager.isPipNotifier,
         builder: (context, pip, _) => ValueListenableBuilder<bool>(
           valueListenable: windowManager.isImmersiveNotifier,
@@ -206,6 +211,7 @@ class DesktopWindowFrame extends StatelessWidget {
               ),
             );
           },
+        ),
         ),
       ),
     );

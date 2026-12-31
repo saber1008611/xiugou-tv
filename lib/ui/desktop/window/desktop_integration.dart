@@ -19,6 +19,39 @@ abstract class DesktopIntegration {
   Future<void> dispose();
 }
 
+/// 移动端无桌面托盘 / 全局热键时的空实现。
+class NoopDesktopIntegration implements DesktopIntegration {
+  final _events = StreamController<DesktopIntegrationEvent>.broadcast();
+
+  @override
+  Stream<DesktopIntegrationEvent> get events => _events.stream;
+
+  @override
+  Future<TrayStatus> setTrayEnabled(bool enabled) async =>
+      const TrayStatus(available: false);
+
+  @override
+  Future<List<HotkeyRegistration>> configureHotkeys(
+    Map<DesktopControlAction, PlayerKeyBinding> bindings,
+  ) async => const [];
+
+  @override
+  Future<DesktopWindowState> getWindowState() async =>
+      const DesktopWindowState(visible: true, minimized: false, foreground: true);
+
+  @override
+  Future<void> showWindow({required bool activate}) async {}
+
+  @override
+  Future<void> hideWindow() async {}
+
+  @override
+  Future<void> restoreToTaskbar() async {}
+
+  @override
+  Future<void> dispose() => _events.close();
+}
+
 class TrayStatus {
   final bool available;
   final int? errorCode;

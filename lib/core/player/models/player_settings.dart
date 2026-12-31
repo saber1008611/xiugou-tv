@@ -477,9 +477,19 @@ class PlayerSettings {
         _ => '-1',
       };
 
-  /// Windows 的 HEVC 直通硬解可能显示表面底部的填充行。
-  String get mpvHwdec =>
-      Platform.isWindows && hwdec == 'auto-safe' ? 'auto-copy' : hwdec;
+  /// Windows 的 HEVC 直通硬解可能显示表面底部的填充行；
+  /// Android 上将桌面硬解值映射到 mediacodec-copy。
+  String get mpvHwdec {
+    if (Platform.isAndroid) {
+      return switch (hwdec) {
+        'no' => 'no',
+        'mediacodec' => 'mediacodec',
+        'mediacodec-copy' => 'mediacodec-copy',
+        _ => 'mediacodec-copy',
+      };
+    }
+    return Platform.isWindows && hwdec == 'auto-safe' ? 'auto-copy' : hwdec;
+  }
 
   /// 可在播放中即时生效的 mpv 属性（音量 / 倍速仅作为启动默认值，不在此列）
   Map<String, String> toMpvProperties({double? detectedDisplayFps}) => {

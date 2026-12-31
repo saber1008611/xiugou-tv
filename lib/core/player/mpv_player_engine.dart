@@ -142,6 +142,9 @@ class MpvPlayerEngine
   Future<void>? _retiringPlayer;
 
   final _embeddedTexture = ValueNotifier<EmbeddedPlaybackSession?>(null);
+  final _embeddedSubtitleText = ValueNotifier<String>('');
+  NativePlaybackBackend? _preferredBackend =
+      Platform.isAndroid ? NativePlaybackBackend.exo : null;
   _EmbeddedRoute? _route;
   Future<Duration?>? _embeddedClosing;
   Duration? _parkedPosition;
@@ -149,6 +152,8 @@ class MpvPlayerEngine
   VideoDimensions _parkedDimensions = const VideoDimensions();
 
   ValueListenable<EmbeddedPlaybackSession?> get embeddedSession => _embeddedTexture;
+  ValueListenable<String> get embeddedSubtitleText => _embeddedSubtitleText;
+  NativePlaybackBackend? get preferredBackend => _preferredBackend;
 
   Future<bool> selectPlaybackBackend(NativePlaybackBackend? backend,
       {EmbeddedPlaybackChannel channel = const EmbeddedPlaybackChannel()}) =>
@@ -611,7 +616,7 @@ class MpvPlayerEngine
       }
     } catch (_) {
       settingsApplication.initializationFailed();
-      rethrow;
+      if (!Platform.isAndroid) rethrow;
     }
   }
 
@@ -1578,6 +1583,16 @@ class MpvPlayerEngine
     }
     await _applySessionRate(spec);
     if (!_isCurrentSession(epoch)) return;
+    if (Platform.isAndroid &&
+        _preferredBackend == NativePlaybackBackend.exo) {
+      await _startEmbeddedBackend(
+        NativePlaybackBackend.exo,
+        spec,
+        const EmbeddedPlaybackChannel(),
+        sessionEpoch: epoch,
+      );
+      return;
+    }
     await _open(spec, play: !_pauseIntent, sessionEpoch: epoch);
   }
 
@@ -1611,6 +1626,18 @@ class MpvPlayerEngine
       if (!_isCurrentSession(epoch)) return;
     }
     final wasPaused = _pauseIntent;
+    if (Platform.isAndroid &&
+        _preferredBackend == NativePlaybackBackend.exo) {
+      _rate = savedRate;
+      _volume = savedVolume;
+      await _startEmbeddedBackend(
+        NativePlaybackBackend.exo,
+        spec,
+        const EmbeddedPlaybackChannel(),
+        sessionEpoch: epoch,
+      );
+      return;
+    }
     await _open(spec, play: !wasPaused, sessionEpoch: epoch);
     if (!_isCurrentSession(epoch)) return;
     await setRate(savedRate);
@@ -1786,7 +1813,7 @@ class MpvPlayerEngine
     }
     final dash = _dashMpv;
     if (dashInput == null || dash == null) {
-      await _player.stop();
+      if (_nativeCreated) await _player.stop();
     } else {
       final native = _player.platform as NativePlayer;
       native.pause(synchronized: false).ignore();
@@ -2104,11 +2131,16 @@ class MpvPlayerEngine
   }
   @override
   Future<void> setRate(double rate) async {
-    if (!_mpvOwnsPlayback) return;
     final clamped = rate.clamp(0.25, 4.0);
-    // 立刻更新缓存而不等播放器事件回传：长按松开后紧接着切集时，
-    // 起播链路要读到恢复后的倍速，不能读到回传前的临时倍率。
     _rate = clamped;
+    _rateController.add(clamped);
+    if (!_mpvOwnsPlayback) {
+      if (_route?.backend == NativePlaybackBackend.exo) {
+        await _embeddedCommand(_route, (s) => s.setRate(clamped));
+      }
+      return;
+    }
+    if (!_nativeCreated) return;
     await _player.setRate(clamped);
   }
 
@@ -2121,7 +2153,13 @@ class MpvPlayerEngine
 
   @override
   Future<void> selectAudioTrack(TrackInfo track) async {
-    if (!_mpvOwnsPlayback || track.type != TrackType.audio) return;
+    if (track.type != TrackType.audio) return;
+    if (!_mpvOwnsPlayback) {
+      if (_route?.backend == NativePlaybackBackend.exo) {
+        await _embeddedCommand(_route, (s) => s.selectAudioTrack(track.id));
+      }
+      return;
+    }
     final session = _sessionEpoch;
     final open = _openEpoch;
     final key = _currentSpec?.trackPreferenceKey;
@@ -2235,6 +2273,12 @@ class MpvPlayerEngine
     required bool persistPreference,
   }) async {
     if (track.type != TrackType.subtitle) return;
+    if (!_mpvOwnsPlayback) {
+      if (_route?.backend == NativePlaybackBackend.exo) {
+        await _embeddedCommand(_route, (s) => s.selectSubtitleTrack(track.id));
+      }
+      return;
+    }
     final choice = ++_subtitleChoice;
     final session = _sessionEpoch;
     final epoch = _openEpoch;
@@ -2462,7 +2506,13 @@ class MpvPlayerEngine
 
   @override
   Future<void> disableSubtitle() async {
-    if (!_mpvOwnsPlayback) return;
+    if (!_mpvOwnsPlayback) {
+      if (_route?.backend == NativePlaybackBackend.exo) {
+        _embeddedSubtitleText.value = '';
+        await _embeddedCommand(_route, (s) => s.disableSubtitle());
+      }
+      return;
+    }
     final choice = ++_subtitleChoice;
     final preferenceChoice = ++_trackPreferenceChoiceRevision;
     _restoredTrackTypes.add(TrackType.subtitle);
@@ -2810,7 +2860,10 @@ class MpvPlayerEngine
   @override
   Duration get duration => _duration;
   @override
-  Duration get buffer => _mpvOwnsPlayback ? _buffer : Duration.zero;
+  Duration get buffer =>
+      (_mpvOwnsPlayback || _route?.backend == NativePlaybackBackend.exo)
+          ? _buffer
+          : Duration.zero;
   @override
   List<PlaybackCacheRange> get cachedRanges => _cacheRanges;
   @override
@@ -2818,7 +2871,10 @@ class MpvPlayerEngine
   @override
   double get volume => _volume;
   @override
-  double get rate => _mpvOwnsPlayback ? _rate : 1.0;
+  double get rate =>
+      (_mpvOwnsPlayback || _route?.backend == NativePlaybackBackend.exo)
+          ? _rate
+          : 1.0;
   @override
   VideoDimensions get dimensions => _dimensions;
   @override
@@ -2851,9 +2907,15 @@ class MpvPlayerEngine
     _recentLogs.add('[Emby] $description');
   }
   @override
-  List<TrackInfo> get audioTracks => _mpvOwnsPlayback ? _audioTracks : const [];
+  List<TrackInfo> get audioTracks =>
+      (_mpvOwnsPlayback || _route?.backend == NativePlaybackBackend.exo)
+          ? _audioTracks
+          : const [];
   @override
-  List<TrackInfo> get subtitleTracks => _mpvOwnsPlayback ? _subtitleTracks : const [];
+  List<TrackInfo> get subtitleTracks =>
+      (_mpvOwnsPlayback || _route?.backend == NativePlaybackBackend.exo)
+          ? _subtitleTracks
+          : const [];
   @override
   List<TrackInfo> get videoTracks => _mpvOwnsPlayback ? _videoTracks : const [];
 
