@@ -112,6 +112,26 @@ Remove-Item -LiteralPath $bcprov
 Assert-Throws { New-StagedApplicationTree $source (Join-Path $testRoot 'missing-runtime') } 'Required package runtime missing'
 Write-Fixture $source 'companion/dist/bcprov-jdk18on-1.78.1.jar'
 
+# Both supported legal layouts must pass, and incomplete Temurin trees must fail.
+$legacy = 'runtime/jre/legal/java.base/COPYRIGHT'
+Remove-Item -LiteralPath (Join-Path $source $legacy)
+$temurin = [ordered]@{
+    'runtime/jre/NOTICE' = "Notices for Eclipse Temurin`n## Copyright"
+    'runtime/jre/legal/java.base/ADDITIONAL_LICENSE_INFO' = 'GNU Classpath Exception'
+    'runtime/jre/legal/java.base/ASSEMBLY_EXCEPTION' = 'OPENJDK ASSEMBLY EXCEPTION'
+}
+foreach ($rel in $temurin.Keys) { Write-Fixture $source $rel $temurin[$rel] }
+Assert-PackageRuntimeFiles (Get-PackageSelection $source)
+foreach ($rel in $temurin.Keys) {
+    Remove-Item -LiteralPath (Join-Path $source $rel)
+    Assert-Throws { Assert-PackageRuntimeFiles (Get-PackageSelection $source) } 'Required JRE legal notice missing'
+    Write-Fixture $source $rel 'wrong notice'
+    Assert-Throws { Assert-PackageRuntimeFiles (Get-PackageSelection $source) } 'Required JRE legal notice invalid'
+    Write-Fixture $source $rel $temurin[$rel]
+}
+foreach ($rel in $temurin.Keys) { Remove-Item -LiteralPath (Join-Path $source $rel) }
+Write-Fixture $source $legacy
+
 # Junctions require no symlink privilege and exercise the same rejection before traversal.
 $linkPath = Join-Path $source 'data/flutter_assets/linked'
 New-Item -ItemType Junction -Path $linkPath -Value (Join-Path $source 'user_data') | Out-Null

@@ -116,6 +116,12 @@ Write-Host "[*] Generating minimal JRE with modules: $Modules..." -ForegroundCol
     --output $OutputDir
 
 if ($LASTEXITCODE -ne 0) { throw "jlink failed ($LASTEXITCODE)" }
+# jlink copies module legal files, but not the distributor's top-level NOTICE.
+# Resolve against the actual selected jlink, not JAVA_HOME or another JDK.
+$vendorNotice = Join-Path (Split-Path -Parent (Split-Path -Parent $JLink)) 'NOTICE'
+if (Test-Path -LiteralPath $vendorNotice -PathType Leaf) {
+    Copy-Item -LiteralPath $vendorNotice -Destination (Join-Path $OutputDir 'NOTICE') -ErrorAction Stop
+}
 $JavaExe = Join-Path $OutputDir "bin/java.exe"
 if (Test-Path $JavaExe) {
     $SizeMB = [math]::Round(((Get-ChildItem -Path $OutputDir -Recurse | Measure-Object -Property Length -Sum).Sum / 1MB), 2)
