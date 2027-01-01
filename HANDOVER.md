@@ -124,12 +124,4 @@ $env:TMP = "D:\build_tools\tmp"
 
 ---
 
-## 5. 本机 Windows Clash 智能分流配置
 
-- **应用层**：`lib/core/net/http_client_factory.dart` 中 `kForceWindowsDirectBypassClash = false`。
-- **Clash Verge Rev 全局扩展脚本**：`C:\Users\saber\AppData\Roaming\io.github.clash-verge-rev.clash-verge-rev\profiles\Script.js`（备份于 `Script.js.before-xiugou-direct.bak`）。
-  - `xiugou_tv.exe` 与伴随 `java(w).exe`（含 `runtime/jre` 和 `D:\build_tools\jdk21`）访问 `jsdelivr.net` / `github(usercontent).com` / `GEOSITE,gfw` / `GEOSITE,category-porn` 自动走主代理组，保障「黄果短剧」「MissAV官方」等全 FongMi 格式源可用；
-  - 其余全部国内站点与视频流兜底 `DIRECT`。
-- **撤销方式**：用 `Script.js.before-xiugou-direct.bak` 覆盖还原 `Script.js`，并在 Clash Verge Rev 刷新订阅。
-
----
