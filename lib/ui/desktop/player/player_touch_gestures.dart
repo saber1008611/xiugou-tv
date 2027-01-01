@@ -1,3 +1,4 @@
+import '../widgets/media_hold.dart';
 import '../../theme/xtv_icons.dart';
 import 'dart:async';
 import 'dart:io';
@@ -377,7 +378,11 @@ class _PlayerTouchGestureLayerState extends State<PlayerTouchGestureLayer> {
         return Stack(
           fit: StackFit.expand,
           children: [
-            GestureDetector(
+            MediaHold(
+              onStart: _startSpeedBoost,
+              onEnd: (_) => _stopSpeedBoost(),
+              onCancel: _stopSpeedBoost,
+              child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTapUp: (details) => _taps.release(details, _handleSingleTap,
                   _locked ? null : widget.onToggleFullscreen),
@@ -397,10 +402,8 @@ class _PlayerTouchGestureLayerState extends State<PlayerTouchGestureLayer> {
                   setState(() => _gesture = _TouchGestureKind.none);
                 }
               },
-              onLongPressStart: _startSpeedBoost,
-              onLongPressEnd: (_) => _stopSpeedBoost(),
-              onLongPressCancel: _stopSpeedBoost,
               child: widget.child,
+              ),
             ),
             if (_gesture != _TouchGestureKind.none) _buildHud(),
             if (_speedBoosting)

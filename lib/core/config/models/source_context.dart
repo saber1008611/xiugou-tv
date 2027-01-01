@@ -9,6 +9,7 @@ class SourceContext {
   final String? baseUrl;
   final String? localPackageRoot;
   final String? spider;
+  final String danmaku;
   final List<Parse> parses;
   final List<String> flags;
   final List<FlagRule> rules;
@@ -16,7 +17,7 @@ class SourceContext {
   final Map<String, String> headers;
 
   const SourceContext({required this.identity, required this.label,
-    this.baseUrl, this.localPackageRoot, this.spider, this.parses = const [],
+    this.baseUrl, this.localPackageRoot, this.spider, this.danmaku = '', this.parses = const [],
     this.flags = const [], this.rules = const [], this.ads = const [],
     this.headers = const {}});
 

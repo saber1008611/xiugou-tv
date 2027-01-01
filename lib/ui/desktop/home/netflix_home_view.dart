@@ -1,3 +1,4 @@
+import '../widgets/media_hold.dart';
 import '../widgets/category_dock.dart';
 import '../../theme/xtv_icons.dart';
 import 'dart:async';
@@ -24,6 +25,7 @@ import '../../theme/liquid_glass.dart';
 import '../catalog/catalog_poster_tags.dart';
 import '../catalog/poster_image.dart';
 import '../catalog/vod_grid_view.dart';
+import '../catalog/cover_grid.dart';
 import '../components/curtain_panels.dart';
 import '../dialogs/history_sections.dart' show formatPlaybackTime;
 import '../library/emby_tag.dart';
@@ -74,6 +76,7 @@ class NetflixHomeView extends StatelessWidget {
     this.isLoading = false,
     this.scrollController,
     this.onScrollNotification,
+    this.onFillGrid,
     this.history = const [],
     this.configIdentity,
     this.watchArtwork,
@@ -89,7 +92,10 @@ class NetflixHomeView extends StatelessWidget {
     this.quickCategories,
     this.activeCategoryId,
     this.onSelectInPageCategory,
-    this.activeCategorySlivers,
+    this.categoryHeader,
+    this.activeItems,
+    this.loadingNextPage = false,
+    this.onBackToGallery,
     this.categoryLoading = false,
     this.onItemSearch,
     this.gridImageProviderFor,
@@ -101,13 +107,14 @@ class NetflixHomeView extends StatelessWidget {
   final bool showHistoryRail;
   final List<VodCategory>? quickCategories;
 
-  /// Null = `全部推荐` (Hero + unified vertical poster grid). Non-null = selected
-  /// category grid rendered inline inside the SAME `CustomScrollView` (zero
-  /// page rebuild; Hero stays permanently mounted above and only scrolls away
-  /// on vertical user scrolling).
+  /// Rails and both category grids share one selection and pagination model.
   final String? activeCategoryId;
   final ValueChanged<VodCategory?>? onSelectInPageCategory;
-  final List<Widget>? activeCategorySlivers;
+  final Widget? categoryHeader;
+  final List<VodItem>? activeItems;
+  final bool loadingNextPage;
+  final VoidCallback? onBackToGallery;
+  bool get _showRails => horizontalGallery && onBackToGallery == null;
   final bool categoryLoading;
   final ValueChanged<VodItem>? onItemSearch;
   final ImageProvider? Function(VodItem item)? gridImageProviderFor;
@@ -129,6 +136,7 @@ class NetflixHomeView extends StatelessWidget {
   final bool isLoading;
   final ScrollController? scrollController;
   final NotificationListenerCallback<ScrollNotification>? onScrollNotification;
+  final VoidCallback? onFillGrid;
   final List<HistoryRecord> history;
   final String? configIdentity;
 
@@ -267,9 +275,9 @@ class NetflixHomeView extends StatelessWidget {
   Widget _curtain(BuildContext context, List<VodItem> focusItems, Key scope) {
     final resumes = _continueWatching();
     final pillCategories = quickCategories ?? categories;
-    final gridItems = horizontalGallery
+    final gridItems = _showRails
         ? const <VodItem>[]
-        : _gridItemsForActiveCategory();
+        : activeItems ?? _gridItemsForActiveCategory();
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -431,6 +439,74 @@ class NetflixHomeView extends StatelessWidget {
           final cats = pillCategories;
           final effectiveActiveId =
               activeCategoryId ?? (cats.isNotEmpty ? cats.first.id : null);
+          Widget pill(int index) {
+            final cat = cats[index];
+            final selected = effectiveActiveId == cat.id;
+            return ActiveCategoryPill(
+              key: ValueKey(cat.id),
+              selected: selected,
+              child: Semantics(
+                button: true,
+                selected: selected,
+                child: Material(
+                  color: selected
+                      ? palette.accent
+                      : Colors.white.withValues(
+                          alpha: compact
+                              ? (light ? .88 : .2)
+                              : (light ? 0.78 : 0.14),
+                        ),
+                  shape: StadiumBorder(
+                    side: BorderSide(
+                      color: selected
+                          ? Colors.transparent
+                          : Colors.white.withValues(alpha: light ? 0.92 : 0.18),
+                      width: 0.85,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => selectCategory(cat),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Center(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              cat.name,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: AppType.label,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                color: selected ? Colors.white : palette.t1,
+                              ),
+                            ),
+                            if (selected && categoryLoading) ...[
+                              const SizedBox(width: 6),
+                              const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.8,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }
+
           return Padding(
             padding: compact
                 ? EdgeInsets.zero
@@ -439,89 +515,29 @@ class NetflixHomeView extends StatelessWidget {
               height: 38,
               child: Row(
                 children: [
+                  if (onBackToGallery != null)
+                    IconButton(
+                      tooltip: '返回横向画廊',
+                      icon: Icon(
+                        XtvIcons.chevronLeft,
+                        color: palette.t1,
+                        size: 20,
+                      ),
+                      onPressed: onBackToGallery,
+                    ),
                   Expanded(
-                    child: ListView.separated(
+                    child: SingleChildScrollView(
                       controller: controller,
                       padding: EdgeInsets.symmetric(
-                        horizontal: compact ? 8 : railGutter,
+                        horizontal: compact || onBackToGallery != null
+                            ? 8
+                            : railGutter,
                       ),
                       scrollDirection: Axis.horizontal,
-                      itemCount: cats.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        final cat = cats[index];
-                        final selected = effectiveActiveId == cat.id;
-                        return ActiveCategoryPill(
-                          key: ValueKey(cat.id),
-                          selected: selected,
-                          child: Semantics(
-                            button: true,
-                            selected: selected,
-                            child: Material(
-                              color: selected
-                                  ? palette.accent
-                                  : Colors.white.withValues(
-                                      alpha: compact
-                                          ? (light ? .88 : .2)
-                                          : (light ? 0.78 : 0.14),
-                                    ),
-                              shape: StadiumBorder(
-                                side: BorderSide(
-                                  color: selected
-                                      ? Colors.transparent
-                                      : Colors.white.withValues(
-                                          alpha: light ? 0.92 : 0.18,
-                                        ),
-                                  width: 0.85,
-                                ),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: InkWell(
-                                onTap: () => selectCategory(cat),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                  ),
-                                  child: Center(
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          cat.name,
-                                          maxLines: 1,
-                                          style: TextStyle(
-                                            fontSize: AppType.label,
-                                            fontWeight: selected
-                                                ? FontWeight.w700
-                                                : FontWeight.w600,
-                                            color: selected
-                                                ? Colors.white
-                                                : palette.t1,
-                                          ),
-                                        ),
-                                        if (selected && categoryLoading) ...[
-                                          const SizedBox(width: 6),
-                                          const SizedBox(
-                                            width: 14,
-                                            height: 14,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 1.8,
-                                              valueColor:
-                                                  AlwaysStoppedAnimation<Color>(
-                                                    Colors.white,
-                                                  ),
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                      child: Row(
+                        spacing: 8,
+                        children: List.generate(cats.length, pill),
+                      ),
                     ),
                   ),
                 ],
@@ -535,17 +551,23 @@ class NetflixHomeView extends StatelessWidget {
             c.id: c,
         }.values.toList(growable: false);
 
-        final defaultGrid = VodGridView(
-          items: gridItems,
-          onItemTap: onItemTap,
-          onItemSearch: onItemSearch,
-          imageProviderFor: gridImageProviderFor,
-          asSliver: true,
-        );
+        final defaultGrid = horizontalGallery && gridItems.isNotEmpty
+            ? _GalleryCategoryGrid(this, gridItems)
+            : VodGridView(
+                items: gridItems,
+                onItemTap: onItemTap,
+                onItemSearch: onItemSearch,
+                imageProviderFor: gridImageProviderFor,
+                asSliver: true,
+              );
 
-        final view = CustomScrollView(
+        final scrollView = CustomScrollView(
           key: PageStorageKey(
-            horizontalGallery ? 'gallery-rows' : 'cover-grid',
+            _showRails
+                ? 'gallery-rows'
+                : horizontalGallery
+                ? 'gallery-category'
+                : 'cover-grid',
           ),
           controller: scrollController,
           primary: false,
@@ -559,12 +581,12 @@ class NetflixHomeView extends StatelessWidget {
             // (no opaque white/dark sheet cutting the window in half!).
             if (showHistoryRail && resumes.isNotEmpty)
               SliverToBoxAdapter(child: buildResumeCapsule(resumes.first)),
-            if (!horizontalGallery && pillCategories.isNotEmpty)
+            if (!_showRails && pillCategories.isNotEmpty)
               CategoryDock(
                 builder: buildCategoryPillBar,
                 headerHeight: desktopTitleBarHeightOf(context),
               ),
-            if (horizontalGallery && galleryRows.isNotEmpty)
+            if (_showRails && galleryRows.isNotEmpty)
               SliverList.builder(
                 itemCount: galleryRows.length,
                 itemBuilder: (_, i) {
@@ -578,56 +600,65 @@ class NetflixHomeView extends StatelessWidget {
                   );
                 },
               )
-            else if (!horizontalGallery && activeCategorySlivers != null)
-              ...activeCategorySlivers!
-            else if (hero == null && gridItems.isEmpty)
-              SliverToBoxAdapter(
-                child: CurtainStatusPanel(
-                  title: error != null
-                      ? '暂时无法加载'
-                      : isLoading
-                      ? '正在加载推荐…'
-                      : '当前站源暂无推荐',
-                  message: error,
-                  loading: isLoading,
-                  icon: error != null
-                      ? XtvIcons.circleAlert
-                      : XtvIcons.clapperboard,
-                  actionLabel: error != null
-                      ? '重试'
-                      : isLoading
-                      ? null
-                      : '浏览片库',
-                  onAction: error != null ? onRetry : onBrowse,
-                ),
-              )
-            else if (gridItems.isEmpty && isLoading)
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 48),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              )
-            else
-              categoryLoading
-                  ? SliverOpacity(opacity: 0.55, sliver: defaultGrid)
-                  : defaultGrid,
-            if (!horizontalGallery &&
-                activeCategorySlivers == null &&
-                activeCategoryId != null &&
-                categoryLoadingMore.contains(activeCategoryId))
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 18),
-                  child: Center(
-                    child: SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+            else ...[
+              if (categoryHeader != null) categoryHeader!,
+              if (gridItems.isEmpty && categoryLoading)
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 48),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                )
+              else if (hero == null && gridItems.isEmpty && activeItems == null)
+                SliverToBoxAdapter(
+                  child: CurtainStatusPanel(
+                    title: error != null
+                        ? '暂时无法加载'
+                        : isLoading
+                        ? '正在加载推荐…'
+                        : '当前站源暂无推荐',
+                    message: error,
+                    loading: isLoading,
+                    icon: error != null
+                        ? XtvIcons.circleAlert
+                        : XtvIcons.clapperboard,
+                    actionLabel: error != null
+                        ? '重试'
+                        : isLoading
+                        ? null
+                        : '浏览片库',
+                    onAction: error != null ? onRetry : onBrowse,
+                  ),
+                )
+              else if (gridItems.isEmpty && isLoading)
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 48),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                )
+              else
+                categoryLoading
+                    ? SliverOpacity(opacity: 0.55, sliver: defaultGrid)
+                    : defaultGrid,
+              if (!_showRails &&
+                  (loadingNextPage ||
+                      (activeItems == null &&
+                          activeCategoryId != null &&
+                          categoryLoadingMore.contains(activeCategoryId))))
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 18),
+                    child: Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
                     ),
                   ),
                 ),
-              ),
+            ],
             SliverToBoxAdapter(
               child: SizedBox(
                 height:
@@ -637,10 +668,26 @@ class NetflixHomeView extends StatelessWidget {
             ),
           ],
         );
+        final view = NotificationListener<ScrollMetricsNotification>(
+          onNotification: (n) {
+            if (!_showRails &&
+                n.depth == 0 &&
+                n.metrics.axis == Axis.vertical &&
+                n.metrics.maxScrollExtent < 1 &&
+                gridItems.isNotEmpty &&
+                !loadingNextPage &&
+                !categoryLoading &&
+                !isLoading) {
+              onFillGrid?.call();
+            }
+            return false;
+          },
+          child: scrollView,
+        );
         return ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
           child:
-              !horizontalGallery &&
+              !_showRails &&
                   pillCategories.length > 1 &&
                   Theme.of(context).platform == TargetPlatform.android
               ? CoverCategorySwipe(

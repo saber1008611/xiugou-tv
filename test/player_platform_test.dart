@@ -1,6 +1,8 @@
+import 'package:xiugou_tv/ui/desktop/widgets/media_hold.dart';
+import 'package:xiugou_tv/ui/desktop/player/video_resolution_badge.dart';
+import 'package:xiugou_tv/core/player/models/player_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xiugou_tv/core/danmaku/anime_flow_client.dart';
 import 'package:xiugou_tv/core/danmaku/danmaku_source.dart';
 import 'package:xiugou_tv/core/player/mpv_settings_target.dart';
 import 'package:xiugou_tv/core/settings/settings_repository.dart';
@@ -8,34 +10,44 @@ import 'package:xiugou_tv/ui/desktop/player/player_taps.dart';
 import 'package:xiugou_tv/ui/desktop/settings/settings_page.dart';
 
 void main() {
-  test(
-    'AnimeFlow distinguishes a busy server and a quota limit from invalid JSON',
-    () {
-      expect(
-        () => AnimeFlowClient.unwrap('{"code":500,"data":"error"}'),
-        throwsA(
-          isA<FormatException>().having(
-            (e) => e.message,
-            'message',
-            contains('繁忙'),
-          ),
+  testWidgets('media hold respects 1500 ms and cancels when dragged', (
+    tester,
+  ) async {
+    int holds = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaHold(
+          onHold: () => holds++,
+          child: const ColoredBox(color: Colors.black),
         ),
-      );
-      expect(
-        () => AnimeFlowClient.unwrap(
-          '{"code":200,"data":{"success":false,"errorCode":429}}',
-        ),
-        throwsA(
-          isA<FormatException>().having(
-            (e) => e.message,
-            'message',
-            contains('配额'),
-          ),
-        ),
-      );
-    },
-  );
-
+      ),
+    );
+    final gesture = await tester.startGesture(const Offset(35, 35));
+    await tester.pump(const Duration(milliseconds: 1499));
+    expect(holds, 0);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(holds, 1);
+    await gesture.up();
+    final second = await tester.startGesture(const Offset(35, 35));
+    await second.moveBy(const Offset(0, 110));
+    await tester.pump(const Duration(seconds: 2));
+    await second.up();
+    expect(holds, 1);
+  });
+  testWidgets('shared resolution label ignores unknown dimensions', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: VideoResolutionBadge(VideoDimensions())),
+    );
+    expect(find.byKey(const ValueKey('player-resolution')), findsNothing);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: VideoResolutionBadge(VideoDimensions(width: 1080, height: 1920)),
+      ),
+    );
+    expect(find.text('1080 × 1920'), findsOneWidget);
+  });
   test(
     'mpv can read back shader paths with a comma, but order and length must match',
     () {
@@ -50,18 +62,9 @@ void main() {
     },
   );
 
-  test('AnimeFlow returns a wrapped object and rejects failed responses', () {
-    expect(DanmakuSource.fromJson('animeFlow'), DanmakuSource.animeFlow);
-    expect(
-      AnimeFlowClient.unwrap('{"code":200,"data":{"comments":[]}}'),
-      '{"comments":[]}',
-    );
-    expect(
-      () => AnimeFlowClient.unwrap('{"code":401,"data":{}}'),
-      throwsFormatException,
-    );
+  test('retired source migrates to automatic', () {
+    expect(DanmakuSource.fromJson('animeFlow'), DanmakuSource.automatic);
   });
-
   testWidgets(
     'single tap is immediate, nearby second tap triggers fullscreen',
     (tester) async {

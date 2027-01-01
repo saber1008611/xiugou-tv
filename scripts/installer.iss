@@ -1,4 +1,4 @@
-; Script generated for XiugouTV Windows x64 Installer
+﻿; Script generated for XiugouTV Windows x64 Installer
 #ifndef AppVersion
   #define AppVersion "1.6.0"
 #endif
@@ -14,17 +14,17 @@
 
 [Setup]
 AppId={{E88D6F21-6A2F-4E8C-B8FB-5A86FA8F0C42}}
-AppName=XiugouTV
+AppName=修狗TV
 AppVersion={#AppVersion}
 ; 安装包自身的版本资源（FileVersion / ProductVersion），发布门禁据此核对版本号。
 VersionInfoVersion={#AppVersion}
 VersionInfoProductVersion={#AppVersion}
 AppPublisher=XiugouTV Project
-AppPublisherURL=https://github.com/qfw66/xiugou-tv
-AppSupportURL=https://github.com/qfw66/xiugou-tv
-AppUpdatesURL=https://github.com/qfw66/xiugou-tv
+AppPublisherURL=https://github.com/saber1008611/xiugou-tv
+AppSupportURL=https://github.com/saber1008611/xiugou-tv
+AppUpdatesURL=https://github.com/saber1008611/xiugou-tv
 DefaultDirName={autopf}\XiugouTV
-DefaultGroupName=XiugouTV
+DefaultGroupName=修狗TV
 DisableProgramGroupPage=yes
 DisableDirPage=no
 ; 默认仍按管理员装到 Program Files；仅允许命令行 /CURRENTUSER 免提权安装，
@@ -57,9 +57,9 @@ Name: "{app}\user_data"; Permissions: users-modify
 #include PackageFilesInclude
 
 [Icons]
-Name: "{group}\XiugouTV"; Filename: "{app}\xiugou_tv.exe"
-Name: "{group}\{cm:UninstallProgram,XiugouTV}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\XiugouTV"; Filename: "{app}\xiugou_tv.exe"; Tasks: desktopicon
+Name: "{group}\修狗TV"; Filename: "{app}\xiugou_tv.exe"
+Name: "{group}\{cm:UninstallProgram,修狗TV}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\修狗TV"; Filename: "{app}\xiugou_tv.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\xiugou_tv.exe"; Description: "{cm:LaunchProgram,XiugouTV}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\xiugou_tv.exe"; Description: "{cm:LaunchProgram,修狗TV}"; Flags: nowait postinstall skipifsilent

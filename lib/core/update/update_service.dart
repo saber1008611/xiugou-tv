@@ -7,13 +7,13 @@ import 'update_manifest.dart';
 import 'update_mirrors.dart';
 import 'update_preferences.dart';
 
-/// 官方更新源（XTV 独立仓库，Releases API 无需鉴权）。
+/// 官方更新源（修狗TV 独立仓库，Releases API 无需鉴权）。
 const String officialUpdateSourceUrl =
-    'https://api.github.com/repos/saber1008611/xtv/releases/latest';
+    'https://api.github.com/repos/saber1008611/xiugou-tv/releases/latest';
 
 /// 发布页（无安装版资产 / 便携版时引导用户手动下载）。
 const String releasePageUrl =
-    'https://github.com/saber1008611/xtv/releases/latest';
+    'https://github.com/saber1008611/xiugou-tv/releases/latest';
 
 enum UpdateCheckStatus {
   upToDate,

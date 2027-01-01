@@ -123,7 +123,7 @@ String buildPlaybackDiagnosticText({
     rawHeaders: spec?.headers,
   );
 
-  final buffer = StringBuffer('[XTV] 播放诊断信息')..writeln();
+  final buffer = StringBuffer('[修狗TV] 播放诊断信息')..writeln();
   buffer.writeln('时间: ${(now ?? DateTime.now()).toIso8601String()}');
   final title = spec?.title;
   if (title != null && title.isNotEmpty) {

@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../player/flow_controls.dart';
 import '../player/player_taps.dart';
+import '../player/video_resolution_badge.dart';
 import '../player/danmaku_layer.dart';
 import '../../../core/danmaku/danmaku_controller.dart';
 import '../../../core/danmaku/danmaku_settings.dart';
@@ -38,6 +39,7 @@ class DetailInlinePlayer extends StatefulWidget {
     this.onNext,
     this.onFullscreen,
     this.onBack,
+    this.showResolution = false,
     this.danmaku,
     this.danmakuSettings = DanmakuSettings.defaults,
     this.onToggleDanmaku,
@@ -47,6 +49,7 @@ class DetailInlinePlayer extends StatefulWidget {
   });
 
   final MpvPlayerEngine engine;
+  final bool showResolution;
   final MediaPlaySpec? activeSpec;
   final PlaybackIntent? prepareIntent;
   final bool attachVideoSurface;
@@ -388,6 +391,14 @@ class _DetailInlinePlayerState extends State<DetailInlinePlayer> {
                         ),
                       ),
                     ),
+                  ),
+
+                if (showVideo && widget.showResolution && intent == null &&
+                    _status != PlaybackStatus.error)
+                  Positioned(
+                    left: 12,
+                    top: controlsVisible ? 54 : 12,
+                    child: IgnorePointer(child: VideoResolutionBadge(_dimensions)),
                   ),
 
                 // Frosted top & bottom interactive controls overlay.

@@ -18,9 +18,6 @@ import 'package:flutter/foundation.dart';
 abstract final class AppEnv {
   // String.fromEnvironment 的键必须是常量，所以每个键单独写一行。
   static const Map<String, String> _compiled = {
-    'ANIME_FLOW_APP_ID': String.fromEnvironment('ANIME_FLOW_APP_ID'),
-    'ANIME_FLOW_SECRET': String.fromEnvironment('ANIME_FLOW_SECRET'),
-    'ANIME_FLOW_VERSION': String.fromEnvironment('ANIME_FLOW_VERSION'),
     'XIUGOU_TMDB_API_KEY': String.fromEnvironment('XIUGOU_TMDB_API_KEY'),
     'XIUGOU_TMDB_PUBLIC_API_KEY_ONE':
         String.fromEnvironment('XIUGOU_TMDB_PUBLIC_API_KEY_ONE'),

@@ -86,6 +86,8 @@ class AppearancePreferences {
   final AppThemeMode themeMode;
 
   final bool horizontalGallery;
+  /// Null tracks the available grid width across rotation and window resizes.
+  final int? coverColumns;
   final bool embyContinueExpanded;
   final MdblistPreferences mdblist;
   final TmdbPreferences tmdb;
@@ -103,6 +105,7 @@ class AppearancePreferences {
     this.wallpaperFileName,
     this.themeMode = AppThemeMode.system,
     this.horizontalGallery = false,
+    this.coverColumns,
     this.embyContinueExpanded = false,
     this.tmdb = const TmdbPreferences(),
     this.mdblist = const MdblistPreferences(),
@@ -127,6 +130,7 @@ class AppearancePreferences {
         mdblist: mdblist,
         themeMode: themeMode,
         horizontalGallery: horizontalGallery,
+        coverColumns: coverColumns,
         embyContinueExpanded: embyContinueExpanded,
         themeSelection: themeSelection,
         customTheme: customTheme,
@@ -143,6 +147,7 @@ class AppearancePreferences {
         tmdb: tmdb,
         mdblist: mdblist,
         horizontalGallery: horizontalGallery,
+        coverColumns: coverColumns,
         embyContinueExpanded: embyContinueExpanded,
         themeSelection: themeSelection,
         customTheme: customTheme,
@@ -157,6 +162,24 @@ class AppearancePreferences {
         wallpaperFileName: wallpaperFileName,
         themeMode: themeMode,
         horizontalGallery: value,
+        coverColumns: coverColumns,
+        embyContinueExpanded: embyContinueExpanded,
+        tmdb: tmdb,
+        mdblist: mdblist,
+        themeSelection: themeSelection,
+        customTheme: customTheme,
+        navBarAlignment: navBarAlignment,
+        glassEffectMode: glassEffectMode,
+        damagedThemeFields: damagedThemeFields,
+        themeWarning: themeWarning,
+      );
+
+  AppearancePreferences withCoverColumns(int? value) =>
+      AppearancePreferences(
+        wallpaperFileName: wallpaperFileName,
+        themeMode: themeMode,
+        horizontalGallery: horizontalGallery,
+        coverColumns: value,
         embyContinueExpanded: embyContinueExpanded,
         tmdb: tmdb,
         mdblist: mdblist,
@@ -173,6 +196,7 @@ class AppearancePreferences {
         wallpaperFileName: wallpaperFileName,
         themeMode: themeMode,
         horizontalGallery: horizontalGallery,
+        coverColumns: coverColumns,
         embyContinueExpanded: value,
         tmdb: tmdb,
         mdblist: mdblist,
@@ -189,6 +213,7 @@ class AppearancePreferences {
         wallpaperFileName: wallpaperFileName,
         themeMode: themeMode,
         horizontalGallery: horizontalGallery,
+        coverColumns: coverColumns,
         embyContinueExpanded: embyContinueExpanded,
         tmdb: value,
         mdblist: mdblist,
@@ -204,6 +229,7 @@ class AppearancePreferences {
         wallpaperFileName: wallpaperFileName,
         themeMode: themeMode,
         horizontalGallery: horizontalGallery,
+        coverColumns: coverColumns,
         embyContinueExpanded: embyContinueExpanded,
         tmdb: tmdb,
         mdblist: value,
@@ -220,6 +246,7 @@ class AppearancePreferences {
         wallpaperFileName: wallpaperFileName,
         themeMode: themeMode,
         horizontalGallery: horizontalGallery,
+        coverColumns: coverColumns,
         embyContinueExpanded: embyContinueExpanded,
         tmdb: tmdb,
         mdblist: mdblist,
@@ -236,6 +263,7 @@ class AppearancePreferences {
         wallpaperFileName: wallpaperFileName,
         themeMode: themeMode,
         horizontalGallery: horizontalGallery,
+        coverColumns: coverColumns,
         embyContinueExpanded: embyContinueExpanded,
         tmdb: tmdb,
         mdblist: mdblist,
@@ -255,6 +283,7 @@ class AppearancePreferences {
     wallpaperFileName: wallpaperFileName,
     themeMode: themeMode,
     horizontalGallery: horizontalGallery,
+    coverColumns: coverColumns,
     embyContinueExpanded: embyContinueExpanded,
     tmdb: tmdb,
     mdblist: mdblist,
@@ -270,6 +299,7 @@ class AppearancePreferences {
         wallpaperFileName: wallpaperFileName,
         themeMode: themeMode,
         horizontalGallery: horizontalGallery,
+        coverColumns: coverColumns,
         embyContinueExpanded: embyContinueExpanded,
         tmdb: tmdb,
         mdblist: mdblist,
@@ -300,6 +330,9 @@ class AppearancePreferences {
     }
 
     final horizontalGallery = json['horizontalGallery'] == true;
+    final rawColumns = json['coverColumns'];
+    final coverColumns = rawColumns is int && rawColumns >= 2 && rawColumns <= 10
+        ? rawColumns : null;
     final rawEmbyContinueExpanded = json['embyContinueExpanded'];
     if (rawEmbyContinueExpanded != null && rawEmbyContinueExpanded is! bool) {
       throw const FormatException('外观偏好格式无效');
@@ -358,6 +391,7 @@ class AppearancePreferences {
       wallpaperFileName: name.isEmpty ? null : name,
       themeMode: themeMode,
       horizontalGallery: horizontalGallery,
+      coverColumns: coverColumns,
       embyContinueExpanded: embyContinueExpanded,
       tmdb: TmdbPreferences.fromJson(json['tmdb']),
       mdblist: MdblistPreferences.fromJson(json['mdblist']),
@@ -375,6 +409,7 @@ class AppearancePreferences {
     'wallpaperFileName': wallpaperFileName,
     'themeMode': themeMode.name,
     if (horizontalGallery) 'horizontalGallery': true,
+    if (coverColumns != null) 'coverColumns': coverColumns,
     if (embyContinueExpanded) 'embyContinueExpanded': true,
     if (navBarAlignment != NavBarAlignment.center)
       'navBarAlignment': navBarAlignment.name,
@@ -397,6 +432,7 @@ class AppearancePreferences {
       other.wallpaperFileName == wallpaperFileName &&
       other.themeMode == themeMode &&
       other.horizontalGallery == horizontalGallery &&
+      other.coverColumns == coverColumns &&
       other.embyContinueExpanded == embyContinueExpanded &&
       other.themeSelection == themeSelection &&
       other.customTheme == customTheme &&
@@ -412,6 +448,7 @@ class AppearancePreferences {
     wallpaperFileName,
     themeMode,
     horizontalGallery,
+    coverColumns,
     embyContinueExpanded,
     themeSelection,
     customTheme,

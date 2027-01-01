@@ -1,3 +1,4 @@
+import '../widgets/media_hold.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -296,7 +297,7 @@ class _PlayerShortcutScopeState extends State<PlayerShortcutScope> {
 /// Short press seeks, hold temporarily changes rate. The host cancels on focus
 /// loss and preference changes; the primary seek-forward binding owns the gesture.
 class HoldToSpeedGesture {
-  static const Duration defaultHoldThreshold = Duration(milliseconds: 400);
+  static const Duration defaultHoldThreshold = mediaHoldDuration;
 
   final Duration holdThreshold;
   final VoidCallback onTap;

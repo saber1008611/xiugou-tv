@@ -140,6 +140,7 @@ import 'ui/desktop/catalog/search_site_groups.dart';
 import 'ui/desktop/dialogs/depot_selection_dialog.dart';
 import 'ui/desktop/catalog/curtain_catalog_page.dart';
 import 'ui/desktop/catalog/vod_grid_view.dart';
+import 'ui/desktop/catalog/cover_grid.dart';
 import 'ui/desktop/library/curtain_library_page.dart';
 import 'ui/desktop/library/history_resume_dialog.dart';
 import 'ui/desktop/library/watch_artwork.dart';
@@ -451,9 +452,7 @@ final cloudDriveRepositoryProvider = Provider<CloudDriveRepository>((ref) {
   final manager = CompanionProcessManager();
   late final CloudDriveRepository repo;
   repo = CloudDriveRepository(
-    onSyncCompanion: (_) async {
-      await manager.synchronizeCloudAccounts();
-    },
+    onSyncCompanion: (_) => manager.synchronizeCloudAccounts(),
   );
   Future<Map<String, dynamic>> readAccounts() async {
     await repo.ensureLoaded();
@@ -952,12 +951,14 @@ final danmakuControllerProvider = Provider<DanmakuController>((ref) {
   final source = resolveDanmakuSource(initial.source);
   final controller = DanmakuController(
     source: source,
+    disabled: initial.disabledSources,
     // 自定义接口地址 / 协议是用户设置（不是构建配置）：填了就能用，改了就换客户端重拉。
     customApiUrl: initial.customApiUrl,
     customProtocol: initial.customApiProtocol,
     cache: DanmakuCache(p.join(DataDirectoryManager.currentPath, 'danmaku')),
   );
   final subscription = settings.playerSettingsStream.listen((next) {
+    unawaited(controller.updateDisabled(next.danmaku.disabledSources));
     unawaited(controller.updateCustomInterface(
       next.danmaku.customApiUrl,
       protocol: next.danmaku.customApiProtocol,
@@ -4135,7 +4136,10 @@ Future<void> _handleResetPlayerData(
 class _DanmakuSessionSync extends StatefulWidget {
   final bool active;
   final MediaPlaySpec? direct;
+  final String siteApi, siteTracks;
   const _DanmakuSessionSync({
+    required this.siteApi,
+    required this.siteTracks,
     this.direct,
     this.active = true,
     required this.session,
@@ -4178,6 +4182,7 @@ class _DanmakuSessionSyncState extends State<_DanmakuSessionSync> {
   void didUpdateWidget(_DanmakuSessionSync old) {
     super.didUpdateWidget(old);
     if (old.active != widget.active || old.enabled != widget.enabled ||
+        old.siteApi != widget.siteApi || old.siteTracks != widget.siteTracks ||
         old.direct?.url != widget.direct?.url ||
         !identical(old.controller, widget.controller) ||
         _identityOf(old.session) != _identityOf(widget.session)) {
@@ -4188,6 +4193,8 @@ class _DanmakuSessionSyncState extends State<_DanmakuSessionSync> {
   void _sync() {
     if (!widget.active) return;
     final session = widget.session;
+    widget.controller.setSiteTracks(session?.site == null ? '' :
+        session?.site?.sourceContext?.danmaku ?? widget.siteApi, widget.siteTracks);
     if (widget.enabled && session == null && widget.direct != null) {
       widget.controller.beginManualSession();
       return;
@@ -4717,6 +4724,14 @@ class XiugouTvApp extends ConsumerWidget {
     final windowMgr = ref.watch(windowManagerProvider);
     final currentSite = ref.watch(currentSiteProvider);
     final activeSiteName = currentSite?.name;
+    final configSites = ref.watch(vodConfigProvider).sites;
+    final siteSettings = configSites.where((site) =>
+        site.api == 'csp_FishConfig' ||
+        (site.api == 'csp_Config' && RegExp('配置|设置|設定').hasMatch(site.name)))
+        .toList();
+    final settingsSite = siteSettings.where((s) =>
+        s.sourceContext?.identity == currentSite?.sourceContext?.identity &&
+        s.jar == currentSite?.jar).firstOrNull ?? siteSettings.firstOrNull;
     final iconRepository = ref.watch(configRepositoryProvider);
     final iconIdentity = currentSite == null
         ? null
@@ -4782,7 +4797,7 @@ class XiugouTvApp extends ConsumerWidget {
 
     return MaterialApp(
       navigatorKey: desktopCloseNavigatorKey,
-      title: 'XTV',
+      title: '修狗TV',
       debugShowCheckedModeBanner: false,
       themeAnimationDuration: Duration.zero,
       theme: buildAppTheme(
@@ -4804,7 +4819,24 @@ class XiugouTvApp extends ConsumerWidget {
         final observer = ref.watch(_dialogObserverProvider);
         final shell = Stack(
           children: [
-            CoverActivity(child: child ?? const SizedBox.shrink()),
+            Consumer(builder: (_, viewRef, _) {
+              final preferences = viewRef.watch(appearancePreferencesProvider).valueOrNull ??
+                  viewRef.read(settingsRepositoryProvider).appearancePreferences;
+              return CoverGridScope(
+                columns: preferences.coverColumns,
+                onChanged: (columns) async {
+                  final repo = viewRef.read(settingsRepositoryProvider);
+                  try {
+                    await repo.updateAppearancePreferences(
+                      repo.appearancePreferences.withCoverColumns(columns),
+                    );
+                  } catch (_) {
+                    showAppMessage('封面数量保存失败', type: AppMessageType.error);
+                  }
+                },
+                child: CoverActivity(child: child ?? const SizedBox.shrink()),
+              );
+            }),
             if (Platform.isWindows) const _DesktopPlaybackControlsHost(),
             const _LiveSourceWatcher(),
             const BrowserVerificationHost(),
@@ -4933,7 +4965,8 @@ class XiugouTvApp extends ConsumerWidget {
                       searchBridge.onDetailBack!();
                     } else if (windowMgr.isFullScreenNotifier.value) {
                       unawaited(windowMgr.toggleFullScreen());
-                    } else if (searchBridge.destination == CurtainDestination.catalog) {
+                    } else if (searchBridge.destination == CurtainDestination.catalog ||
+                        searchBridge.destination == CurtainDestination.home) {
                       ref.read(_catalogBackToGalleryProvider)?.call();
                     }
                   },
@@ -4964,8 +4997,8 @@ class XiugouTvApp extends ConsumerWidget {
                       return;
                     }
                     final backToGallery = ref.read(_catalogBackToGalleryProvider);
-                    if (searchBridge.destination == CurtainDestination.catalog &&
-                        backToGallery != null) {
+                    if ((searchBridge.destination == CurtainDestination.catalog ||
+                        searchBridge.destination == CurtainDestination.home) && backToGallery != null) {
                       backToGallery();
                       return;
                     }
@@ -5100,6 +5133,11 @@ class XiugouTvApp extends ConsumerWidget {
                                 ref.read(siteApiProvider).companionSpiderApi,
                             cloudDriveRepository:
                                 ref.read(cloudDriveRepositoryProvider),
+                            onOpenSiteSettings: settingsSite == null ? null : () {
+                              _closeSettingsPage(ref);
+                              ref.read(configRepositoryProvider).selectSite(settingsSite);
+                              searchBridge.onNavigate?.call(CurtainDestination.catalog);
+                            },
                             liveRepository: ref.read(liveRepositoryProvider),
                             hasWindowBack: true,
                             playerSettingsApplication:
@@ -5184,6 +5222,8 @@ class XiugouTvApp extends ConsumerWidget {
                                             autoPipMode,
                                             shortcuts) =>
                                         _DanmakuSessionSync(
+                                        siteApi: ref.read(configRepositoryProvider).currentVodConfig.danmaku,
+                                        siteTracks: activePlaySpec?.vodDanmaku ?? '',
                                         session:
                                             livePage ? null : activeSession,
                                           direct: !livePage && activeSession == null
@@ -5964,6 +6004,53 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
   bool _detailArtwork = true;
   final _detailArtworkSample = ValueNotifier<ArtworkTitleBarSample?>(null);
   bool _catalogGalleryOpen = true;
+  bool _catalogGalleryGrid = false;
+  bool _homeGalleryGrid = false;
+  bool get _inGalleryGrid =>
+      _heroGalleryActive && ref.read(_galleryModeProvider) &&
+      (_home ? _homeGalleryGrid : _catalogGalleryGrid);
+
+  void _openGalleryCategory(VodCategory category, ValueChanged<VodCategory?> select) {
+    final home = _home;
+    setState(() {
+      if (home) {
+        _homeGalleryGrid = true;
+        _homeLastNonEmptyItems = const [];
+      } else {
+        _catalogGalleryGrid = true;
+        _catalogLastNonEmptyItems = const [];
+      }
+    });
+    select(category);
+    // Keep the hero available by scrolling up, and land at the category strip.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || home != _home || !_inGalleryGrid) return;
+      final scroll = home ? _homeScroll : _catalogGalleryScroll;
+      if (scroll.positions.length != 1) return;
+      final top = NetflixHomeView.heroExtentOf(context) - desktopTitleBarHeightOf(context);
+      scroll.jumpTo(top.clamp(0.0, scroll.position.maxScrollExtent));
+    });
+  }
+
+  void _backToRails() {
+    if (!mounted || !_inGalleryGrid) return;
+    setState(() {
+      if (_home) {
+        _homeGalleryGrid = false;
+      } else {
+        _catalogGalleryGrid = false;
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_heroGalleryActive) return;
+      final scroll = _home ? _homeScroll : _catalogGalleryScroll;
+      if (scroll.positions.length == 1) {
+        _schedulePastHeroUpdate(scroll.offset >=
+            NetflixHomeView.heroExtentOf(context) - desktopTitleBarHeightOf(context));
+      }
+    });
+  }
+
   VodCategory? _catalogActiveCategory;
   final Map<String, List<VodItem>> _catalogInPageItems = {};
   List<VodItem> _catalogLastNonEmptyItems = const [];
@@ -6408,6 +6495,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         _folderRoot = null;
         _searchNotice = null;
         _catalogGalleryOpen = true;
+        _catalogGalleryGrid = false;
         _catalogActiveCategory = null;
         _catalogInPageItems.clear();
         _catalogLastNonEmptyItems = const [];
@@ -6699,18 +6787,21 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         onDetailBack: _cinematicPage == null ? null : _leaveCatalogDetail,
       );
       ref.read(_catalogBackToGalleryProvider.notifier).state =
-          emby == null &&
+          _inGalleryGrid && !_libraryOpen && !_liveNavigationActive
+          ? _backToRails
+          : emby == null &&
                   !_home &&
                   !_homeCollectionOpen &&
                   !_libraryOpen &&
                   !_liveNavigationActive &&
                   !_isSearching &&
-                  (!_catalogGalleryOpen || _catalogActiveCategory != null)
+                  (!_catalogGalleryOpen || (_catalogActiveCategory != null && !ref.read(_galleryModeProvider)))
               ? () {
                   final wasGalleryOpen = _catalogGalleryOpen;
                   setState(() {
                     if (!wasGalleryOpen) _pastHero = false;
                     _catalogGalleryOpen = true;
+                    _catalogGalleryGrid = false;
                     _catalogActiveCategory = null;
                   });
                   _syncSearchBridge();
@@ -6812,6 +6903,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       _homeFeedRequest = request;
       _homeFeedError = null;
       if (changed) {
+        _homeGalleryGrid = false;
         _homeActiveCategory = null;
         _homeLastNonEmptyItems = const [];
         _homeFeedReady = false;
@@ -6937,6 +7029,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       _catalogFeedRequest = request;
       _catalogFeedError = null;
       if (changed) {
+        _catalogGalleryGrid = false;
         _catalogActiveCategory = null;
         _catalogInPageItems.clear();
         _catalogLastNonEmptyItems = const [];
@@ -7442,7 +7535,32 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
   }
 
   /// 网格滚动到接近底部时续页；通知从内部 GridView 冒泡上来。
-  /// 首页只更新标题栏的背景状态；续页只发生在片库。
+  void _loadGridPage() {
+    if (!mounted || !_heroGalleryActive ||
+        (ref.read(_galleryModeProvider) && !_inGalleryGrid)) {
+      return;
+    }
+    if (_home) {
+      final targetCat = _homeActiveCategory ??
+          (_homepageCatalog?.categories ?? _siteHomeFeed.categories)
+              .firstOrNull;
+      if (targetCat != null) {
+        unawaited(_loadMoreHomeCategory(targetCat));
+      }
+    } else if (_catalogGallery) {
+      if (_catalogActiveCategory != null) {
+        unawaited(_isDoubanHome ? _loadMoreDouban() : _loadMoreCategory());
+      } else {
+        final firstCat =
+            (_catalogHomeResult?.categories ?? _catalogFeed.categories)
+                .firstOrNull;
+        if (firstCat != null) {
+          unawaited(_loadMoreCatalogCategory(firstCat));
+        }
+      }
+    }
+  }
+
   bool _onGridScroll(ScrollNotification notification) {
     if (notification.metrics.axis != Axis.vertical) return false;
     if (_heroGalleryActive) {
@@ -7453,26 +7571,9 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
             height - desktopTitleBarHeightOf(context);
         _schedulePastHeroUpdate(past);
       }
-      if (!_isSearching && !ref.read(_galleryModeProvider) && notification.metrics.extentAfter < 600) {
-        if (_home) {
-          final targetCat = _homeActiveCategory ??
-              (_homepageCatalog?.categories ?? _siteHomeFeed.categories)
-                  .firstOrNull;
-          if (targetCat != null) {
-            unawaited(_loadMoreHomeCategory(targetCat));
-          }
-        } else if (_catalogGallery) {
-          if (_catalogActiveCategory != null) {
-            unawaited(_isDoubanHome ? _loadMoreDouban() : _loadMoreCategory());
-          } else {
-            final firstCat =
-                (_catalogHomeResult?.categories ?? _catalogFeed.categories)
-                    .firstOrNull;
-            if (firstCat != null) {
-              unawaited(_loadMoreCatalogCategory(firstCat));
-            }
-          }
-        }
+      if (!_isSearching && (!ref.read(_galleryModeProvider) || _inGalleryGrid) &&
+          notification.metrics.extentAfter < 600) {
+        _loadGridPage();
       }
       return false;
     }
@@ -8896,6 +8997,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
                 final enabled = available && (override ?? prefs.danmakuEnabled);
                 final player = DetailInlinePlayer(
                   engine: engine,
+                  showResolution: prefs.showResolution,
                   onBack: _leaveCatalogDetail,
                   danmaku: enabled && attachSurface && matchingSession ? controller : null,
                   danmakuSettings: prefs.danmaku,
@@ -8937,6 +9039,8 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
                   onDimensionsChanged: onDimensionsChanged,
                 );
                 return _DanmakuSessionSync(
+                  siteApi: playerRef.read(configRepositoryProvider).currentVodConfig.danmaku,
+                  siteTracks: spec?.vodDanmaku ?? '',
                   active: attachSurface,
                   session: matchingSession ? session : null, enabled: enabled,
                   controller: controller, child: player,
@@ -9669,6 +9773,12 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         setState(() => _filterBarExpandedOverride = null);
       }
     });
+    ref.listen<bool>(_galleryModeProvider, (_, _) {
+      setState(() {
+        _homeGalleryGrid = false;
+        _catalogGalleryGrid = false;
+      });
+    });
     ref.listen<AsyncValue<AppearancePreferences>>(appearancePreferencesProvider,
         (previous, next) {
       final before = previous?.valueOrNull?.embyContinueExpanded;
@@ -9809,7 +9919,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
           activeHomeItems.isEmpty &&
           (_homeRowRequests.containsKey(activeHomeCat.id) ||
               _homeFeedRequest != null);
-      final homeDisplayItems = activeHomeItems.isNotEmpty
+      final homeDisplayItems = !homeCatLoading || activeHomeItems.isNotEmpty
           ? activeHomeItems
           : _homeLastNonEmptyItems;
       final homeGridImageFor = douban
@@ -9843,51 +9953,9 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         activeCategoryId: activeHomeCat?.id,
         categoryLoading: homeCatLoading,
         onSelectInPageCategory: selectHomeCategory,
-        activeCategorySlivers: activeHomeCat == null
-            ? null
-            : [
-                if (activeHomeItems.isEmpty &&
-                    _homeLastNonEmptyItems.isEmpty &&
-                    homeCatLoading)
-                  const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 48),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  )
-                else if (homeCatLoading && _homeLastNonEmptyItems.isNotEmpty)
-                  SliverOpacity(
-                    opacity: 0.55,
-                    sliver: VodGridView(
-                      items: homeDisplayItems,
-                      onItemTap: _onItemClicked,
-                      onItemSearch: _searchCatalogItem,
-                      imageProviderFor: homeGridImageFor,
-                      asSliver: true,
-                    ),
-                  )
-                else
-                  VodGridView(
-                    items: activeHomeItems,
-                    onItemTap: _onItemClicked,
-                    onItemSearch: _searchCatalogItem,
-                    imageProviderFor: homeGridImageFor,
-                    asSliver: true,
-                  ),
-                if (feed.pagination[activeHomeCat.id]?.loadingMore == true)
-                  const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 18),
-                      child: Center(
-                        child: SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+        onBackToGallery: _homeGalleryGrid ? _backToRails : null,
+        activeItems: activeHomeCat == null ? null : homeDisplayItems,
+        loadingNextPage: feed.pagination[activeHomeCat?.id]?.loadingMore == true,
         categoryHasMore: {
           for (final entry in feed.pagination.entries)
             entry.key: entry.value.hasMore,
@@ -9910,13 +9978,14 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         onItemTap: _onItemClicked,
         onItemSearch: _searchCatalogItem,
         gridImageProviderFor: homeGridImageFor,
-        onCategoryTap: selectHomeCategory,
+        onCategoryTap: (cat) => _openGalleryCategory(cat, selectHomeCategory),
         stillUrlsFor: (item) => _homepageStills(item, douban, tmdbPrefs),
         stillScope: tmdbPrefs,
         synopsisFor: douban ? (item) => ref.read(doubanRepositoryProvider).introFor(item.id) : null,
         imageProviderFor: douban ? _doubanPosterFor : null,
         scrollController: _homeScroll,
         onScrollNotification: _onGridScroll,
+        onFillGrid: _loadGridPage,
       );
       return KeyedSubtree(
         key: const ValueKey('main-catalog-content'),
@@ -9963,6 +10032,30 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       final catalogCats = _catalogHomeResult?.categories.isNotEmpty == true
           ? _catalogHomeResult!.categories : feed.categories;
       final effectiveCatalogCat = activeCat ?? catalogCats.firstOrNull;
+      void selectCatalogCategory(VodCategory? cat) {
+        final target = cat ?? catalogCats.firstOrNull;
+        if (target == null) return;
+        if (activeCat?.id == target.id) return;
+        final cached = _catalogInPageItems[target.id] ?? feed.rows[target.id];
+        setState(() {
+          _catalogActiveCategory = target;
+          _selectedCategory = target;
+          _categories = [
+            if (target.id.isEmpty) target,
+            ...catalogCats.where((c) => c.id.isNotEmpty),
+          ];
+          _siteFilters = _catalogHomeResult?.filters ?? const {};
+          _items = cached ?? const [];
+        });
+        unawaited(
+          loadSiteData(
+            category: target,
+            preserveCategories: true,
+            visibleFeed: feed,
+          ),
+        );
+      }
+
       final gallery = NetflixHomeView(
         key: PageStorageKey('catalog-gallery:${_catalogGalleryIdentity ?? site.key}'),
         horizontalGallery: ref.watch(_galleryModeProvider),
@@ -9974,83 +10067,21 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         categoryLoading: catalogCatLoading,
         onItemSearch: _searchCatalogItem,
         gridImageProviderFor: catalogGridImageFor,
-        onSelectInPageCategory: (cat) {
-          final target = cat ?? catalogCats.firstOrNull;
-          if (target == null) return;
-          if (activeCat?.id == target.id) return;
-          final cached = _catalogInPageItems[target.id] ?? feed.rows[target.id];
-          setState(() {
-            _catalogActiveCategory = target;
-            _selectedCategory = target;
-            _categories = [
-              if (target.id.isEmpty) target,
-              ...catalogCats.where((c) => c.id.isNotEmpty),
-            ];
-            _siteFilters = _catalogHomeResult?.filters ?? const {};
-            if (cached != null) _items = cached;
-          });
-          unawaited(
-            loadSiteData(
-              category: target,
-              preserveCategories: true,
-              visibleFeed: feed,
+        onSelectInPageCategory: selectCatalogCategory,
+        onBackToGallery: _catalogGalleryGrid ? _backToRails : null,
+        activeItems: activeCat == null ? null
+            : catalogCatLoading ? _catalogLastNonEmptyItems : activeItems,
+        loadingNextPage: _doubanLoadingMore || _categoryLoadingMore,
+        categoryHeader: activeFilters.isEmpty ? null : SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+            child: CategoryFilterBar(
+              filters: activeFilters,
+              selection: activeFilterSelection,
+              onChanged: _onFilterChanged,
             ),
-          );
-        },
-        activeCategorySlivers: activeCat == null
-            ? null
-            : [
-                if (activeFilters.isNotEmpty)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-                      child: CategoryFilterBar(
-                        filters: activeFilters,
-                        selection: activeFilterSelection,
-                        onChanged: _onFilterChanged,
-                      ),
-                    ),
-                  ),
-                if (catalogCatLoading && _catalogLastNonEmptyItems.isEmpty)
-                  const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 48),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  )
-                else if (catalogCatLoading && _catalogLastNonEmptyItems.isNotEmpty)
-                  SliverOpacity(
-                    opacity: 0.55,
-                    sliver: VodGridView(
-                      items: _catalogLastNonEmptyItems,
-                      onItemTap: _onItemClicked,
-                      onItemSearch: _searchCatalogItem,
-                      imageProviderFor: catalogGridImageFor,
-                      asSliver: true,
-                    ),
-                  )
-                else
-                  VodGridView(
-                    items: activeItems,
-                    onItemTap: _onItemClicked,
-                    onItemSearch: _searchCatalogItem,
-                    imageProviderFor: catalogGridImageFor,
-                    asSliver: true,
-                  ),
-                if (_doubanLoadingMore || _categoryLoadingMore)
-                  const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 18),
-                      child: Center(
-                        child: SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+          ),
+        ),
         showHistoryRail: false,
         categoryHasMore: {
           for (final entry in feed.pagination.entries)
@@ -10068,21 +10099,10 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         onRetry: () => unawaited(_loadCatalogGallery(forceRefresh: true)),
         onItemTap: _onItemClicked,
         imageProviderFor: douban ? _doubanPosterFor : null,
-        onCategoryTap: (category) {
-          setState(() {
-            _catalogActiveCategory = category;
-            _selectedCategory = category;
-          });
-          unawaited(
-            loadSiteData(
-              category: category,
-              preserveCategories: true,
-              visibleFeed: feed,
-            ),
-          );
-        },
+        onCategoryTap: (cat) => _openGalleryCategory(cat, selectCatalogCategory),
         scrollController: _catalogGalleryScroll,
         onScrollNotification: _onGridScroll,
+        onFillGrid: _loadGridPage,
       );
       return KeyedSubtree(
         key: const ValueKey('main-catalog-content'),

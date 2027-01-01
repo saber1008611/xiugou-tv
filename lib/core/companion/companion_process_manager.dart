@@ -191,6 +191,8 @@ class CompanionProcessManager implements CompanionRecoveryHost {
   int _cloudAccountsRevision = 0;
 
   /// 将当前统一网盘凭据同步到运行中的伴随服务；未运行时返回 false（下次启动时自动同步）。
+  bool get needsCloudSync => cloudAccountsProvider != null && _acknowledgedCloudAccountsJson == null;
+
   Future<bool> synchronizeCloudAccounts() => !isRunning
       ? Future.value(false)
       : _synchronizeCloudAccounts(
@@ -504,6 +506,7 @@ class CompanionProcessManager implements CompanionRecoveryHost {
           return false;
         }
         _port = port;
+        _acknowledgedCloudAccountsJson = null;
         _status = CompanionStatus.running;
         _readyPort.value = port;
         _lastError = '';

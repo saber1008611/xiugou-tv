@@ -1,14 +1,16 @@
 # 修狗TV（xiugou-tv）
 
-一款面向 Windows 的桌面影视聚合播放客户端。
+一款面向 Windows 和 Android 的影视聚合播放器。
+
+[下载修狗TV](https://github.com/saber1008611/xiugou-tv/releases/latest) · [提交问题](https://github.com/saber1008611/xiugou-tv/issues) · [交接日志](HANDOVER.md)
 
 <p align="center">
   <img src="assets/icons/app_icon.png" width="128" alt="修狗TV 图标">
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/平台-Windows%20%2F%20Mac-0078D4" alt="平台">
-  <img src="https://img.shields.io/badge/版本-1.6.0-2ea44f" alt="版本">
+  <img src="https://img.shields.io/badge/平台-Windows%20%2F%20Android-0078D4" alt="平台">
+  <img src="https://img.shields.io/badge/版本-1.0.5-2ea44f" alt="版本">
   <img src="https://img.shields.io/badge/许可证-GPL--3.0-blue" alt="许可证">
   <a href="https://linux.do" target="_blank">
     <img src="https://img.shields.io/badge/LINUX-DO-blue" alt="社区">
@@ -100,7 +102,7 @@
 
 ## 下载与升级
 
-适用于 Windows 10 / 11 x64，随包提供 Java、Node、Python、PHP 和媒体运行时。安装版与便携版从 [GitHub Releases](https://github.com/qfw66/xiugou-tv/releases/latest) 获取，摘要以该次发行附带的 SHA256SUMS 为准。
+适用于 Windows 10 / 11 x64，随包提供 Java、Node、Python、PHP 和媒体运行时。安装版与便携版从 [GitHub Releases](https://github.com/saber1008611/xiugou-tv/releases/latest) 获取，摘要以该次发行附带的 SHA256SUMS 为准。
 
 安装版请先完全退出旧程序再运行安装向导；便携版解压到新的可写目录后运行 `xiugou_tv.exe`。升级前在旧版设置中导出备份，记下实际资料目录并退出；确认配置、历史、收藏和偏好正常前，保留旧目录与备份。
 

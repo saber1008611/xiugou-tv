@@ -1960,6 +1960,8 @@ class ConfigRepository {
     if (base == null) return config;
     return VodConfig(
       spider: _resolveDeclaredResource(base, config.spider, const {'.jar'}),
+      danmaku: config.danmaku.isEmpty || Uri.tryParse(config.danmaku) == null ? '' : (base.resolve(config.danmaku).toString()
+          .replaceAll('%7B', '{').replaceAll('%7D', '}')),
       wallpaper: config.wallpaper,
       warning: config.warning,
       sites: config.sites
@@ -2139,7 +2141,7 @@ class ConfigRepository {
       final header = decoded is Map ? decoded['header'] : null;
       final context = SourceContext(identity: leaf.identity, label: leaf.label,
         baseUrl: leaf.baseUrl, localPackageRoot: leaf.localPackageRoot,
-        spider: config.spider, parses: config.parses, flags: config.flags,
+        spider: config.spider, danmaku: config.danmaku, parses: config.parses, flags: config.flags,
         rules: config.rules, ads: config.ads,
         headers: header is Map ? header.map((k, v) => MapEntry(k.toString(), v.toString())) : const {});
       for (final site in config.sites) {

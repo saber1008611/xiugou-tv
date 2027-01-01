@@ -18,6 +18,7 @@ import '../../theme/app_palette.dart';
 import '../../theme/ios_glass.dart';
 import '../../theme/liquid_glass.dart';
 import '../../theme/app_tokens.dart';
+import '../catalog/cover_grid.dart';
 import '../player/live_source_picker.dart' show LiveSourceNav, LiveSourceOption;
 import 'desktop_config_loading.dart';
 import 'artwork_title_bar_style.dart';
@@ -69,11 +70,7 @@ class EmbySourceNav {
   final VoidCallback onManage;
 }
 
-enum SourceMenuDisplayMode {
-  legacyCapsule,
-  configIconOnly,
-  overflowMoreButton,
-}
+enum SourceMenuDisplayMode { legacyCapsule, configIconOnly, overflowMoreButton }
 
 class DesktopConfigSourceMenu extends StatefulWidget {
   const DesktopConfigSourceMenu({
@@ -521,6 +518,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
       _focused = 0;
     });
   }
+
   Future<void> _switchLive(LiveSourceOption option) async {
     final nav = _host.liveSourceNav;
     if (nav == null ||
@@ -587,8 +585,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
                     nav.onSelectAccount(option.key);
                   },
           ),
-        if (nav.options.isEmpty)
-          const _MenuRow('尚未连接 Emby 服务器'),
+        if (nav.options.isEmpty) const _MenuRow('尚未连接 Emby 服务器'),
         if (!nav.active && nav.onOpenCatalog != null && nav.options.isNotEmpty)
           _MenuRow(
             '进入 Emby 片库',
@@ -616,7 +613,8 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
         _MenuRow(
           '管理 Emby 服务器',
           icon: XtvIcons.settings,
-          divider: nav.options.isNotEmpty &&
+          divider:
+              nav.options.isNotEmpty &&
               !(!nav.active && nav.onOpenCatalog != null) &&
               !(nav.active && nav.onReturnToTvBox != null),
           onTap: _host.busy
@@ -850,15 +848,13 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
         if (_host.onToggleGallery case final toggle?)
           _MenuRow(
             _host.horizontalGallery ? '切换封面模式' : '横向画廊',
-            icon: _host.horizontalGallery ? XtvIcons.layoutGrid : XtvIcons.image,
+            icon: _host.horizontalGallery
+                ? XtvIcons.layoutGrid
+                : XtvIcons.image,
             onTap: action(toggle),
           ),
         if (_host.onPush case final push?)
-          _MenuRow(
-            '直链推送',
-            icon: XtvIcons.send,
-            onTap: action(push),
-          ),
+          _MenuRow('直链推送', icon: XtvIcons.send, onTap: action(push)),
         if (_host.onRefreshContent case final refresh?)
           _MenuRow(
             '刷新站源内容',
@@ -1190,6 +1186,8 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
                       ? '${_parentLabel(operation!, parentDepth)}  ›  $heading'
                       : heading,
                   rows: visibleRows,
+                  coverSlider:
+                      _isOverflow && _atHub && _host.onToggleGallery != null,
                   feedback: failed != null ? '切换失败，当前主配置未改变。' : null,
                   focused: loading ? null : _focused,
                   onActivate: (index) =>
@@ -1298,11 +1296,13 @@ class _MenuColumn extends StatefulWidget {
     super.key,
     required this.heading,
     required this.rows,
+    this.coverSlider = false,
     this.focused,
     required this.onActivate,
     this.feedback,
   });
 
+  final bool coverSlider;
   static const _rowHeight = 44.0;
   static const _headingHeight = 34.0;
   static const _feedbackHeight = 56.0;
@@ -1315,7 +1315,9 @@ class _MenuColumn extends StatefulWidget {
 
   int get revealIndex => focused ?? rows.indexWhere((row) => row.branch);
   double get prefixHeight =>
-      _headingHeight + (feedback == null ? 0 : _feedbackHeight);
+      _headingHeight +
+      (feedback == null ? 0 : _feedbackHeight) +
+      (coverSlider ? CoverCountSlider.height : 0);
   double get height => prefixHeight + _rowHeight * rows.length;
 
   @override
@@ -1425,6 +1427,8 @@ class _MenuColumnState extends State<_MenuColumn> {
               ),
             ),
           ),
+        if (widget.coverSlider)
+          const SliverToBoxAdapter(child: CoverCountSlider()),
         SliverFixedExtentList.builder(
           itemExtent: _MenuColumn._rowHeight,
           itemCount: widget.rows.length,

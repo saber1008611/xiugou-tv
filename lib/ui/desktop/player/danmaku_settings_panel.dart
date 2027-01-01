@@ -73,10 +73,11 @@ class _DanmakuSettingsPanelState extends State<DanmakuSettingsPanel> {
   @override
   Widget build(BuildContext context) {
     final d = _value;
-    final sources = configuredDanmakuSources(customBase: d.customApiUrl);
+    final sources = configuredDanmakuSources(disabled: d.disabledSources, customBase: d.customApiUrl);
     // 接口地址属于「连接」而不是「外观」，恢复默认不把它清掉。
     final defaults = DanmakuSettings.defaults.copyWith(
       customApiUrl: d.customApiUrl,
+      disabledSources: d.disabledSources,
       blocklist: d.blocklist,
     );
     final footer = Padding(
@@ -118,7 +119,7 @@ class _DanmakuSettingsPanelState extends State<DanmakuSettingsPanel> {
                       onPlayerOverlay: true,
                       key: const ValueKey('danmaku-drawer-source'),
                       source: d.source,
-                      customBase: d.customApiUrl,
+                      disabled: d.disabledSources, customBase: d.customApiUrl,
                       onChanged: (source) =>
                           _commit(_value.copyWith(source: source)),
                     ),

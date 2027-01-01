@@ -1,3 +1,4 @@
+import '../widgets/media_hold.dart';
 import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 import '../../../core/api/models/vod_models.dart';
@@ -222,78 +223,81 @@ class _VodListRowState extends State<_VodListRow> {
       onTap: widget.onTap,
       semanticLabel: item.name,
       borderRadius: radius,
-      child: InkWell(
-        onTap: widget.onTap,
-        onLongPress: widget.onSearch,
-        canRequestFocus: false,
-        borderRadius: radius,
-        hoverColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        splashFactory: AppMotion.reduced(context)
-            ? NoSplash.splashFactory
-            : Theme.of(context).splashFactory,
-        onHover: (hovering) => setState(() => _isHovered = hovering),
-        onHighlightChanged: (pressed) => setState(() => _isPressed = pressed),
-        child: AnimatedContainer(
-          duration: _hoverMotion,
-          curve: AppMotion.ease,
-          decoration: glass
-              ? GlassTokens.decoration(
-                  context,
-                  selected: selected || _isHovered,
-                )
-              : BoxDecoration(
-                  color: selected
-                      ? palette.selectionFill
-                      : _isHovered
-                      ? palette.hover
-                      : Colors.transparent,
-                  borderRadius: radius,
-                ),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          child: LayoutBuilder(
-            builder: (context, constraints) => Row(
-              children: [
-                Expanded(
-                  child: AnimatedDefaultTextStyle(
-                    duration: _hoverMotion,
-                    curve: AppMotion.ease,
-                    style: DefaultTextStyle.of(context).style.copyWith(
-                      fontSize: AppType.title,
-                      color: selected
-                          ? palette.selectionInk
-                          : _isHovered
-                          ? palette.textTitle
-                          : palette.textMain,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    child: Tooltip(
-                      message: widget.onSearch == null
-                          ? item.name
-                          : '${item.name}\n长按左键搜索此片',
-                      excludeFromSemantics: true,
-                      child: Text(
-                        item.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+      child: MediaHold(
+        onHold: widget.onSearch,
+        child: InkWell(
+          onTap: widget.onTap,
+
+          canRequestFocus: false,
+          borderRadius: radius,
+          hoverColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          splashFactory: AppMotion.reduced(context)
+              ? NoSplash.splashFactory
+              : Theme.of(context).splashFactory,
+          onHover: (hovering) => setState(() => _isHovered = hovering),
+          onHighlightChanged: (pressed) => setState(() => _isPressed = pressed),
+          child: AnimatedContainer(
+            duration: _hoverMotion,
+            curve: AppMotion.ease,
+            decoration: glass
+                ? GlassTokens.decoration(
+                    context,
+                    selected: selected || _isHovered,
+                  )
+                : BoxDecoration(
+                    color: selected
+                        ? palette.selectionFill
+                        : _isHovered
+                        ? palette.hover
+                        : Colors.transparent,
+                    borderRadius: radius,
+                  ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            child: LayoutBuilder(
+              builder: (context, constraints) => Row(
+                children: [
+                  Expanded(
+                    child: AnimatedDefaultTextStyle(
+                      duration: _hoverMotion,
+                      curve: AppMotion.ease,
+                      style: DefaultTextStyle.of(context).style.copyWith(
+                        fontSize: AppType.title,
+                        color: selected
+                            ? palette.selectionInk
+                            : _isHovered
+                            ? palette.textTitle
+                            : palette.textMain,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      child: Tooltip(
+                        message: widget.onSearch == null
+                            ? item.name
+                            : '${item.name}\n长按左键搜索此片',
+                        excludeFromSemantics: true,
+                        child: Text(
+                          item.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: constraints.maxWidth / 2,
+                  const SizedBox(width: 12),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: constraints.maxWidth / 2,
+                    ),
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 4,
+                      alignment: WrapAlignment.end,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: metadata,
+                    ),
                   ),
-                  child: Wrap(
-                    spacing: 10,
-                    runSpacing: 4,
-                    alignment: WrapAlignment.end,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: metadata,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

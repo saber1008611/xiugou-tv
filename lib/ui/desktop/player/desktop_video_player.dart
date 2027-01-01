@@ -34,6 +34,7 @@ import '../../theme/app_theme.dart';
 import '../../theme/liquid_glass.dart';
 import '../widgets/app_select_menu.dart';
 import 'player_glass.dart';
+import 'video_resolution_badge.dart';
 import '../keyboard/player_shortcuts.dart';
 import '../settings/settings_controls.dart' show SettingsSelect;
 import 'danmaku_blocklist_dialog.dart';
@@ -873,7 +874,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
         ? widget.playbackTitle!.trim()
         : spec?.title?.trim().isNotEmpty == true
             ? spec!.title!.trim()
-            : 'XTV');
+            : '修狗TV');
     unawaited(
       AndroidSystemBridge.instance.updateMediaSession(
         title: title,
@@ -2195,28 +2196,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
             dimensions.height <= 0) {
           return const SizedBox.shrink();
         }
-        return Semantics(
-          label: '视频分辨率 ${dimensions.width} × ${dimensions.height}',
-          excludeSemantics: true,
-          child: Container(
-            key: const ValueKey('player-resolution'),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: context.isGlass
-                ? PlayerGlass.lens(tint: const Color(0x850D1016), shadow: false)
-                : BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.6),
-              borderRadius: BorderRadius.circular(AppRadii.xs),
-            ),
-            child: Text(
-              '${dimensions.width} × ${dimensions.height}',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: AppType.caption,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        );
+        return VideoResolutionBadge(dimensions);
       },
     );
   }

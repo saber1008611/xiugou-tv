@@ -1,3 +1,4 @@
+import '../widgets/media_hold.dart';
 import '../../theme/xtv_icons.dart';
 import 'dart:math' as math;
 
@@ -14,6 +15,7 @@ import '../widgets/focus_ring.dart';
 import 'catalog_poster_tags.dart';
 import 'poster_image.dart';
 import 'classic_catalog_grid.dart';
+import 'cover_grid.dart';
 import 'glass_media.dart';
 import 'search_site_groups.dart';
 
@@ -39,14 +41,15 @@ abstract final class VodGridMetrics {
     bool search = false,
     bool inPage = false,
   }) {
+    final grid = search ? null : CoverGridScope.layout(context, width);
     if (context.isGlass) {
       final media = GlassMediaMetrics(context, width);
-      final inset = GlassTokens.gutter(width);
+      final inset = grid?.inset ?? GlassTokens.gutter(width);
       final available = math.max(1.0, width - 2 * inset);
       final cols = search
           ? (width >= 980 && media.scaler.scale(17) <= 28 ? 2 : 1)
-          : media.columns(available);
-      final gap = search ? 14.0 : media.gap;
+          : grid!.columns;
+      final gap = grid?.gap ?? 14.0;
       final w = (available - gap * (cols - 1)) / cols;
       final poster = search ? const Size(66, 93) : Size(w, w * 1.5);
       final caption = media.captionHeight();
@@ -74,12 +77,10 @@ abstract final class VodGridMetrics {
         posterSize: poster,
       );
     }
-    final inset = gutter(width);
-    final available = math.max(1.0, width - 2 * inset);
-    final cols = search
-        ? (width >= 740 ? 2 : 1)
-        : ((available + spacing) / (150 + spacing)).floor().clamp(2, 8);
-    final w = (available - (cols - 1) * spacing) / cols;
+    final inset = grid?.inset ?? gutter(width);
+    final cols = grid?.columns ?? (width >= 740 ? 2 : 1);
+    final gap = grid?.gap ?? spacing;
+    final w = grid?.tileWidth ?? _rowPosterSize.width;
     final posterSize = search ? _rowPosterSize : Size(w, w * 1.5);
     final scaler = MediaQuery.textScalerOf(context);
     final titleLines =
@@ -96,8 +97,10 @@ abstract final class VodGridMetrics {
           : EdgeInsets.fromLTRB(inset, AppSpacing.sm, inset, AppSpacing.xl),
       delegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: cols,
-        crossAxisSpacing: spacing,
-        mainAxisSpacing: search ? AppSpacing.sm : AppSpacing.xl,
+        crossAxisSpacing: gap,
+        mainAxisSpacing: search
+            ? AppSpacing.sm
+            : math.min(AppSpacing.xl, gap * 1.5),
         mainAxisExtent: search
             ? math.max(
                 108.0,
@@ -325,14 +328,17 @@ class _CatalogCardState extends State<_CatalogCard> {
             onTap: widget.onOpen,
             borderRadius: radius,
             semanticLabel: item.name,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: widget.onOpen,
-              onLongPress: widget.onSearch,
-              excludeFromSemantics: item.sourceType != VodSourceType.emby,
-              child: widget.horizontal
-                  ? _row(context, active)
-                  : _poster(context, active),
+            child: MediaHold(
+              onHold: widget.onSearch,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onOpen,
+
+                excludeFromSemantics: item.sourceType != VodSourceType.emby,
+                child: widget.horizontal
+                    ? _row(context, active)
+                    : _poster(context, active),
+              ),
             ),
           ),
         ),
@@ -497,6 +503,7 @@ class _CatalogCardState extends State<_CatalogCard> {
       item.remarks ??
           (item.isFolder && item.typeName == badge ? null : item.typeName),
     ]);
+    final compact = widget.posterSize.width < 96;
     final rated = score.isNotEmpty && score != '0' && score != '0.0';
     final tag = rated && !item.isFolder ? score : badge;
     return Column(
@@ -533,7 +540,9 @@ class _CatalogCardState extends State<_CatalogCard> {
                       curve: AppMotion.ease,
                       child: _image(context),
                     ),
-                    if (glass != null) ...[
+                    if (compact)
+                      const SizedBox.shrink()
+                    else if (glass != null) ...[
                       if (widget.tags != null)
                         Positioned(
                           top: AppSpacing.sm,
@@ -587,7 +596,7 @@ class _CatalogCardState extends State<_CatalogCard> {
                           ),
                         ),
                     ],
-                    if (item.embyFavorite)
+                    if (!compact && item.embyFavorite)
                       const Positioned(
                         right: AppSpacing.sm,
                         bottom: AppSpacing.sm,
@@ -633,25 +642,26 @@ class _CatalogCardState extends State<_CatalogCard> {
                     item.name,
                     maxLines: widget.titleLines,
                     overflow: TextOverflow.ellipsis,
-                    style: (glass?.title ??
-                            TextStyle(
-                              fontSize: AppType.label,
-                              height: 1.4,
+                    style:
+                        (glass?.title ??
+                                TextStyle(
+                                  fontSize: AppType.label,
+                                  height: 1.4,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.t1,
+                                ))
+                            .copyWith(
                               fontWeight: FontWeight.w600,
-                              color: p.t1,
-                            ))
-                        .copyWith(
-                          fontWeight: FontWeight.w600,
-                          shadows: p.brightness == Brightness.dark
-                              ? const [
-                                  Shadow(
-                                    color: Color(0xA6000000),
-                                    blurRadius: 6,
-                                    offset: Offset(0, 1),
-                                  ),
-                                ]
-                              : null,
-                        ),
+                              shadows: p.brightness == Brightness.dark
+                                  ? const [
+                                      Shadow(
+                                        color: Color(0xA6000000),
+                                        blurRadius: 6,
+                                        offset: Offset(0, 1),
+                                      ),
+                                    ]
+                                  : null,
+                            ),
                   ),
                 ),
                 if (details.isNotEmpty)
@@ -660,23 +670,24 @@ class _CatalogCardState extends State<_CatalogCard> {
                       details,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: (glass?.subtitle ??
-                              TextStyle(
-                                fontSize: AppType.caption,
-                                height: 1.5,
-                                color: p.t3,
-                              ))
-                          .copyWith(
-                            shadows: p.brightness == Brightness.dark
-                                ? const [
-                                    Shadow(
-                                      color: Color(0x88000000),
-                                      blurRadius: 5,
-                                      offset: Offset(0, 1),
-                                    ),
-                                  ]
-                                : null,
-                          ),
+                      style:
+                          (glass?.subtitle ??
+                                  TextStyle(
+                                    fontSize: AppType.caption,
+                                    height: 1.5,
+                                    color: p.t3,
+                                  ))
+                              .copyWith(
+                                shadows: p.brightness == Brightness.dark
+                                    ? const [
+                                        Shadow(
+                                          color: Color(0x88000000),
+                                          blurRadius: 5,
+                                          offset: Offset(0, 1),
+                                        ),
+                                      ]
+                                    : null,
+                              ),
                     ),
                   ),
               ],
@@ -702,9 +713,7 @@ class _CatalogCardState extends State<_CatalogCard> {
         child: item.isFolder || thumbnail
             ? Center(
                 child: Icon(
-                  item.isFolder
-                      ? XtvIcons.folder
-                      : XtvIcons.film,
+                  item.isFolder ? XtvIcons.folder : XtvIcons.film,
                   color: p.t2,
                 ),
               )

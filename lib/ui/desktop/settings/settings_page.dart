@@ -194,6 +194,7 @@ class SettingsPage extends StatefulWidget {
   final LiveRepository? liveRepository;
   final Widget? embyPanel;
   final CloudDriveRepository? cloudDriveRepository;
+  final VoidCallback? onOpenSiteSettings;
 
   const SettingsPage({
     super.key,
@@ -231,6 +232,7 @@ class SettingsPage extends StatefulWidget {
     this.liveRepository,
     this.embyPanel,
     this.cloudDriveRepository,
+    this.onOpenSiteSettings,
   });
 
   @override
@@ -686,6 +688,7 @@ class _SettingsPageState extends State<SettingsPage> {
         SettingsSection.cloudAccounts => switch (widget.cloudDriveRepository) {
           final repo? => CloudAccountsPanel(
             key: const ValueKey('settings-cloud-accounts'),
+            onOpenSiteSettings: widget.onOpenSiteSettings,
             repository: repo,
           ),
           null => const SizedBox.shrink(),

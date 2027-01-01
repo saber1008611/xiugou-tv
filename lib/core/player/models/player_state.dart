@@ -89,6 +89,7 @@ class MediaPlaySpec {
   /// 单档时为空；每档携带自己的请求头，不能复用当前档的解析器请求头。
   final List<PlaybackQuality> qualities;
   final int qualityIndex;
+  final String vodDanmaku;
   final List<LiveDanmakuSource> liveDanmakuSources;
   final List<SourceSubtitle> subtitles;
   final List<String> adDomains;
@@ -109,6 +110,7 @@ class MediaPlaySpec {
     this.qualities = const [],
     this.qualityIndex = 0,
     this.liveDanmakuSources = const [],
+    this.vodDanmaku = '',
     this.subtitles = const [],
     this.adDomains = const [],
   }) : mode = mode ?? (isLive == true ? PlaybackMode.live : PlaybackMode.vod),
@@ -129,6 +131,7 @@ class MediaPlaySpec {
     this.qualities = const [],
     this.qualityIndex = 0,
     this.liveDanmakuSources = const [],
+    this.vodDanmaku = '',
     this.subtitles = const [],
     this.adDomains = const [],
   }) : mode = PlaybackMode.vod;
@@ -147,6 +150,7 @@ class MediaPlaySpec {
     this.qualities = const [],
     this.qualityIndex = 0,
     this.liveDanmakuSources = const [],
+    this.vodDanmaku = '',
     this.subtitles = const [],
     this.adDomains = const [],
   }) : introMedia = null, mode = PlaybackMode.live;
@@ -166,6 +170,7 @@ class MediaPlaySpec {
     Duration? startPosition,
     List<PlaybackQuality>? qualities,
     int? qualityIndex,
+    String? vodDanmaku,
     List<LiveDanmakuSource>? liveDanmakuSources,
     List<SourceSubtitle>? subtitles,
     List<String>? adDomains,
@@ -186,6 +191,7 @@ class MediaPlaySpec {
       startPosition: startPosition ?? this.startPosition,
       qualities: qualities ?? this.qualities,
       qualityIndex: qualityIndex ?? this.qualityIndex,
+      vodDanmaku: vodDanmaku ?? this.vodDanmaku,
       liveDanmakuSources: liveDanmakuSources ?? this.liveDanmakuSources,
       subtitles: subtitles ?? this.subtitles,
       adDomains: adDomains ?? this.adDomains,

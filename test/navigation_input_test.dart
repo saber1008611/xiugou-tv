@@ -33,9 +33,9 @@ void main() {
                 categoryItemsMap: const {},
                 onItemTap: (_) {},
                 onCategoryTap: (_) => fail('wrong callback'),
-                activeCategorySlivers: const [
-                  SliverToBoxAdapter(child: SizedBox(height: 2000)),
-                ],
+                categoryHeader: const SliverToBoxAdapter(
+                  child: SizedBox(height: 2000),
+                ),
                 onSelectInPageCategory: (next) {
                   seen.add(next!.id);
                   update(() => current = next);

@@ -1,11 +1,24 @@
-# XTV 交接日志（Handover Log）
+# 修狗TV 交接日志
 
-> **仓库地址**：<https://github.com/saber1008611/xtv>  
-> **默认分支**：`main`（已合并 `feat/android`，彻底脱离上游 `qfw66/xiugou-tv`）  
-> **应用名称 / 图标**：**XTV** / 科幻风 **X** 全端图标  
-> **更新日期**：2027-01-01
+## 修狗TV 1.0.5 · 2027-01-01
 
----
+### 仓库和发布
+
+- 后续用户明确要求推送或发布时，使用 [saber1008611/xiugou-tv](https://github.com/saber1008611/xiugou-tv) 的 `main` 和 [Releases](https://github.com/saber1008611/xiugou-tv/releases)。旧的 XTV 仓库已删除。上游只作参考。
+- 当前 `origin` 应为 `https://github.com/saber1008611/xiugou-tv.git`。推送前检查远端与待提交范围，保持快进合并。应用更新、关于和安装器都指向这个仓库。
+- 公开构建不传入任何私人配置，不分发历史私用安装包。Android 使用原包名与项目现有调试签名以便覆盖升级，未来启用独立生产签名时需规划迁移。Windows 发布 x64 便携 ZIP、安装版 EXE，安卓仅发布 arm64-v8a APK，附 SHA256SUMS。
+- 版本号延续本项目 1.0.x。桌面正式入口使用原修狗TV快捷方式，测试入口使用 `scripts/windows_live.py`。Windows 安装目录保留 `user_data`。
+- 本次发行标签使用 `1.0.5`，避免与本地旧的上游 `v1.0.5` 冲突。后续发布先检查同名标签和目标提交，更新模块可识别不带 v 的版本号。
+- 已核对 Windows 桌面正式入口的启动路径、产品名及版本，部署目录与便携归档的 2,011 个文件逐项一致。Android 包名保持 `com.xiugou.tv`，仅含 arm64-v8a，签名与 1.0.4 一致。两端均检查过公开构建和私人配置隔离。
+
+### 行为和回归
+
+- 恢复修狗TV名称和上游应用图标。网格跟随窗口可用宽度调整列数，更多菜单支持 Android 2–7 列和 Windows 2–10 列。画廊分类标题可进入 16∶9 分类网格，共用吸顶栏、筛选、翻页和返回逻辑。
+- 详情页和全屏共用实际视频分辨率标签。封面搜索、播放长按加速与键盘长按判定设为 1.5 秒。
+- 点播接受播放结果的弹幕地址、数组和 JSON 字符串，支持配置级 GET 模板及 POST 表单。自动选择优先使用站源弹幕。移除 AnimeFlow 私人弹幕客户端，保留独立的哔哩哔哩番剧支持。公开接口按实际取到评论筛选，允许分别关闭。联网搜索会发送片名、集名，第三方服务可用性会变化。
+- 同步失败时在下次调用前重试。Android 启动后重新同步，退出账号只清理服务写入且内容未变的对应文件。moyu 独立授权通过【网盘登录 → 站源设置中心】进入，不改写插件私有加密文件。配置未提供可识别的设置站点时不展示入口。
+- Windows 播放失败样本直连带请求头返回 HTTP 206，经本机系统代理超时。保持网络策略不变。未逐个实测所有站点、实体平板或第三方登录。
+- 静态分析通过，55 项测试通过。弹幕探测采用临时内存脚本，未保留响应、凭据或测试地址日志。以下为历史版本记录，旧品牌和私用构建说明已停止使用。
 
 ## XTV 1.0.4 · 2027-01-01
 
@@ -42,25 +55,11 @@
 
 ## 1. 项目概览与品牌独立
 
-XTV 是基于原开源项目独立演进、**全端同步自适应**的跨平台影视播放器，覆盖：
+修狗TV 是基于原开源项目独立演进、**全端同步自适应**的跨平台影视播放器，覆盖：
 - **Windows 桌面端**（宽屏布局，`libmpv` 内核）
 - **macOS 桌面端**（与 Windows 共享同一套桌面自适应界面）
 - **Android 横屏平板**（与桌面端共享同一套宽屏布局，默认 `libmpv`，FongMi Media3 ExoPlayer 兜底）
 - **Android 竖屏平板 / 手机**（`< 760dp` / `< 880dp` 紧凑自适应布局）
-
-### 与上游彻底脱离的关键改动
-- Git 远端 `origin` 已切换为 `https://github.com/saber1008611/xtv.git`，无上游 `upstream` 远端。
-- 应用内更新接口已指向本仓库：
-  - `lib/core/update/update_service.dart`：`https://api.github.com/repos/saber1008611/xtv/releases/latest` 与 `https://github.com/saber1008611/xtv/releases/latest`
-  - `lib/core/update/update_manifest.dart`：优先匹配 `xtv-windows-x64-v<version>-setup.exe`（兜底任意 `*-setup.exe`）
-  - `lib/core/update/update_client.dart`：`User-Agent: xtv`
-- 「设置 → 关于」已移除原「支持与维护」（上游 GitHub / Issues / Telegram / QQ 群）及右下角小狗彩蛋；保留「错误日志」并整合至「诊断与重置」，顶部「版本与更新」直接链接 `saber1008611/xtv`。
-- 全端应用名称统一为 `XTV`（Android `AndroidManifest.xml`、Windows `Runner.rc` / 托盘、macOS `AppInfo.xcconfig`、Dart UI 与备份/诊断文案）。
-  - **兼容说明**：Windows 可执行文件名仍保留 `xiugou_tv.exe`，以保持与本机桌面快捷方式 `G:\XiugouTV\xiugou_tv.exe` 及 Clash Verge Rev 分流脚本规则完全兼容。
-- 全端图标已替换为科幻感 **X** 图标（覆盖 `assets/icons/app_icon.png`、`app_icon_newYear.png`、Windows `app_icon.ico`、Android `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png`、macOS `AppIcon.appiconset`）。
-- `.gitignore` 已加入 `companion/udf/` 与 `companion/udf-build/`，防止误提交本地构建产物。
-
----
 
 ## 2. 已完成里程碑
 
@@ -134,12 +133,3 @@ $env:TMP = "D:\build_tools\tmp"
 - **撤销方式**：用 `Script.js.before-xiugou-direct.bak` 覆盖还原 `Script.js`，并在 Clash Verge Rev 刷新订阅。
 
 ---
-
-## 6. 后续待办 / 注意事项
-
-1. **双端正式包编译**：本次品牌切换与图标替换包含原生资源（`app_icon.ico`、`Runner.rc`、`AndroidManifest.xml`、`mipmap-*/ic_launcher.png`），在您明确需要发布时执行一次 Windows Release（并同步到 `G:\XiugouTV\`）和 Android `arm64-v8a` Release APK 即可完全生效。
-2. **首次 GitHub Release**：在 `https://github.com/saber1008611/xtv/releases` 发布首个版本 Tag（例如 `v1.0.0`）并上传安装包资产（推荐命名 `xtv-windows-x64-v1.0.0-setup.exe`），应用内「版本与更新」即可正常检测更新。
-3. **测试源参考**：
-   - 点播：`https://gh-proxy.com/https://raw.githubusercontent.com/saber1008611/tvbox_config/main/r18.json`
-   - 直播：`https://gh-proxy.com/https://raw.githubusercontent.com/ge6bu6/1/main/1.txt`
-4. **已知非阻塞提示**：`lib/ui/desktop/home/glass_home_hero.dart`、`curtain_home_hero.dart` 与 `cinematic_vod_detail.dart` 仍留有旧版未引用私有辅助函数（`dart analyze` 仅报 `warning`，`0` error），后续可按需清理。

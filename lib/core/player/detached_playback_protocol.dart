@@ -113,6 +113,7 @@ Map<String, dynamic> encodePlaybackSpec(MediaPlaySpec spec) => {
   'qualityIndex': spec.qualityIndex,
   'qualities': [for (final q in spec.qualities)
     {'name': q.name, 'url': q.url, 'headers': q.headers, 'needsParse': q.needsParse}],
+  if (spec.vodDanmaku.isNotEmpty) 'vodDanmaku': spec.vodDanmaku,
   'danmaku': [for (final d in spec.liveDanmakuSources) {'name': d.name, 'url': d.url}],
   'subtitles': [for (final s in spec.subtitles) {'name': s.name, 'url': s.uri.toString()}],
 };
@@ -150,6 +151,7 @@ MediaPlaySpec decodePlaybackSpec(Object? raw) {
       (() { final q = playbackMap(raw); return PlaybackQuality(
         name: q['name'] as String, url: q['url'] as String,
         headers: _headers(q['headers']), needsParse: q['needsParse'] == true); })()],
+    vodDanmaku: value['vodDanmaku'] as String? ?? '',
     liveDanmakuSources: [for (final raw in (value['danmaku'] as List? ?? const []))
       (() { final d = playbackMap(raw); return LiveDanmakuSource(
         name: d['name'] as String, url: d['url'] as String); })()],

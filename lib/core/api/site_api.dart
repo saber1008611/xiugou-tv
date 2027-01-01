@@ -323,6 +323,9 @@ class SiteApi {
     // reset 会取消 Java 中所有在途请求，新配置的预热和首页都要等旧资源释放。
     await _waitForSpiderReset();
     if (companionManager.isRunning) {
+      if (companionManager.needsCloudSync) {
+        await companionManager.synchronizeCloudAccounts();
+      }
       _clearPrewarmFailure();
       if (_retrySelfCheck) unawaited(_syncStartupSelfCheck(retry: true));
       return true;
@@ -634,6 +637,7 @@ class SiteApi {
       qualities: hasQualities ? List<PlaybackQuality>.unmodifiable(qualities) : const [],
       qualityIndex: index,
       liveDanmakuSources: result.liveDanmakuSources,
+      vodDanmaku: result.vodDanmaku,
       subtitles: result.subtitles,
       mode: result.liveDanmakuSources.isEmpty ? PlaybackMode.vod : PlaybackMode.live,
       modeSource: result.liveDanmakuSources.isEmpty

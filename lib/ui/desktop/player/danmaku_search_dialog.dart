@@ -267,7 +267,7 @@ class _DanmakuSearchDialogState extends State<DanmakuSearchDialog> {
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final sources = configuredDanmakuSources(
-      customBase: widget.controller.customApiUrl,
+      disabled: widget.controller.disabledSources, customBase: widget.controller.customApiUrl,
     );
     return CurtainDialogSurface(
       child: ConstrainedBox(
@@ -358,7 +358,7 @@ class _DanmakuSearchDialogState extends State<DanmakuSearchDialog> {
             child: DanmakuSourceDropdown(
               key: const ValueKey('danmaku-search-source'),
               source: _source,
-              customBase: widget.controller.customApiUrl,
+              disabled: widget.controller.disabledSources, customBase: widget.controller.customApiUrl,
               onChanged: widget.onSourceChanged!,
             ),
           ),

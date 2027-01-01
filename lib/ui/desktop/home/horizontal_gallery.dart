@@ -47,6 +47,7 @@ class _GalleryRowState extends State<_GalleryRow> {
   Widget build(BuildContext context) {
     final home = widget.home;
     final category = widget.category;
+    void open() => home.onCategoryTap(category);
     final items = home.categoryItemsMap[category.id] ?? const <VodItem>[];
     final loading =
         home.isLoading || home.categoryLoadingMore.contains(category.id);
@@ -68,14 +69,7 @@ class _GalleryRowState extends State<_GalleryRow> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              category.name,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: context.palette.textTitle,
-              ),
-            ),
+            _GalleryHeading(category.name, open),
             Expanded(
               child: Center(
                 child: loading || autoLoad
@@ -109,6 +103,7 @@ class _GalleryRowState extends State<_GalleryRow> {
       child: _GalleryPosterRail(
         key: ValueKey(category.id),
         title: category.name,
+        onOpen: open,
         gutter: widget.gutter,
         size: size,
         count: items.length,
@@ -117,24 +112,89 @@ class _GalleryRowState extends State<_GalleryRow> {
         onLoadMore: canLoad && !home.isLoading
             ? () => home.onLoadMoreCategory!(category)
             : null,
-        cardBuilder: (context, index) {
-          final item = items[index];
-          return _GalleryPosterCard(
-            key: ValueKey((item.siteKey, item.id)),
-            size: size,
-            title: item.name,
-            subtitle: item.remarks ?? '',
-            score: item.score,
-            tags: tagsFor(item),
-            isEmby: item.sourceType == VodSourceType.emby,
-            artwork: _galleryImage(
-              _galleryPoster(home, item, decode),
-              context.palette,
-            ),
-            onTap: () => home.onItemTap(item),
-          );
-        },
+        cardBuilder: (context, index) => _galleryCard(
+          context,
+          home,
+          items[index],
+          size,
+          decode,
+          tagsFor(items[index]),
+        ),
       ),
+    );
+  }
+}
+
+Widget _galleryCard(
+  BuildContext context,
+  NetflixHomeView home,
+  VodItem item,
+  Size size,
+  _HomeDecode decode,
+  EmbyPosterTags? tags,
+) {
+  return MediaHold(
+    key: ValueKey((item.siteKey, item.id)),
+    onHold:
+        home.onItemSearch != null &&
+            !item.isFolder &&
+            (item.action?.trim().isEmpty ?? true) &&
+            item.name.trim().isNotEmpty
+        ? () => home.onItemSearch!(item)
+        : null,
+    child: _GalleryPosterCard(
+      size: size,
+      title: item.name,
+      subtitle: item.remarks ?? '',
+      score: item.score,
+      tags: tags,
+      isEmby: item.sourceType == VodSourceType.emby,
+      artwork: _galleryImage(
+        _galleryPoster(home, item, decode),
+        context.palette,
+      ),
+      onTap: () => home.onItemTap(item),
+    ),
+  );
+}
+
+class _GalleryCategoryGrid extends StatelessWidget {
+  const _GalleryCategoryGrid(this.home, this.items);
+  final NetflixHomeView home;
+  final List<VodItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final tagsFor = posterTagsFor(items);
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final layout = CoverGridScope.layout(
+          context,
+          constraints.crossAxisExtent,
+        );
+        final size = Size(layout.tileWidth, layout.tileWidth * 9 / 16);
+        final decode = _homeDecodeFor(context, size, cover: true);
+        return SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: layout.inset),
+          sliver: SliverGrid.builder(
+            itemCount: items.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: layout.columns,
+              crossAxisSpacing: layout.gap,
+              mainAxisSpacing: layout.gap * 1.5,
+              mainAxisExtent: size.height,
+            ),
+            itemBuilder: (context, i) => _galleryCard(
+              context,
+              home,
+              items[i],
+              size,
+              decode,
+              tagsFor(items[i]),
+            ),
+          ),
+        );
+      },
     );
   }
 }

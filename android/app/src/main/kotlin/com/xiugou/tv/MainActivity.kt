@@ -20,7 +20,7 @@ class MainActivity : FlutterActivity() {
     private var spiderServer: AndroidSpiderServer? = null
 
     // Same-resolution mode selection as VeneraX's display_mode. The window
-    // preference is local to XTV and never changes the device's settings.
+    // preference is local to this app and never changes the device's settings.
     @Suppress("DEPRECATION")
     override fun onResume() {
         super.onResume()

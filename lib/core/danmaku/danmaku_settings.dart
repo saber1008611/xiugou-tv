@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'danmaku_blocklist.dart';
 import 'danmaku_protocol.dart';
 import 'danmaku_source.dart';
@@ -8,6 +9,7 @@ import 'danmaku_source.dart';
 class DanmakuSettings {
   const DanmakuSettings({
     this.source = DanmakuSource.automatic,
+    this.disabledSources = const {},
     this.customApiUrl = '',
     this.customApiProtocol = DanmakuProtocol.auto,
     this.fontFamilyPath = '',
@@ -37,6 +39,7 @@ class DanmakuSettings {
 
   /// 自动匹配与手动搜索共用的弹幕接口。
   final DanmakuSource source;
+  final Set<String> disabledSources;
 
   /// 用户自己填的弹幕服务地址（可含令牌路径），留空 = 只用内置接口。
   ///
@@ -181,6 +184,8 @@ class DanmakuSettings {
     }
     return DanmakuSettings(
       source: DanmakuSource.fromJson(raw['source']),
+      disabledSources: {if (raw['disabledSources'] is List)
+        ...(raw['disabledSources'] as List).whereType<String>()},
       customApiUrl: raw['customApiUrl'] is String
           ? (raw['customApiUrl'] as String).trim()
           : '',
@@ -212,6 +217,7 @@ class DanmakuSettings {
 
   Map<String, dynamic> toJson() => {
         'source': source.id,
+        if (disabledSources.isNotEmpty) 'disabledSources': disabledSources.toList()..sort(),
         'customApiUrl': customApiUrl,
         'customApiProtocol': customApiProtocol.id,
         'fontFamilyPath': fontFamilyPath,
@@ -239,6 +245,7 @@ class DanmakuSettings {
 
   DanmakuSettings copyWith({
     DanmakuSource? source,
+    Set<String>? disabledSources,
     String? customApiUrl,
     DanmakuProtocol? customApiProtocol,
     String? fontFamilyPath,
@@ -265,6 +272,7 @@ class DanmakuSettings {
   }) =>
       DanmakuSettings(
         source: source ?? this.source,
+        disabledSources: disabledSources ?? this.disabledSources,
         customApiUrl: customApiUrl ?? this.customApiUrl,
         customApiProtocol: customApiProtocol ?? this.customApiProtocol,
         fontFamilyPath: fontFamilyPath ?? this.fontFamilyPath,
@@ -294,6 +302,7 @@ class DanmakuSettings {
   bool operator ==(Object other) =>
       other is DanmakuSettings &&
       other.source == source &&
+      setEquals(other.disabledSources, disabledSources) &&
       other.customApiUrl == customApiUrl &&
       other.customApiProtocol == customApiProtocol &&
       other.fontFamilyPath == fontFamilyPath &&
@@ -321,6 +330,7 @@ class DanmakuSettings {
   @override
   int get hashCode => Object.hashAll([
         source,
+        Object.hashAllUnordered(disabledSources),
         customApiUrl,
         customApiProtocol,
         fontFamilyPath,

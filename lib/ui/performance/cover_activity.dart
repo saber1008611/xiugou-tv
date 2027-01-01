@@ -105,7 +105,7 @@ class CoverFrameBudget {
 }
 
 /// Delay mounting cold posters, without delaying a decoded cache hit.
-/// Adapted from VeneraX components/comic.dart. XTV resize keys are tuples.
+/// Adapted from VeneraX components/comic.dart. 修狗TV resize keys are tuples.
 class ScheduledPoster extends StatefulWidget {
   const ScheduledPoster({
     super.key,

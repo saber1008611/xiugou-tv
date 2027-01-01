@@ -1,4 +1,4 @@
-"""Run XTV from its local debug runner and hot reload saved Dart files."""
+"""Run 修狗TV from its local debug runner and hot reload saved Dart files."""
 import json
 import os
 import shutil
@@ -26,7 +26,7 @@ os.environ.update(
     FLUTTER_SUPPRESS_ANALYTICS="true",
 )
 ctypes.windll.kernel32.CreateMutexW.restype = ctypes.c_void_p
-mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\XTV-Windows-Live")
+mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\修狗TV-Windows-Live")
 if ctypes.windll.kernel32.GetLastError() == 183:
     sys.exit(0)
 
@@ -37,15 +37,16 @@ def report(message):
 def sources():
     return {p:p.stat().st_mtime_ns for p in (root/"lib").rglob("*.dart") if p.is_file()}
 
-def refresh_kernel(tool, local_config):
+def refresh_kernel(tool):
     # --use-application-binary boots the kernel bundled beside the EXE.
     # A hot reload cannot detect edits made before this session started.
     assets = runner.parent / "data/flutter_assets"
     kernel = assets / "kernel_blob.bin"
     inputs = sources()
-    for font in (root / "assets/fonts").glob("*.*"):
-        inputs[font] = font.stat().st_mtime_ns
-    for path in (root / "pubspec.yaml", local_config, root / ".dart_tool/package_config.json"):
+    for folder in ("assets/fonts", "assets/icons"):
+        for asset in (root / folder).glob("*.*"):
+            inputs[asset] = asset.stat().st_mtime_ns
+    for path in (root / "pubspec.yaml", root / ".dart_tool/package_config.json"):
         if path.is_file():
             inputs[path] = path.stat().st_mtime_ns
     if kernel.exists() and kernel.stat().st_mtime_ns >= max(inputs.values()):
@@ -55,18 +56,17 @@ def refresh_kernel(tool, local_config):
     args = [*tool, "build", "bundle", "--debug", "--no-pub",
             "--target-platform=windows-x64", "--asset-dir=" + str(stage),
             "--depfile=" + str(work / "windows-live.d")]
-    if local_config.is_file():
-        args.append("--dart-define-from-file=" + str(local_config))
     result = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         text=True, encoding="utf-8", errors="replace", creationflags=subprocess.CREATE_NO_WINDOW)
     if result.returncode or not (stage / kernel.name).is_file():
         for line in result.stdout.splitlines():
-            if "Error:" in line and "ANIME_FLOW" not in line:
+            if "Error:" in line:
                 report(line[:200])
         raise RuntimeError("Flutter Windows kernel refresh failed")
     # The existing runner needs updated font assets as well as the Dart code.
     for source in [stage / "FontManifest.json", stage / "AssetManifest.bin",
-                   *(stage / "assets/fonts").glob("*.*")]:
+                   *(stage / "assets/fonts").glob("*.*"),
+                   *(stage / "assets/icons").glob("*.png")]:
         if not source.is_file():
             continue
         target = assets / source.relative_to(stage)
@@ -80,12 +80,9 @@ def refresh_kernel(tool, local_config):
 def launch():
     args = [str(flutter/"bin/cache/dart-sdk/bin/dart.exe"), str(flutter/"bin/cache/flutter_tools.snapshot"),
             "--no-version-check", "run", "--machine", "-d", "windows", "--debug", "--no-pub"]
-    local_config = work / "animeflow.local.json"
-    if local_config.is_file():
-        args.append("--dart-define-from-file=" + str(local_config))
     reuse = runner.exists() and "--prepare" not in sys.argv
     if reuse:
-        refresh_kernel(args[:3], local_config)
+        refresh_kernel(args[:3])
         args.append("--use-application-binary=" + str(runner))
     report("Launching " + ("existing Debug EXE" if reuse else "Flutter debug session"))
     proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -147,9 +144,9 @@ def launch():
                 app_id = event["params"]["appId"]
             if name == "app.started":
                 ready.set()
-                report("XTV ready")
+                report("修狗TV ready")
             if name == "app.stop":
-                report("XTV closed")
+                report("修狗TV closed")
             if "id" in event and "event" not in event:
                 result = event.get("result",event.get("error"))
                 report("Hot reload response " + str(result)[:250])
@@ -183,4 +180,4 @@ try:
     launch()
 except Exception as e:
     report(str(e))
-    ctypes.windll.user32.MessageBoxW(None, "XTV 启动失败，请查看 " + str(work/"windows-live.log"), "XTV", 16)
+    ctypes.windll.user32.MessageBoxW(None, "修狗TV 启动失败，请查看 " + str(work/"windows-live.log"), "修狗TV", 16)

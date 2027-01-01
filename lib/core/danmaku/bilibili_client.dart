@@ -6,7 +6,7 @@ import 'danmaku_models.dart';
 
 /// Adapted from AnimeFlow's bilibili_match.dart and bilibili_danmaku_api.dart
 /// (AGPL-3.0, originally AniCh lib/src/utils/bilibili_match.dart, GPL-3.0).
-/// Use XTV's cancellable HTTP transport and validate episodes in DanmakuMatcher.
+/// Use 修狗TV's cancellable HTTP transport and validate episodes in DanmakuMatcher.
 class BilibiliClient {
   static const origin = 'https://api.bilibili.com';
   static const commentsPath = '/x/v1/dm/list.so';

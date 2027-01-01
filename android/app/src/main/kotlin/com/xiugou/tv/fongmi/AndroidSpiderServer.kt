@@ -144,16 +144,30 @@ class AndroidSpiderServer(
         return jsonResponse(Response.Status.OK, resp)
     }
 
+    @Synchronized
     private fun handleConfigCloudAccounts(files: Map<String, String>): Response {
         val payload = readJsonBody(files)
         val accounts = payload.optJSONObject("accounts") ?: payload
-        cloudAccounts = accounts
-        val gen = proxyGeneration.incrementAndGet()
+        val previous = cloudAccounts
         runCatching {
             val interceptor = OkHttp.cloudAuthInterceptor()
             interceptor.clearCloudAccounts()
             val tvDir = Path.tv()
             tvDir.mkdirs()
+            // Clear only credentials that this service actually wrote. A
+            // plugin may have independently installed a different account.
+            for ((id, spec) in CLOUD_COOKIE_FILES) {
+                val old = previous.optJSONObject(id) ?: continue
+                val key = if (spec.useToken) "token" else "cookie"
+                if (!accounts.optJSONObject(id)?.optString(key).isNullOrBlank()) continue
+                val value = old.optString(key).trim()
+                val file = File(tvDir, spec.fileName)
+                if (value.isNotEmpty() && file.isFile &&
+                    file.length() == value.toByteArray(Charsets.UTF_8).size.toLong() &&
+                    file.readText(Charsets.UTF_8) == value) {
+                    check(file.delete()) { "Cloud credential cleanup failed" }
+                }
+            }
 
             val keys = accounts.keys()
             while (keys.hasNext()) {
@@ -189,9 +203,13 @@ class AndroidSpiderServer(
                 }
                 writeCloudCredentialFile(tvDir, id, cookie, token)
             }
-        }.onFailure { err ->
-            Log.w(TAG, "Failed applying cloud account credentials", err)
+        }.getOrElse {
+            Log.w(TAG, "Failed to synchronize cloud account state")
+            return jsonResponse(Response.Status.INTERNAL_ERROR,
+                JSONObject().put("code", -1).put("stage", "cloud-accounts"))
         }
+        cloudAccounts = accounts
+        val gen = proxyGeneration.incrementAndGet()
         return jsonResponse(
             Response.Status.OK,
             JSONObject()
@@ -234,7 +252,7 @@ class AndroidSpiderServer(
         val spec = CLOUD_COOKIE_FILES[id] ?: return
         val value = if (spec.useToken) token else cookie
         if (value.isNotEmpty()) {
-            runCatching { File(tvDir, spec.fileName).writeText(value, Charsets.UTF_8) }
+            File(tvDir, spec.fileName).writeText(value, Charsets.UTF_8)
         }
     }
 

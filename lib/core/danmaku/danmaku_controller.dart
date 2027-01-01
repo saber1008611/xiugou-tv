@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -60,6 +61,7 @@ class DanmakuController extends ValueNotifier<DanmakuState> {
     DanmakuSource source = DanmakuSource.primary,
     String customApiUrl = '',
     this._customProtocol = DanmakuProtocol.auto,
+    this._disabled = const {},
     Iterable<DanmakuSource>? automaticSources,
     DanmakuApi Function(DanmakuSource)? apiFactory,
   })  : _source = source,
@@ -74,7 +76,8 @@ class DanmakuController extends ValueNotifier<DanmakuState> {
     _apiFactory = apiFactory ??
         ((source) => DanmakuApi(
               source: source,
-              base: danmakuApiBaseFor(source, customBase: _customApiUrl),
+              base: source == DanmakuSource.site ? _siteApi :
+                  danmakuApiBaseFor(source, customBase: _customApiUrl),
               customProtocol: _customProtocol,
             ));
     if (api != null) {
@@ -93,7 +96,56 @@ class DanmakuController extends ValueNotifier<DanmakuState> {
   final List<DanmakuSource>? _automaticSourceOverride;
   List<DanmakuSource> get _automaticSources =>
       _automaticSourceOverride ??
-      configuredDanmakuSources(customBase: _customApiUrl);
+      [
+        if (!_disabled.contains(DanmakuSource.site.id) && (_siteApi.isNotEmpty || _direct.isNotEmpty))
+          DanmakuSource.site,
+        ...configuredDanmakuSources(customBase: _customApiUrl, disabled: _disabled),
+      ];
+
+  String _siteApi = '';
+  String _sitePayload = '';
+  List<DanmakuCandidate> _direct = const [];
+  Set<String> _disabled;
+  Set<String> get disabledSources => Set.unmodifiable(_disabled);
+
+  Future<void> updateDisabled(Set<String> disabled) async {
+    if (setEquals(disabled, _disabled)) return;
+    _disabled = disabled;
+    await selectSource(_disabled.contains(_source.id) ? DanmakuSource.automatic : _source, refresh: true);
+  }
+
+  /// Only playback results can supply direct tracks. Never treat a local
+  /// file, a script instruction, or a live session handle as a VOD URL.
+  void setSiteTracks(String api, String payload) {
+    if (_siteApi == api && _sitePayload == payload) return;
+    _siteApi = api;
+    _sitePayload = payload;
+    _apis.remove(DanmakuSource.site)?.close();
+    _direct = parseSiteTracks(payload);
+    _searchCache.clear();
+    clear();
+  }
+
+  static List<DanmakuCandidate> parseSiteTracks(String payload) {
+    Object? data = payload.trim();
+    if (payload.trim().isEmpty || payload.length > 262144) return const [];
+    if (payload.trimLeft().startsWith('[') || payload.trimLeft().startsWith('{')) {
+      try { data = jsonDecode(payload); } on FormatException { return const []; }
+    }
+    final out = <DanmakuCandidate>[];
+    for (final raw in (data is List ? data : [data]).take(16)) {
+      final url = (raw is Map ? raw['url'] : raw)?.toString().trim() ?? '';
+      final uri = Uri.tryParse(url);
+      if (uri == null || !['http','https'].contains(uri.scheme) || uri.host.isEmpty ||
+          uri.userInfo.isNotEmpty || uri.path.startsWith('/script-danmaku/') ||
+          out.any((d) => d.url == url)) {
+        continue;
+      }
+      final name = raw is Map ? raw['name']?.toString().trim() : null;
+      out.add(DanmakuCandidate(name: name == null || name.isEmpty ? '站源弹幕' : name, url: url));
+    }
+    return out;
+  }
 
   late final DanmakuApi Function(DanmakuSource) _apiFactory;
   final _apis = <DanmakuSource, DanmakuApi>{};
@@ -252,7 +304,7 @@ class DanmakuController extends ValueNotifier<DanmakuState> {
       return;
     }
 
-    if (query.episodeUnresolved) {
+    if (query.episodeUnresolved && !(_routes.contains(DanmakuSource.site) && _direct.isNotEmpty)) {
       _set(DanmakuState(
         phase: DanmakuLoadPhase.none,
         requestKey: key,
@@ -281,6 +333,18 @@ class DanmakuController extends ValueNotifier<DanmakuState> {
   ) async {
     _set(DanmakuState(phase: DanmakuLoadPhase.searching, requestKey: key));
     _checkCancelled(token);
+    if (source == DanmakuSource.site) {
+      for (final candidate in _direct) {
+        try {
+          final result = await _readCandidate(key, (source: source, candidate: candidate), token);
+          if (result.phase == DanmakuLoadPhase.ready) return result;
+        } on DanmakuException {
+          _checkCancelled(token);
+        }
+      }
+      if (_siteApi.isEmpty) return DanmakuState(phase: DanmakuLoadPhase.none, requestKey: key);
+    }
+    if (query.episodeUnresolved) return DanmakuState(phase: DanmakuLoadPhase.none, requestKey: key);
     final candidates = await _apiFor(source).search(
       query.searchName,
       query.searchEpisode,
@@ -288,7 +352,8 @@ class DanmakuController extends ValueNotifier<DanmakuState> {
     );
     _checkCancelled(token);
     // 模糊搜索首位可能是另一部片或另一集，必须校验片名 / 季 / 集号。
-    final matched = DanmakuMatcher.select(query, candidates);
+    final matched = source == DanmakuSource.site && candidates.length == 1
+        ? candidates : DanmakuMatcher.select(query, candidates);
     if (matched.isEmpty) {
       return DanmakuState(
         phase: DanmakuLoadPhase.none,
@@ -307,8 +372,9 @@ class DanmakuController extends ValueNotifier<DanmakuState> {
   }
 
   /// 手动切换偏好：取消旧请求、清掉手选，按新偏好重新加载当前集。
-  Future<void> selectSource(DanmakuSource source) async {
-    if (_disposed || source == _source) return;
+  Future<void> selectSource(DanmakuSource source, {bool refresh = false}) async {
+    if (_disabled.contains(source.id)) source = DanmakuSource.automatic;
+    if (_disposed || (!refresh && source == _source)) return;
     _token?.cancel();
     _token = null;
     _cancelSearch();
@@ -612,7 +678,7 @@ class DanmakuController extends ValueNotifier<DanmakuState> {
     final String cacheKey;
     try {
       final identity = cacheKeyOf(candidate, source: source);
-      cacheKey = source == DanmakuSource.custom
+      cacheKey = source == DanmakuSource.site ? '$key|${candidate.url}' : source == DanmakuSource.custom
           ? '$_customApiUrl|${_customProtocol.id}|$identity'
           : identity;
     } on FormatException {

@@ -81,7 +81,7 @@ class DesktopSidebar extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'XTV',
+                        '修狗TV',
                         style: TextStyle(
                           fontSize: AppType.caption,
                           fontWeight: FontWeight.bold,

@@ -502,7 +502,7 @@ class _DataBackupCardState extends State<_DataBackupCard> {
     final location = await getSaveLocation(
       suggestedName: suggestedName,
       acceptedTypeGroups: const [
-        XTypeGroup(label: 'XTV 数据备份', extensions: ['json']),
+        XTypeGroup(label: '修狗TV 数据备份', extensions: ['json']),
       ],
     );
     return location?.path;
@@ -513,7 +513,7 @@ class _DataBackupCardState extends State<_DataBackupCard> {
     if (pick != null) return pick();
     final file = await openFile(
       acceptedTypeGroups: const [
-        XTypeGroup(label: 'XTV 数据备份', extensions: ['json']),
+        XTypeGroup(label: '修狗TV 数据备份', extensions: ['json']),
       ],
     );
     return file?.path;

@@ -1,29 +1,17 @@
+import 'dart:typed_data';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 
 import '../config/app_env.dart';
 import '../net/http_client_factory.dart';
 import 'danmaku_models.dart';
-import 'anime_flow_client.dart';
 import 'bilibili_client.dart';
 import '../net/windows_manual_proxy.dart';
 import 'danmaku_protocol.dart';
 import 'danmaku_source.dart';
 
-/// §43 弹幕服务地址与访问令牌：由维护者在 `config/app.env` 里配置，代码与仓库里不保存真实值。
-///
-/// - 面向用户：用户用的是维护者打包好的安装包（打包时自动注入），**不需要也看不到**这项配置；
-/// - 维护者本机：`flutter run`（带不带其它参数都行）开发态会自动读 `config/app.env`，见 [AppEnv]；
-/// - 其他开发者：这是留给你的「可选」口子——不建 `config/app.env` 就是不用内置弹幕服务，
-///   播放页没有弹幕按钮 / D 键、不发任何请求，其余功能照常；
-///   想要弹幕可以二选一：按开发者指北自己部署服务并填这里，或者直接在
-///   「设置 → 播放器与解码 → 弹幕 → 自定义接口」里填地址（用户设置，见 [DanmakuSource.custom]）；
-/// - `config/app.env` 已被 `.gitignore` 排除，**不要提交**；入库的只有空值模板 `config/app.env.example`。
-///
-/// 服务是自部署的 LogVar Danmu API（https://github.com/qfw66/danmu_api），令牌放在路径第一段。
-/// 注意：值会编进发布的 exe，只能防「拿仓库代码就能用」，挡不住拆包或抓包；防滥用靠服务端限流 / 换令牌。
+/// Optional deployment-specific endpoints. Public sources are defined separately.
 String get kDanmakuApiBase => composeDanmakuApiBase(
     AppEnv.get('XIUGOU_DANMAKU_URL'), AppEnv.get('XIUGOU_DANMAKU_TOKEN'));
 
@@ -33,7 +21,9 @@ String get kDanmakuApiBase => composeDanmakuApiBase(
 String danmakuApiBaseFor(DanmakuSource source, {String customBase = ''}) =>
     switch (source) {
       DanmakuSource.automatic => '',
-      DanmakuSource.animeFlow => AnimeFlowClient.configured ? AnimeFlowClient.origin : '',
+      DanmakuSource.site => '',
+      DanmakuSource.public3 || DanmakuSource.public6 ||
+          DanmakuSource.public11 || DanmakuSource.public13 => source.endpoint,
       DanmakuSource.bilibili => BilibiliClient.origin,
       DanmakuSource.primary => kDanmakuApiBase,
       DanmakuSource.secondary => _backupApiBase('XIUGOU_DANMAKU_SECONDARY_URL'),
@@ -67,10 +57,10 @@ bool isValidDanmakuBase(String raw) => normalizeDanmakuBase(raw).isNotEmpty;
 /// 当前可用的接口：用户自定义的排在最前（自动模式优先用它），其后是本次构建内置的。
 ///
 /// 自定义接口是「用户显式指定」，所以比内置接口优先；它不可达时自动模式仍会退到内置接口。
-List<DanmakuSource> configuredDanmakuSources({String customBase = ''}) => [
+List<DanmakuSource> configuredDanmakuSources({String customBase = '', Set<String> disabled = const {}}) => [
       if (normalizeDanmakuBase(customBase).isNotEmpty) DanmakuSource.custom,
       for (final source in DanmakuSource.values)
-        if (source != DanmakuSource.automatic &&
+        if (!disabled.contains(source.id) && source != DanmakuSource.automatic &&
             source != DanmakuSource.custom &&
             _isHttpBase(danmakuApiBaseFor(source)))
           source,
@@ -170,7 +160,7 @@ class DanmakuApi {
   final DanmakuSource _source;
   final _bili = BilibiliClient();
   bool get _bilibili => _source == DanmakuSource.bilibili;
-  bool get _flow => _source == DanmakuSource.animeFlow;
+  bool get _site => _source == DanmakuSource.site;
   final DanmakuProtocol _protocol;
   final HttpClient? _client;
   final String? Function() _proxy;
@@ -227,7 +217,6 @@ class DanmakuApi {
     required Future<List<DanmakuCandidate>> Function() dandanplay,
     DanmakuCancelToken? cancel,
   }) async {
-    if (_flow) return dandanplay();
     if (_source != DanmakuSource.custom) return fongmi();
     switch (_protocol) {
       case DanmakuProtocol.fongmi:
@@ -253,13 +242,10 @@ class DanmakuApi {
       String keyword, DanmakuCancelToken? cancel) async {
     final trimmed = keyword.trim();
     if (trimmed.isEmpty) return const [];
-    final searchUri = Uri.tryParse(_flow
-        ? '$_base${AnimeFlowClient.prefix}/search/episodes'
-        : '$_base/api/v2/search');
+    final searchUri = Uri.tryParse('$_base/api/v2/search');
     if (searchUri == null) throw const DanmakuException('未配置弹幕服务');
     final body = await _get(
-      searchUri.replace(queryParameters: _flow
-          ? {'anime': trimmed, 'v2': 'true'} : {'keyword': trimmed}),
+      searchUri.replace(queryParameters: {'keyword': trimmed}),
       searchTimeout,
       cancel,
     );
@@ -269,18 +255,14 @@ class DanmakuApi {
     for (final anime in animes.take(_dandanplayAnimeLimit)) {
       if (cancel?.isCancelled ?? false) throw const DanmakuException('已取消');
       try {
-        // Flow v2 search already supplies the season's episode IDs.
-        if (_flow && anime.episodes != null && anime.episodes!.isNotEmpty) {
+        if (anime.episodes != null && anime.episodes!.isNotEmpty) {
           out.addAll(_episodeCandidates(anime.title, anime.episodes!));
           if (out.length >= _dandanplayCandidateLimit) break;
           continue;
         }
-        final detailUri = Uri.tryParse(_flow
-            ? '$_base${AnimeFlowClient.prefix}/bangumi/${anime.id}'
-            : '$_base/api/v2/bangumi/${anime.id}');
+        final detailUri = Uri.tryParse('$_base/api/v2/bangumi/${anime.id}');
         if (detailUri == null) continue;
         final detail = await _get(detailUri, searchTimeout, cancel);
-        if (_flow && detail == '{}') continue;
         out.addAll(_parseDandanplayEpisodes(anime.title, detail));
         if (out.length >= _dandanplayCandidateLimit) break;
       } on DanmakuException catch (error) {
@@ -362,7 +344,7 @@ class DanmakuApi {
       final parsed = id is int ? id : int.tryParse('${id ?? ''}');
       if (parsed == null) continue;
       var episodeTitle = item['episodeTitle']?.toString().trim() ?? '';
-      if (_flow) {
+      {
         final number = int.tryParse('${item['episodeNumber']}');
         if (number != null && number > 0 &&
             !RegExp(r'第\s*\d+\s*[集话話]').hasMatch(episodeTitle)) {
@@ -371,8 +353,7 @@ class DanmakuApi {
       }
       out.add(DanmakuCandidate(
         name: episodeTitle.isEmpty ? animeTitle : '$animeTitle - $episodeTitle',
-        url: _flow ? '$_base${AnimeFlowClient.prefix}/$parsed?withRelated=true'
-            : '$_base/api/v2/comment/$parsed',
+        url: '$_base/api/v2/comment/$parsed',
       ));
     }
     if (episodes.isNotEmpty && out.isEmpty) {
@@ -383,10 +364,24 @@ class DanmakuApi {
 
   Future<List<DanmakuCandidate>> _search(
       Map<String, String> queryParameters, DanmakuCancelToken? cancel) async {
+    if (_site) {
+      final template = _base.contains('{name}') || _base.contains('{episode}');
+      final url = _base.replaceAll('{name}', Uri.encodeComponent(queryParameters['name'] ?? ''))
+          .replaceAll('{episode}', Uri.encodeComponent(queryParameters['episode'] ?? ''));
+      final uri = Uri.tryParse(url);
+      if (uri == null) throw const DanmakuException('站源弹幕接口无效');
+      final body = await _get(uri, const Duration(seconds: 8), cancel,
+          form: template ? null : queryParameters);
+      try {
+        return DanmakuCandidate.listFromJson(jsonDecode(body), strict: true);
+      } on FormatException {
+        throw const DanmakuException('站源弹幕搜索响应格式错误');
+      }
+    }
     final endpoint = Uri.tryParse('$_base/danmaku');
     if (endpoint == null) throw const DanmakuException('未配置弹幕服务');
     final uri = endpoint.replace(queryParameters: queryParameters);
-    final body = await _get(uri, searchTimeout, cancel);
+    final body = await _get(uri, _source.endpoint.isEmpty ? searchTimeout : const Duration(seconds: 8), cancel);
     try {
       return DanmakuCandidate.listFromJson(jsonDecode(body), strict: true);
     } on FormatException {
@@ -397,15 +392,15 @@ class DanmakuApi {
   /// 取某个候选的弹幕原始 JSON 文本（交给缓存层落盘，再由 [DanmakuTrack] 解析）。
   Future<String> fetchComments(DanmakuCandidate candidate, {DanmakuCancelToken? cancel}) async {
     try {
-      return await _get(Uri.parse((_flow || _bilibili) ? candidate.url : candidate.jsonUrl), commentTimeout, cancel);
+      return await _get(Uri.parse((_site || _bilibili) ? candidate.url : candidate.jsonUrl), commentTimeout, cancel);
     } on FormatException {
       throw const DanmakuException('弹幕取数地址无效');
     }
   }
 
-  Future<String> _get(Uri uri, Duration timeout, DanmakuCancelToken? cancel) async {
+  Future<String> _get(Uri uri, Duration timeout, DanmakuCancelToken? cancel, {Map<String,String>? form}) async {
     if (_closed || (cancel?.isCancelled ?? false)) throw const DanmakuException('已取消');
-    if (!_isHttpBase(_base)) throw const DanmakuException('未配置弹幕服务');
+    if (!_site && !_isHttpBase(_base)) throw const DanmakuException('未配置弹幕服务');
     if (!(uri.isScheme('http') || uri.isScheme('https')) || uri.host.isEmpty) {
       throw const DanmakuException('弹幕请求地址无效');
     }
@@ -431,23 +426,21 @@ class DanmakuApi {
       cancelled.completeError(const DanmakuException('已取消'));
     }
 
-    Future<String> readResponse({bool retryClock = true}) async {
+    Future<String> readResponse() async {
       if (interrupted) throw const DanmakuException('已取消');
-      final req = request = await client.getUrl(uri);
+      final req = request = await client.openUrl(form == null ? 'GET' : 'POST', uri);
       if (interrupted) {
         req.done.ignore();
         req.abort();
         throw const DanmakuException('已取消');
       }
       req.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      if (_flow) AnimeFlowClient.prepare(req);
       if (_bilibili) _bili.prepare(req);
-      final response = await req.close();
-      if (_flow && AnimeFlowClient.syncClock(response.headers.date) &&
-          retryClock && response.statusCode == HttpStatus.unauthorized && !interrupted) {
-        await response.drain<void>();
-        return readResponse(retryClock: false);
+      if (form != null) {
+        req.headers.contentType = ContentType('application','x-www-form-urlencoded',charset:'utf-8');
+        req.write(Uri(queryParameters: form).query);
       }
+      final response = await req.close();
       if (interrupted || response.statusCode != HttpStatus.ok) {
         response.listen(null).cancel().ignore();
         if (interrupted) throw const DanmakuException('已取消');
@@ -455,24 +448,19 @@ class DanmakuApi {
       }
 
       final iterator = chunks = StreamIterator<List<int>>(response);
-      final bytes = <int>[];
+      final bytes = BytesBuilder(copy:false);
       while (await iterator.moveNext()) {
-        bytes.addAll(iterator.current);
+        if (bytes.length + iterator.current.length > 32 * 1024 * 1024) {
+          abort();
+          throw const DanmakuException('弹幕响应过大');
+        }
+        bytes.add(iterator.current);
       }
       if (interrupted) throw const DanmakuException('已取消');
       if (_bilibili && uri.path == BilibiliClient.commentsPath) {
-        return BilibiliClient.decodeComments(bytes);
+        return BilibiliClient.decodeComments(bytes.takeBytes());
       }
-      final body = utf8.decode(bytes);
-      if (!_flow) return body;
-      try {
-        return body.length < 65536
-            ? AnimeFlowClient.unwrap(body)
-            : await Isolate.run(() => AnimeFlowClient.unwrap(body));
-      } on FormatException catch (error) {
-        throw DanmakuException(error.message.startsWith('AnimeFlow')
-            ? error.message : 'AnimeFlow 响应格式错误');
-      }
+      return utf8.decode(bytes.takeBytes());
     }
 
     _activeRequests.add(cancelRequest);

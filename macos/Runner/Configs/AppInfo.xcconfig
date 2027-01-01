@@ -11,4 +11,4 @@ PRODUCT_NAME = xiugou_tv
 PRODUCT_BUNDLE_IDENTIFIER = com.xiugoutv.xiugouTv
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 XTV. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 com.xiugoutv. All rights reserved.

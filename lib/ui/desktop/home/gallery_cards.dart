@@ -61,10 +61,51 @@ class _GalleryArrow extends StatelessWidget {
   }
 }
 
+class _GalleryHeading extends StatelessWidget {
+  const _GalleryHeading(this.title, this.onOpen);
+  final String title;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.palette.textTitle;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(10),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(XtvIcons.chevronRight, size: 18, color: color),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _GalleryPosterRail extends StatefulWidget {
   const _GalleryPosterRail({
     super.key,
     required this.title,
+    required this.onOpen,
     required this.count,
     required this.cardBuilder,
     this.gutter = 36,
@@ -74,6 +115,7 @@ class _GalleryPosterRail extends StatefulWidget {
     this.onLoadMore,
   });
   final String title;
+  final VoidCallback onOpen;
   final int count;
   final IndexedWidgetBuilder cardBuilder;
   final double gutter;
@@ -159,22 +201,8 @@ class _GalleryPosterRailState extends State<_GalleryPosterRail> {
         children: [
           Padding(
             padding: EdgeInsets.symmetric(horizontal: widget.gutter),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.title,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: context.palette.textTitle,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            child: _GalleryHeading(widget.title, widget.onOpen),
           ),
-          const SizedBox(height: 12),
           SizedBox(
             height: widget.size.height,
             child: LayoutBuilder(
@@ -289,7 +317,6 @@ class _GalleryPosterRailState extends State<_GalleryPosterRail> {
 
 class _GalleryPosterCard extends StatelessWidget {
   const _GalleryPosterCard({
-    super.key,
     required this.title,
     required this.subtitle,
     required this.artwork,
@@ -311,6 +338,11 @@ class _GalleryPosterCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final compact = size.width < 160;
+    final inset = math.min(9.0, size.width * .055);
+    final fontSize = (size.width * .1).clamp(10.0, AppType.label);
+    final scaled = MediaQuery.textScalerOf(context).scale(fontSize);
+    final showSubtitle = size.height > scaled * 3.6 + inset;
     return FocusRing(
       onTap: onTap,
       semanticLabel: isEmby
@@ -359,9 +391,9 @@ class _GalleryPosterCard extends StatelessWidget {
                 ),
               ),
               Positioned(
-                left: 9,
-                right: 9,
-                bottom: 9,
+                left: inset,
+                right: inset,
+                bottom: inset,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -374,7 +406,7 @@ class _GalleryPosterCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: AppType.label,
+                              fontSize: fontSize,
                               fontWeight: FontWeight.bold,
                               color: palette.textTitle,
                             ),
@@ -382,14 +414,14 @@ class _GalleryPosterCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    if (subtitle.isNotEmpty) ...[
+                    if (showSubtitle && subtitle.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(
                         subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: AppType.label,
+                          fontSize: fontSize,
                           color: dark
                               ? const Color(0xE6FFFFFF)
                               : palette.textBody,
@@ -399,9 +431,9 @@ class _GalleryPosterCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (tags case final badges?)
+              if (tags case final badges? when !compact)
                 Positioned(top: 7, left: 7, child: badges),
-              if (score case final value? when value.isNotEmpty)
+              if (score case final value? when !compact && value.isNotEmpty)
                 Positioned(
                   top: 7,
                   left: isEmby ? null : 7,

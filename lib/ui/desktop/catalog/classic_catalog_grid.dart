@@ -1,3 +1,4 @@
+import '../widgets/media_hold.dart';
 import '../../theme/xtv_icons.dart';
 import 'dart:math' as math;
 
@@ -88,7 +89,8 @@ class ClassicCatalogGrid extends StatelessWidget {
                   maxWidth: 512,
                 ),
             onOpen: () => onItem(item),
-            onSearch: onItemSearch != null &&
+            onSearch:
+                onItemSearch != null &&
                     !item.isFolder &&
                     (item.action?.trim().isEmpty ?? true) &&
                     item.name.trim().isNotEmpty
@@ -201,9 +203,7 @@ class _ClassicCatalogCardState extends State<_ClassicCatalogCard> {
     );
     final fallback = ColoredBox(
       color: p.raised,
-      child: Center(
-        child: Icon(XtvIcons.film, size: 40, color: p.textDim),
-      ),
+      child: Center(child: Icon(XtvIcons.film, size: 40, color: p.textDim)),
     );
     const scoreInk = Color(0xFFFFC107);
     return MouseRegion(
@@ -218,178 +218,183 @@ class _ClassicCatalogCardState extends State<_ClassicCatalogCard> {
           onTap: widget.onOpen,
           semanticLabel: item.name,
           borderRadius: _radius,
-          child: GestureDetector(
-            onTap: widget.onOpen,
-            onLongPress: widget.onSearch,
-            excludeFromSemantics: item.sourceType != VodSourceType.emby,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: _hover ? 1.0 : 0.0),
-              duration: duration,
-              curve: ClassicTokens.ease,
-              child: ClipRRect(
-                borderRadius: _radius,
-                child: Stack(
-                  key: ValueKey('catalog-poster-${item.id}'),
-                  fit: StackFit.expand,
-                  children: [
-                    if (widget.image case final image?)
-                      Image(
-                        image: image,
-                        fit: BoxFit.cover,
-                        excludeFromSemantics: true,
-                        errorBuilder: (_, _, _) => fallback,
-                      )
-                    else
-                      fallback,
-                    const DecoratedBox(
-                      decoration: BoxDecoration(gradient: _mask),
-                    ),
-                    if (_hover)
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              p.accentInk.withValues(alpha: .10),
-                              Colors.transparent,
+          child: MediaHold(
+            onHold: widget.onSearch,
+            child: GestureDetector(
+              onTap: widget.onOpen,
+
+              excludeFromSemantics: item.sourceType != VodSourceType.emby,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: _hover ? 1.0 : 0.0),
+                duration: duration,
+                curve: ClassicTokens.ease,
+                child: ClipRRect(
+                  borderRadius: _radius,
+                  child: Stack(
+                    key: ValueKey('catalog-poster-${item.id}'),
+                    fit: StackFit.expand,
+                    children: [
+                      if (widget.image case final image?)
+                        Image(
+                          image: image,
+                          fit: BoxFit.cover,
+                          excludeFromSemantics: true,
+                          errorBuilder: (_, _, _) => fallback,
+                        )
+                      else
+                        fallback,
+                      const DecoratedBox(
+                        decoration: BoxDecoration(gradient: _mask),
+                      ),
+                      if (_hover)
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                p.accentInk.withValues(alpha: .10),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (badge != null ||
+                          widget.tags != null ||
+                          item.embyFavorite)
+                        Positioned(
+                          left: 8,
+                          top: 8,
+                          right: 8,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 4,
+                            children: [
+                              ?widget.tags,
+                              if (badge != null)
+                                Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 3.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xB3121218),
+                                      borderRadius: BorderRadius.circular(
+                                        ClassicTokens.xsRadius,
+                                      ),
+                                      border: Border.all(
+                                        color: const Color(0x33FFFFFF),
+                                        width: .8,
+                                      ),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Color(0x59000000),
+                                          blurRadius: 4,
+                                          offset: Offset(0, 1),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Text(
+                                      badge,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Color(0xFFF2F4F8),
+                                        fontSize: ClassicTokens.body,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: .2,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              if (item.embyFavorite) ...[
+                                const Spacer(),
+                                const EmbyFavoriteBadge(),
+                              ],
                             ],
                           ),
                         ),
-                      ),
-                    if (badge != null || widget.tags != null || item.embyFavorite)
                       Positioned(
-                        left: 8,
-                        top: 8,
-                        right: 8,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 4,
-                          children: [
-                            ?widget.tags,
-                            if (badge != null)
-                              Flexible(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 3.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xB3121218),
-                                    borderRadius: BorderRadius.circular(
-                                      ClassicTokens.xsRadius,
-                                    ),
-                                    border: Border.all(
-                                      color: const Color(0x33FFFFFF),
-                                      width: .8,
-                                    ),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: Color(0x59000000),
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Tooltip(
+                                message: widget.onSearch == null
+                                    ? item.name
+                                    : '${item.name}\n长按左键搜索此片',
+                                excludeFromSemantics: true,
+                                child: Text(
+                                  item.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: _hover
+                                        ? Colors.white
+                                        : const Color(0xFFF0F1F5),
+                                    fontSize: ClassicTokens.label,
+                                    letterSpacing: .2,
+                                    fontWeight: _hover
+                                        ? FontWeight.bold
+                                        : FontWeight.w600,
+                                    shadows: const [
+                                      Shadow(
+                                        color: Color(0xCC000000),
                                         blurRadius: 4,
                                         offset: Offset(0, 1),
                                       ),
                                     ],
                                   ),
-                                  child: Text(
-                                    badge,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Color(0xFFF2F4F8),
-                                      fontSize: ClassicTokens.body,
-                                      fontWeight: FontWeight.w600,
-                                      letterSpacing: .2,
-                                    ),
-                                  ),
                                 ),
                               ),
-                            if (item.embyFavorite) ...[
-                              const Spacer(),
-                              const EmbyFavoriteBadge(),
-                            ],
-                          ],
-                        ),
-                      ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Tooltip(
-                              message: widget.onSearch == null
-                                  ? item.name
-                                  : '${item.name}\n长按左键搜索此片',
-                              excludeFromSemantics: true,
-                              child: Text(
-                                item.name,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: _hover
-                                      ? Colors.white
-                                      : const Color(0xFFF0F1F5),
-                                  fontSize: ClassicTokens.label,
-                                  letterSpacing: .2,
-                                  fontWeight: _hover
-                                      ? FontWeight.bold
-                                      : FontWeight.w600,
-                                  shadows: const [
-                                    Shadow(
-                                      color: Color(0xCC000000),
-                                      blurRadius: 4,
-                                      offset: Offset(0, 1),
+                              if (item.score case final score?
+                                  when score.trim().isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      XtvIcons.star,
+                                      size: 13,
+                                      color: scoreInk,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Flexible(
+                                      child: Text(
+                                        score,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: scoreInk,
+                                          fontSize: ClassicTokens.body,
+                                          fontWeight: FontWeight.bold,
+                                          fontFeatures: AppType.numbers,
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),
-                              ),
-                            ),
-                            if (item.score case final score?
-                                when score.trim().isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    XtvIcons.star,
-                                    size: 13,
-                                    color: scoreInk,
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Flexible(
-                                    child: Text(
-                                      score,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: scoreInk,
-                                        fontSize: ClassicTokens.body,
-                                        fontWeight: FontWeight.bold,
-                                        fontFeatures: AppType.numbers,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              builder: (_, t, child) => CustomPaint(
-                foregroundPainter: _ClassicCardOutline(
-                  Color.lerp(context.glassBorder, p.accentInk, t)!,
-                  1 + .6 * t,
+                builder: (_, t, child) => CustomPaint(
+                  foregroundPainter: _ClassicCardOutline(
+                    Color.lerp(context.glassBorder, p.accentInk, t)!,
+                    1 + .6 * t,
+                  ),
+                  child: child,
                 ),
-                child: child,
               ),
             ),
           ),

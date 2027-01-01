@@ -13,16 +13,18 @@ class DanmakuSourceDropdown extends StatelessWidget {
     required this.source,
     required this.onChanged,
     this.customBase = '',
+    this.disabled = const {},
     this.onPlayerOverlay = false,
   });
 
   final DanmakuSource source;
   final ValueChanged<DanmakuSource> onChanged;
   final String customBase;
+  final Set<String> disabled;
   final bool onPlayerOverlay;
   @override
   Widget build(BuildContext context) {
-    final configured = configuredDanmakuSources(customBase: customBase);
+    final configured = configuredDanmakuSources(customBase: customBase, disabled: disabled);
     // 保留真实偏好：配置缺失时不能把另一个接口显示为已选，尤其不能禁用唯一可用的自定义项。
     final sources = <DanmakuSource>{
       DanmakuSource.automatic,

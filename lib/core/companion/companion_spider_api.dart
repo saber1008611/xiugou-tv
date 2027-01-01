@@ -926,6 +926,12 @@ String? selectSpiderPlayUrl(Object? raw) {
   return (qualities: qualities, index: 0);
 }
 
+String _vodDanmaku(Object? raw) {
+  if (raw is String) return raw.trim();
+  if (raw is List || raw is Map) return jsonEncode(raw);
+  return '';
+}
+
 List<LiveDanmakuSource> _readLiveDanmakuSources(
     Object? raw, String companionBase, String siteKey) {
   if (raw is! List) return const [];
@@ -1037,6 +1043,7 @@ class SpiderPlayResult {
   final List<PlaybackQuality> qualities;
   final int qualityIndex;
   final List<LiveDanmakuSource> liveDanmakuSources;
+  final String vodDanmaku;
   final List<SourceSubtitle> subtitles;
 
   const SpiderPlayResult({
@@ -1046,6 +1053,7 @@ class SpiderPlayResult {
     this.qualities = const [],
     this.qualityIndex = 0,
     this.liveDanmakuSources = const [],
+    this.vodDanmaku = '',
     this.subtitles = const [],
   });
 
@@ -1118,6 +1126,8 @@ class SpiderPlayResult {
       headers: headers,
       qualityIndex: selection.index,
       liveDanmakuSources: liveDanmakuSources,
+      vodDanmaku: liveDanmakuSources.isEmpty
+          ? _vodDanmaku(decoded['danmaku'] ?? decoded['danmu']) : '',
       subtitles: SourceSubtitle.parse(decoded['subs']),
       qualities: qualities.length < 2
           ? const []

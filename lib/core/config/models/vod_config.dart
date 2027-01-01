@@ -508,6 +508,7 @@ class FlagRule {
 /// TVBox 影视配置总集模型
 class VodConfig {
   final String? spider;
+  final String danmaku;
   final String? wallpaper;
   final String? warning;
   final List<Site> sites;
@@ -521,6 +522,7 @@ class VodConfig {
 
   const VodConfig({
     this.spider,
+    this.danmaku = '',
     this.wallpaper,
     this.warning,
     this.sites = const [],
@@ -552,6 +554,7 @@ class VodConfig {
 
     return VodConfig(
       spider: rawSpider,
+      danmaku: (json['danmaku'] ?? json['danmu'] ?? '').toString().trim(),
       wallpaper: json['wallpaper']?.toString(),
       warning: json['warning']?.toString(),
       sites: _withUniqueKeys(effectiveSites
@@ -717,6 +720,7 @@ class VodConfig {
 
   Map<String, dynamic> toJson() => {
     if (spider != null) 'spider': spider,
+    if (danmaku.isNotEmpty) 'danmaku': danmaku,
     if (wallpaper != null) 'wallpaper': wallpaper,
     if (warning != null) 'warning': warning,
     'sites': sites.map((s) => s.toJson()).toList(),

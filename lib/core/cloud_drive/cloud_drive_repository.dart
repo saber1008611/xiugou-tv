@@ -17,7 +17,8 @@ class CloudDriveRepository extends ChangeNotifier {
 
   final CloudDriveCredentialStore _store;
   final CloudDriveAuthService _authService;
-  Future<void> Function(Map<String, dynamic> payload)? onSyncCompanion;
+  Future<bool> Function(Map<String, dynamic> payload)? onSyncCompanion;
+  bool lastSyncConfirmed = false;
 
   Map<CloudDriveProvider, CloudDriveCredential> _accounts = const {};
   bool _loaded = false;
@@ -157,10 +158,11 @@ class CloudDriveRepository extends ChangeNotifier {
   }
 
   Future<void> _syncNow() async {
+    lastSyncConfirmed = false;
     final sync = onSyncCompanion;
     if (sync == null) return;
     try {
-      await sync(companionPayload());
+      lastSyncConfirmed = await sync(companionPayload());
     } catch (_) {
       // 伴随服务未启动或暂时不可用时不阻断本地保存；下次拉起时自动补发。
     }

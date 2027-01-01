@@ -208,6 +208,7 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
             s.autoPlayNextEpisode && s.preloadNextEpisode;
         final danmakuSources = configuredDanmakuSources(
           customBase: s.danmaku.customApiUrl,
+          disabled: s.danmaku.disabledSources,
         );
         return _PanelScaffold(
           title: '播放器与解码',
@@ -844,6 +845,33 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                       ),
                     ),
                   ),
+                  for (final entry in DanmakuSource.values.where((v) => v.isLibrary))
+                    SettingsRow(
+                      icon: entry == DanmakuSource.site ? XtvIcons.link : XtvIcons.messageCircle,
+                      title: entry == DanmakuSource.site ? '自动接入站源弹幕' : entry.label,
+                      description: entry == DanmakuSource.site
+                          ? '自动选择时优先使用站源提供的弹幕，缺失或失败时尝试已启用的接口'
+                          : '弹幕库',
+                      trailing: Switch.adaptive(
+                        key: ValueKey('setting-danmaku-${entry.id}'),
+                        value: !s.danmaku.disabledSources.contains(entry.id),
+                        onChanged: (enabled) {
+                          final current = settingsRepository.playerSettings;
+                          final d = current.danmaku;
+                          final disabled = {...d.disabledSources};
+                          if (enabled) {
+                            disabled.remove(entry.id);
+                          } else {
+                            disabled.add(entry.id);
+                          }
+                          _update(current.copyWith(danmaku: d.copyWith(
+                            disabledSources: disabled,
+                            source: disabled.contains(d.source.id)
+                                ? DanmakuSource.automatic : d.source,
+                          )));
+                        },
+                      ),
+                    ),
                   if (danmakuSources.isNotEmpty)
                     SettingsRow(
                       icon: XtvIcons.link,

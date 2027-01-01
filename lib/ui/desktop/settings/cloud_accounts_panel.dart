@@ -5,9 +5,11 @@ class CloudAccountsPanel extends StatefulWidget {
   const CloudAccountsPanel({
     super.key,
     required this.repository,
+    this.onOpenSiteSettings,
   });
 
   final CloudDriveRepository repository;
+  final VoidCallback? onOpenSiteSettings;
 
   @override
   State<CloudAccountsPanel> createState() => _CloudAccountsPanelState();
@@ -19,6 +21,9 @@ class _CloudAccountsPanelState extends State<CloudAccountsPanel> {
   bool _bannerError = false;
 
   CloudDriveRepository get _repo => widget.repository;
+
+  String get _syncLabel => _repo.lastSyncConfirmed
+      ? '站源服务已接收' : '待站源服务就绪后同步';
 
   void _setMessage(String text, {bool error = false}) {
     if (!mounted) return;
@@ -45,7 +50,7 @@ class _CloudAccountsPanelState extends State<CloudAccountsPanel> {
     if (result.credential case final credential?) {
       try {
         await _repo.saveCredential(credential);
-        _setMessage('${provider.fullName}扫码登录成功，已同步至站源服务');
+        _setMessage('${provider.fullName}扫码登录成功，$_syncLabel');
       } catch (error) {
         _setMessage('$error', error: true);
       }
@@ -65,7 +70,7 @@ class _CloudAccountsPanelState extends State<CloudAccountsPanel> {
     if (!mounted || credential == null) return;
     try {
       await _repo.saveCredential(credential);
-      _setMessage('${provider.fullName}登录成功，已同步至站源服务');
+      _setMessage('${provider.fullName}登录成功，$_syncLabel');
     } catch (error) {
       _setMessage('$error', error: true);
     }
@@ -92,8 +97,8 @@ class _CloudAccountsPanelState extends State<CloudAccountsPanel> {
       } else {
         _setMessage(
           saved.statusMessage?.isNotEmpty == true
-              ? '${saved.statusMessage}，已同步至站源服务'
-              : '${provider.fullName}凭据已保存并同步至站源服务',
+              ? '${saved.statusMessage}，$_syncLabel'
+              : '${provider.fullName}凭据已保存，$_syncLabel',
         );
       }
     } catch (error) {
@@ -120,7 +125,7 @@ class _CloudAccountsPanelState extends State<CloudAccountsPanel> {
           error: true,
         );
       } else {
-        _setMessage('挂载直链已保存并同步至站源服务');
+        _setMessage('挂载直链已保存，$_syncLabel');
       }
     } catch (error) {
       _setMessage('$error', error: true);
@@ -172,7 +177,7 @@ class _CloudAccountsPanelState extends State<CloudAccountsPanel> {
         return _PanelScaffold(
           title: '网盘登录',
           subtitle:
-              '统一登录常用网盘、账号与挂载直链。导入的源未自带 Cookie 时将自动复用这里的登录态；源自带凭据优先。凭据仅通过系统加密保存在本机。',
+              '统一登录会同步给支持的站源，站源自带凭据优先。使用独立账号的插件需要单独授权。',
           sourceSection: true,
           actions: [
             Container(
@@ -194,6 +199,16 @@ class _CloudAccountsPanelState extends State<CloudAccountsPanel> {
             ),
           ],
           children: [
+            if (widget.onOpenSiteSettings != null)
+              SettingsRow(
+                title: '站源设置中心',
+                description: '打开当前配置的插件设置，完成网盘独立授权',
+                trailing: TextButton.icon(
+                  onPressed: widget.onOpenSiteSettings,
+                  icon: const Icon(XtvIcons.chevronRight, size: 17),
+                  label: const Text('打开'),
+                ),
+              ),
             if (_repo.loadError case final loadError?)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.md),
