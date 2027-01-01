@@ -42,6 +42,7 @@ param(
     [switch]$SkipZip,
     [switch]$SkipInstaller,
     [switch]$AllowMachineInstallCoexistence,
+    [switch]$PublicBuild,
     [string]$BuildConfigFile
 )
 
@@ -50,8 +51,10 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ProjectRoot = (Resolve-Path "$ScriptDir/..").Path
 . (Join-Path $ScriptDir 'package_tree.ps1')
 . (Join-Path $ScriptDir 'client_build_config.ps1')
-if (!$BuildConfigFile) { $BuildConfigFile = Join-Path $ProjectRoot 'config/app.env' }
-$clientConfig = Get-PackageClientConfig (Resolve-Path -LiteralPath $BuildConfigFile).Path
+if (!$PublicBuild) {
+    if (!$BuildConfigFile) { $BuildConfigFile = Join-Path $ProjectRoot 'config/app.env' }
+    $clientConfig = Get-PackageClientConfig (Resolve-Path -LiteralPath $BuildConfigFile).Path
+}
 . (Join-Path $ScriptDir 'release_test_helpers.ps1')
 if ($SkipZip -and $SkipInstaller) { throw 'At least one package must be verified.' }
 # /CURRENTUSER uses a separate HKCU registration; opt-in coexistence additionally
@@ -189,20 +192,19 @@ Write-Host "  产物目录：$ArtifactDir" -ForegroundColor Cyan
 Write-Host "  临时目录：$SmokeRoot" -ForegroundColor Cyan
 Write-Host "======================================================" -ForegroundColor Cyan
 
-function Get-NormalizedVersion([string]$Raw) {
-    if (-not $Raw) { return "" }
-    $v = $Raw.Trim() -replace '[, ]+', '.'
-    while (($v.Split('.').Count -gt 3) -and $v.EndsWith('.0')) { $v = $v.Substring(0, $v.Length - 2) }
-    return $v
-}
+$pubLines = @(Select-String -LiteralPath (Join-Path $ProjectRoot 'pubspec.yaml') -Pattern '^version:\s*(\S+?)\s*(?:#.*)?$')
+if ($pubLines.Count -ne 1) { throw 'Expected exactly one top-level version in pubspec.yaml' }
+$releasePubVersion = $pubLines[0].Matches[0].Groups[1].Value
 
 # Required entries are shared with the staging seam, including bundled Python and licenses.
 function Get-RequiredEntries { Get-PackageRequiredEntries }
 
 function Test-PackageLayout([string]$Scope, [string]$Root, [switch]$Installed) {
-    Invoke-Check $Scope '内置 TMDB、弹幕、共享片段配置' {
+    if (!$PublicBuild) {
+      Invoke-Check $Scope '内置 TMDB、弹幕、共享片段配置' {
         Assert-PackageClientConfig $clientConfig (Join-Path $Root 'data/app.so')
         "已核对 $($clientConfig.Count) 个构建值（不输出内容）"
+      }
     }
     try {
         $count = Assert-PackageMatchesStage -StageDir $StagedAppDir -PackageDir $Root -Installed:$Installed
@@ -294,6 +296,7 @@ function Test-PackageLayout([string]$Scope, [string]$Root, [switch]$Installed) {
 
 function Test-BundledJre([string]$Scope, [string]$Root) {
     Invoke-Check $Scope "内置 JRE 可运行" {
+        Assert-EmbeddedTrustStore (Join-Path $Root 'runtime/jre')
         $java = Join-Path $Root "runtime/jre/bin/java.exe"
         $previous = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
@@ -303,16 +306,11 @@ function Test-BundledJre([string]$Scope, [string]$Root) {
     }
 }
 
-function Test-VersionResource([string]$Scope, [string]$Path, [string[]]$Fields) {
+function Test-VersionResource([string]$Scope, [string]$Path, [switch]$Runner) {
     Invoke-Check $Scope "版本资源 = $Version" {
         $info = (Get-Item -LiteralPath $Path).VersionInfo
-        $pairs = @()
-        foreach ($field in $Fields) {
-            $value = Get-NormalizedVersion ([string]$info.$field)
-            if ($value -ne $Version) { throw "$([System.IO.Path]::GetFileName($Path)) 的 $field = '$($info.$field)'，期望 $Version" }
-            $pairs += "$field=$value"
-        }
-        $pairs -join ', '
+        Assert-ReleasePeVersion $info $Version $releasePubVersion -Runner:$Runner
+        "FileVersion=$($info.FileVersion), ProductVersion=$($info.ProductVersion)"
     }
 }
 
@@ -522,7 +520,7 @@ try {
             "$count 个条目，已解压到 $zipRoot"
         }
         if (Test-Path -LiteralPath (Join-Path $zipRoot "xiugou_tv.exe")) {
-            Test-VersionResource "便携包" (Join-Path $zipRoot "xiugou_tv.exe") @("FileVersion", "ProductVersion")
+            Test-VersionResource "便携包" (Join-Path $zipRoot "xiugou_tv.exe") -Runner
             if (Test-PackageLayout "便携包" $zipRoot) {
                 Test-BundledJre "便携包" $zipRoot
                 Test-Launch "便携包" $zipRoot
@@ -534,7 +532,7 @@ try {
 
     # 3. 安装包：/CURRENTUSER 免提权静默装到临时目录（installer.iss 允许命令行覆盖权限）。
     if (-not $SkipInstaller) {
-        Test-VersionResource "安装包" $SetupPath @("FileVersion", "ProductVersion")
+        Test-VersionResource "安装包" $SetupPath
         $installRoot = Join-Path $SmokeRoot "installed"
         $script:installedFlag = $false
         $script:installAttempted = $false
@@ -555,7 +553,7 @@ try {
                 "已安装到 $installRoot"
             }
             if ($script:installedFlag) {
-                Test-VersionResource "安装包" (Join-Path $installRoot "xiugou_tv.exe") @("FileVersion", "ProductVersion")
+                Test-VersionResource "安装包" (Join-Path $installRoot "xiugou_tv.exe") -Runner
                 if (Test-PackageLayout "安装包" $installRoot -Installed) {
                     Test-BundledJre "安装包" $installRoot
                     Test-Launch "安装包" $installRoot

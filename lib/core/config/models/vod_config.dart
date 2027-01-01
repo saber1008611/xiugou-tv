@@ -18,6 +18,7 @@ class Site {
   final String api;
   final int searchable;
   final int quickSearch;
+  final int changeable;
   final int filterable;
   final String? ext;
   final String? jar;
@@ -40,6 +41,7 @@ class Site {
     required this.api,
     this.searchable = 1,
     this.quickSearch = 1,
+    this.changeable = 1,
     this.filterable = 1,
     this.ext,
     this.jar,
@@ -53,11 +55,15 @@ class Site {
   /// 与手机端 `BaseLoader.getSpider` 的 api 判定对齐：
   /// `.js` 走 JS 引擎、`.py` 走 Python 引擎、`csp_` 走 JAR；
   /// `type == 3` 是历史约定，配置里并非所有 spider 站源都标注它。
-  bool get isJavaScriptSource => type != 4 && api.contains('.js');
+  String get _scriptPath =>
+      api.trim().split('#').first.split('?').first.toLowerCase();
+
+  bool get isJavaScriptSource => type != 4 &&
+      (_scriptPath.endsWith('.js') || _scriptPath.endsWith('.mjs'));
 
   bool get supportsSearch => searchable != 0 && api.trim().isNotEmpty;
 
-  bool get isPythonSource => type != 4 && api.toLowerCase().contains('.py');
+  bool get isPythonSource => type != 4 && _scriptPath.endsWith('.py');
 
   bool get isJarSource => type != 4 && api.startsWith('csp_');
 
@@ -65,8 +71,9 @@ class Site {
   bool get usesCompanion => type != 4 &&
       (type == 3 || isJavaScriptSource || isPythonSource || isJarSource);
 
-  /// 当前桌面端无法执行的站源（缺少 Chaquopy 等运行时）；Android 端已接入 Chaquopy。
-  bool get isUnsupportedSource => !Platform.isAndroid && isPythonSource;
+  // Windows ships a CPython companion, Android uses Chaquopy.
+  bool get isUnsupportedSource =>
+      isPythonSource && !Platform.isAndroid && !Platform.isWindows;
 
   /// 聚合配置允许在 sites 中列出订阅；没有 api/type 的 url 条目不是站点。
   static bool isConfigReference(Map<dynamic, dynamic> json) {
@@ -107,6 +114,7 @@ class Site {
       api: json['api']?.toString() ?? '',
       searchable: _asInt(json['searchable'], fallback: 1),
       quickSearch: _asInt(json['quickSearch'], fallback: 1),
+      changeable: _asInt(json['changeable'], fallback: 1),
       filterable: _asInt(json['filterable'], fallback: 1),
       ext: ext,
       jar: jar,
@@ -143,6 +151,7 @@ class Site {
         api: api ?? this.api,
         searchable: searchable,
         quickSearch: quickSearch,
+        changeable: changeable,
         filterable: filterable,
         ext: ext ?? this.ext,
         jar: jar ?? this.jar,
@@ -160,6 +169,7 @@ class Site {
     'api': api,
     'searchable': searchable,
     'quickSearch': quickSearch,
+    'changeable': changeable,
     'filterable': filterable,
     if (ext != null) 'ext': ext,
     if (jar != null) 'jar': jar,

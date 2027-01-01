@@ -112,6 +112,41 @@ Remove-Item -LiteralPath $bcprov
 Assert-Throws { New-StagedApplicationTree $source (Join-Path $testRoot 'missing-runtime') } 'Required package runtime missing'
 Write-Fixture $source 'companion/dist/bcprov-jdk18on-1.78.1.jar'
 
+# Both supported legal layouts must pass, and incomplete Temurin trees must fail.
+$legacy = 'runtime/jre/legal/java.base/COPYRIGHT'
+Remove-Item -LiteralPath (Join-Path $source $legacy)
+$temurin = [ordered]@{
+    'runtime/jre/NOTICE' = "Notices for Eclipse Temurin`n## Copyright"
+    'runtime/jre/legal/java.base/ADDITIONAL_LICENSE_INFO' = 'GNU Classpath Exception'
+    'runtime/jre/legal/java.base/ASSEMBLY_EXCEPTION' = 'OPENJDK ASSEMBLY EXCEPTION'
+}
+foreach ($rel in $temurin.Keys) { Write-Fixture $source $rel $temurin[$rel] }
+Assert-PackageRuntimeFiles (Get-PackageSelection $source)
+foreach ($rel in $temurin.Keys) {
+    Remove-Item -LiteralPath (Join-Path $source $rel)
+    Assert-Throws { Assert-PackageRuntimeFiles (Get-PackageSelection $source) } 'Required JRE legal notice missing'
+    Write-Fixture $source $rel 'wrong notice'
+    Assert-Throws { Assert-PackageRuntimeFiles (Get-PackageSelection $source) } 'Required JRE legal notice invalid'
+    Write-Fixture $source $rel $temurin[$rel]
+}
+foreach ($rel in $temurin.Keys) { Remove-Item -LiteralPath (Join-Path $source $rel) }
+Write-Fixture $source $legacy
+
+# Exact Flutter and Inno text/fixed versions. Never ignore a wrong build number.
+foreach ($runner in @($true, $false)) {
+    $text = if ($runner) { '1.2.3+8' } else { '1.2.3' }
+    $build = if ($runner) { 8 } else { 0 }
+    $info = [pscustomobject]@{FileVersion=$text; ProductVersion=$text; FileMajorPart=1; FileMinorPart=2; FileBuildPart=3; FilePrivatePart=$build; ProductMajorPart=1; ProductMinorPart=2; ProductBuildPart=3; ProductPrivatePart=$build}
+    Assert-ReleasePeVersion $info '1.2.3' '1.2.3+8' -Runner:$runner
+    foreach ($field in @('FileVersion','ProductVersion','FilePrivatePart','ProductPrivatePart')) {
+        $old=$info.$field
+        $info.$field = if ($field -like '*Part') { 9 } elseif ($runner) { '1.2.3' } else { '1.2.3+8' }
+        Assert-Throws { Assert-ReleasePeVersion $info '1.2.3' '1.2.3+8' -Runner:$runner } 'version mismatch'
+        $info.$field=$old
+    }
+    Assert-Throws { Assert-ReleasePeVersion $info '1.2.4' '1.2.3+8' -Runner:$runner } 'differs from pubspec'
+}
+
 # Junctions require no symlink privilege and exercise the same rejection before traversal.
 $linkPath = Join-Path $source 'data/flutter_assets/linked'
 New-Item -ItemType Junction -Path $linkPath -Value (Join-Path $source 'user_data') | Out-Null

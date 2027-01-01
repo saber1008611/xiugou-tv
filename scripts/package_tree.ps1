@@ -30,8 +30,8 @@ function Get-PackageRequiredEntries {
         'data/app.so', 'data/icudtl.dat',
         'data/flutter_assets/AssetManifest.bin', 'data/flutter_assets/FontManifest.json',
         'data/flutter_assets/fonts/MaterialIcons-Regular.otf', 'data/flutter_assets/NOTICES.Z',
-        'runtime/jre/bin/java.exe', 'runtime/jre/bin/server/jvm.dll', 'runtime/jre/lib/modules',
-        'runtime/jre/legal/java.base/LICENSE', 'runtime/jre/legal/java.base/COPYRIGHT',
+        'runtime/jre/bin/java.exe', 'runtime/jre/bin/server/jvm.dll', 'runtime/jre/lib/modules', 'runtime/jre/lib/security/cacerts',
+        'runtime/jre/legal/java.base/LICENSE',
         'companion/dist/companion-service.jar', 'companion/dist/pyshell/runner.py',
         'companion/dist/pyruntime/python.exe', 'companion/dist/pyruntime/LICENSE.txt',
         'companion/dist/noderuntime/node.exe', 'companion/dist/noderuntime/LICENSE',
@@ -138,6 +138,23 @@ function Assert-PackageRuntimeFiles($Selection) {
         if (-not $present.ContainsKey($rel)) { throw "Required package runtime missing: $rel" }
         if ((Get-Item -LiteralPath (Join-Path $Selection.Root $rel)).Length -eq 0) { throw "Required package runtime empty: $rel" }
     }
+    # Older Oracle JDKs provide a separate COPYRIGHT; Temurin supplies its
+    # distributor NOTICE and the matching OpenJDK module-level notices instead.
+    $legacy = 'runtime/jre/legal/java.base/COPYRIGHT'
+    if ($present.ContainsKey($legacy)) {
+        if ((Get-Item -LiteralPath (Join-Path $Selection.Root $legacy)).Length -eq 0) { throw "Required package runtime empty: $legacy" }
+    } else {
+        $notices = [ordered]@{
+            'runtime/jre/NOTICE' = '(?is)Notices for Eclipse Temurin.*## Copyright'
+            'runtime/jre/legal/java.base/ADDITIONAL_LICENSE_INFO' = 'GNU Classpath Exception'
+            'runtime/jre/legal/java.base/ASSEMBLY_EXCEPTION' = 'OPENJDK ASSEMBLY EXCEPTION'
+        }
+        foreach ($rel in $notices.Keys) {
+            if (-not $present.ContainsKey($rel)) { throw "Required JRE legal notice missing: $rel" }
+            $contents = [System.IO.File]::ReadAllText((Join-Path $Selection.Root $rel))
+            if ($contents -notmatch $notices[$rel]) { throw "Required JRE legal notice invalid: $rel" }
+        }
+    }
     foreach ($pattern in @('companion/dist/bcprov-*.jar', 'companion/dist/lib-unidbg/*.jar', '*_plugin.dll')) {
         if (@($Selection.Files | Where-Object { $_ -like $pattern }).Count -eq 0) { throw "Required package runtime missing: $pattern" }
     }
@@ -207,4 +224,20 @@ function Assert-PackageMatchesStage {
         if ($a.Hash -ne $b.Hash) { throw "Package hash differs from stage: $rel" }
     }
     return $expected.Files.Count
+}
+
+
+# A successful java -version does not verify HTTPS support. Check the actual
+# staged store offline so stale embedded runtimes fail before distribution.
+function Assert-EmbeddedTrustStore([string]$JavaHome) {
+    $store = Join-Path $JavaHome 'lib/security/cacerts'
+    if (!(Test-Path -LiteralPath $store -PathType Leaf)) { throw "Missing trust store: $store" }
+    # The gate deliberately removes the host JDK from PATH. Check with the
+    # keytool in the actual shipped JRE, never an arbitrary host executable.
+    $tool = Join-Path $JavaHome 'bin/keytool.exe'
+    if (!(Test-Path -LiteralPath $tool -PathType Leaf)) { throw "Missing embedded keytool: $tool" }
+    $certs = & $tool -list -v -keystore $store -storepass changeit
+    if ($LASTEXITCODE -ne 0 -or !($certs -match 'CN=Sectigo Public Server Authentication Root R46,')) {
+        throw "Outdated embedded HTTPS roots. Rebuild the runtime with a current JDK 21."
+    }
 }

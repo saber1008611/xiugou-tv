@@ -555,31 +555,9 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                     ),
                   ),
                   SettingsRow(
-                    icon: XtvIcons.maximize,
-                    title: '开始播放时自动全屏',
-                    trailing: Switch.adaptive(
-                      key: const ValueKey('setting-auto-fullscreen-on-play'),
-                      value: s.autoFullScreenOnPlay,
-                      onChanged: (value) =>
-                          _update(s.copyWith(autoFullScreenOnPlay: value)),
-                    ),
-                  ),
-                  SettingsRow(
-                    icon: XtvIcons.circlePlay,
-                    title: '后台播放',
-                    description:
-                        '默认关闭：窗口最小化或隐藏到托盘时自动暂停，恢复窗口后自动续播；返回退出播放页始终停止播放',
-                    trailing: Switch.adaptive(
-                      key: const ValueKey('setting-background-playback'),
-                      value: s.backgroundPlayback,
-                      onChanged: (value) =>
-                          _update(s.copyWith(backgroundPlayback: value)),
-                    ),
-                  ),
-                  SettingsRow(
                     icon: XtvIcons.pictureInPicture2,
                     title: '自动画中画',
-                    description: '播放中且无弹窗遮挡时自动切入置顶小窗；开启「最小化时」将优先于最小化暂停/隐藏托盘',
+                    description: '播放中且无弹窗遮挡时自动切入置顶小窗',
                     trailing: _OptionDropdown(
                       key: const ValueKey('setting-auto-pip-mode'),
                       options: [
@@ -606,6 +584,16 @@ class _PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                     ),
                   ),
                 ],
+                SettingsRow(
+                  icon: XtvIcons.maximize,
+                  title: '开始播放时自动全屏',
+                  trailing: Switch.adaptive(
+                    key: const ValueKey('setting-auto-fullscreen-on-play'),
+                    value: s.autoFullScreenOnPlay,
+                    onChanged: (value) =>
+                        _update(s.copyWith(autoFullScreenOnPlay: value)),
+                  ),
+                ),
                 SettingsRow(
                   icon: XtvIcons.slidersHorizontal,
                   title: '底部细进度条',

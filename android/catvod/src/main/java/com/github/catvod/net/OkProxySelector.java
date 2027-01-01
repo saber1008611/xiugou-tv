@@ -19,6 +19,22 @@ public class OkProxySelector extends ProxySelector {
     private final List<Proxy> proxy;
     private final ProxySelector system;
     private volatile int generation;
+    private volatile java.net.Proxy appProxy;
+
+    // null delegates to legacy rules. NO_PROXY must never consult the OS.
+    public synchronized void setAppProxy(java.net.Proxy value) {
+        appProxy = value;
+        generation++;
+    }
+
+    private List<java.net.Proxy> appRoute(URI uri, java.net.Proxy selected) {
+        String host = uri.getHost();
+        if (host == null || host.startsWith("127.") || host.equalsIgnoreCase("localhost")
+                || host.equals("[::1]") || host.equals("::1")) {
+            return List.of(java.net.Proxy.NO_PROXY);
+        }
+        return List.of(selected);
+    }
 
     public OkProxySelector() {
         proxy = new CopyOnWriteArrayList<>();
@@ -49,12 +65,16 @@ public class OkProxySelector extends ProxySelector {
 
     @Override
     public List<java.net.Proxy> select(URI uri) {
+        java.net.Proxy selected = appProxy;
+        if (selected != null) return appRoute(uri, selected);
         if (proxy.isEmpty() || uri.getHost() == null || "127.0.0.1".equals(uri.getHost())) return fallback(uri);
         return getProxies(uri, find(uri));
     }
 
     Policy policy(HttpUrl url, Policy previous) {
         URI uri = url.uri();
+        java.net.Proxy selected = appProxy;
+        if (selected != null) return new Policy(url, null, appRoute(uri, selected), null, generation);
         Proxy item = find(uri);
         if (item == null && canInherit(uri, previous)) item = previous.rule;
         List<java.net.Proxy> proxies = getProxies(uri, item);

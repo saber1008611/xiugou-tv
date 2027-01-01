@@ -93,7 +93,7 @@ class SearchEngine {
   ///   站源请求（CMS 在途 HTTP 会被中止）。只取消订阅不传令牌时，底层请求仍会跑完。
   Stream<SearchBatch> searchAllIncremental(
       List<Site> sites, String keyword,
-      {SearchCancelToken? cancelToken}) async* {
+      {SearchCancelToken? cancelToken, bool quick = false}) async* {
     final query = keyword.trim();
     if (query.isEmpty) return;
 
@@ -120,7 +120,7 @@ class SearchEngine {
 
     void start(Site site) {
       pending[site] =
-          _searchSiteOutcome(site, query, cancelToken: cancelToken);
+          _searchSiteOutcome(site, query, cancelToken: cancelToken, quick: quick);
     }
 
     for (final site in immediate) {
@@ -162,7 +162,7 @@ class SearchEngine {
   }
 
   Future<_SiteSearchOutcome> _searchSiteOutcome(Site site, String query,
-      {SearchCancelToken? cancelToken}) async {
+      {SearchCancelToken? cancelToken, bool quick = false}) async {
     final child = SearchCancelToken(
       allowJavaFirewallRecovery: cancelToken?.allowJavaFirewallRecovery ?? false);
     var finished = false;
@@ -170,7 +170,7 @@ class SearchEngine {
     final budget = site.usesCompanion ? companionSiteTimeout : siteTimeout;
     try {
       Future<VodPageResult> search() => _siteApi
-          .search(site, keyword: query, cancelToken: child)
+          .search(site, keyword: query, cancelToken: child, quick: quick)
           .timeout(budget, onTimeout: () {
             child.cancel();
             throw TimeoutException('站源搜索超时，请稍后重试', budget);

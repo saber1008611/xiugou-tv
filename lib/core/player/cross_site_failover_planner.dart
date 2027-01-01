@@ -429,7 +429,7 @@ CrossSiteCandidate? evaluateCrossSiteCandidate({
   final currentKey = currentSiteKey ?? target.siteKey;
   if (site.key == currentKey) return null;
   if (visitedSiteKeys.contains(site.key)) return null;
-  if (site.searchable == 0 || site.api.trim().isEmpty || site.isPythonSource) {
+  if (site.searchable == 0 || site.api.trim().isEmpty || site.isUnsupportedSource) {
     return null;
   }
 
@@ -595,7 +595,7 @@ List<Site> buildCrossSiteSiteList({
     if (visitedSiteKeys.contains(site.key)) continue;
     if (site.searchable == 0) continue;
     if (site.api.trim().isEmpty) continue;
-    if (site.isPythonSource) continue;
+    if (site.isUnsupportedSource) continue;
     if (automatic && site.usesCompanion && !companionRunning) continue;
     final host = _siteHost(site);
     if (host != null && !hosts.add(host)) continue;
