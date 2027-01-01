@@ -12,6 +12,9 @@ class AndroidSystemBridge {
 
   static final AndroidSystemBridge instance = AndroidSystemBridge._();
 
+  Future<String?> pickPythonFolder() =>
+      _channel.invokeMethod<String>('pickPythonFolder');
+
   static const MethodChannel _channel = MethodChannel('xiugou/android_system');
 
   bool _initialized = false;

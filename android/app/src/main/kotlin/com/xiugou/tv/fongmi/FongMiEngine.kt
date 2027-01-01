@@ -72,9 +72,10 @@ class FongMiEngine(private val context: Context) {
 
     fun getSpider(key: String, api: String, ext: String, jar: String): Spider {
         val trimmedApi = api.trim()
+        val path = trimmedApi.substringBefore('?').substringBefore('#').lowercase()
         return when {
-            trimmedApi.contains(".py") -> getPySpider(key, trimmedApi, ext)
-            trimmedApi.contains(".js") -> getJsSpider(key, trimmedApi, ext, jar)
+            path.endsWith(".py") -> getPySpider(key, trimmedApi, ext)
+            path.endsWith(".js") || path.endsWith(".mjs") -> getJsSpider(key, trimmedApi, ext, jar)
             trimmedApi.startsWith("csp_") -> getJarSpider(key, trimmedApi, ext, jar)
             else -> SpiderNull()
         }

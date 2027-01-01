@@ -4,7 +4,6 @@ import 'package:xiugou_tv/core/config/models/vod_config.dart';
 import 'package:xiugou_tv/core/settings/models/appearance_preferences.dart';
 import 'package:xiugou_tv/core/settings/settings_repository.dart';
 import 'package:xiugou_tv/core/settings/settings_storage.dart';
-import 'package:xiugou_tv/core/settings/wallpaper_store.dart';
 import 'package:xiugou_tv/ui/desktop/settings/settings_page.dart';
 import 'package:xiugou_tv/ui/desktop/dialogs/site_selector_dialog.dart';
 
@@ -52,19 +51,17 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final storage = _Storage();
       final settings = SettingsRepository(storage: storage);
-      final wallpaper = WallpaperStore();
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: AppearancePanel(
               settingsRepository: settings,
-              wallpaperStore: wallpaper,
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      for (final title in ['经典版', '流行版', '液态玻璃', '布局风格', '重启后生效']) {
+      for (final title in ['壁纸', '经典版', '流行版', '液态玻璃', '布局风格', '重启后生效']) {
         expect(find.text(title), findsNothing);
       }
       for (final (title, gallery) in [

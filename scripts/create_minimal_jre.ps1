@@ -115,6 +115,7 @@ Write-Host "[*] Generating minimal JRE with modules: $Modules..." -ForegroundCol
     --add-modules $Modules `
     --output $OutputDir
 
+if ($LASTEXITCODE -ne 0) { throw "jlink failed ($LASTEXITCODE)" }
 $JavaExe = Join-Path $OutputDir "bin/java.exe"
 if (Test-Path $JavaExe) {
     $SizeMB = [math]::Round(((Get-ChildItem -Path $OutputDir -Recurse | Measure-Object -Property Length -Sum).Sum / 1MB), 2)

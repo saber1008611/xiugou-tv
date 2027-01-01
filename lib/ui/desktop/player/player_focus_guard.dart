@@ -13,6 +13,7 @@ class PlayerFocusGuard {
   PlaybackInteractionOrigin _origin = PlaybackInteractionOrigin.background;
 
   int get revision => _revision;
+  bool get foregroundInteraction => _origin == PlaybackInteractionOrigin.foreground;
 
   int beginInteraction(PlaybackInteractionOrigin origin) {
     _revision++;

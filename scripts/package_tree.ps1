@@ -30,7 +30,7 @@ function Get-PackageRequiredEntries {
         'data/app.so', 'data/icudtl.dat',
         'data/flutter_assets/AssetManifest.bin', 'data/flutter_assets/FontManifest.json',
         'data/flutter_assets/fonts/MaterialIcons-Regular.otf', 'data/flutter_assets/NOTICES.Z',
-        'runtime/jre/bin/java.exe', 'runtime/jre/bin/server/jvm.dll', 'runtime/jre/lib/modules',
+        'runtime/jre/bin/java.exe', 'runtime/jre/bin/server/jvm.dll', 'runtime/jre/lib/modules', 'runtime/jre/lib/security/cacerts',
         'runtime/jre/legal/java.base/LICENSE', 'runtime/jre/legal/java.base/COPYRIGHT',
         'companion/dist/companion-service.jar', 'companion/dist/pyshell/runner.py',
         'companion/dist/pyruntime/python.exe', 'companion/dist/pyruntime/LICENSE.txt',
@@ -207,4 +207,17 @@ function Assert-PackageMatchesStage {
         if ($a.Hash -ne $b.Hash) { throw "Package hash differs from stage: $rel" }
     }
     return $expected.Files.Count
+}
+
+
+# A successful java -version does not verify HTTPS support. Check the actual
+# staged store offline so stale embedded runtimes fail before distribution.
+function Assert-EmbeddedTrustStore([string]$JavaHome) {
+    $store = Join-Path $JavaHome 'lib/security/cacerts'
+    if (!(Test-Path -LiteralPath $store -PathType Leaf)) { throw "Missing trust store: $store" }
+    $tool = (Get-Command keytool.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $certs = & $tool -list -v -keystore $store -storepass changeit
+    if ($LASTEXITCODE -ne 0 -or !($certs -match 'CN=Sectigo Public Server Authentication Root R46,')) {
+        throw "Outdated embedded HTTPS roots. Rebuild the runtime with a current JDK 21."
+    }
 }

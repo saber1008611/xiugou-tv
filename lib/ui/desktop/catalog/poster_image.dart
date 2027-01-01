@@ -11,6 +11,7 @@ import 'package:flutter/painting.dart';
 import '../../../core/api/douban_repository.dart';
 import '../../../core/cache/poster_disk_cache.dart';
 import '../../../core/net/http_client_factory.dart';
+import '../../../core/net/windows_poster_http.dart';
 import '../../../core/net/tmdb_image_router.dart';
 import '../../../core/settings/models/tmdb_preferences.dart';
 import '../widgets/tmdb_artwork_image.dart';
@@ -328,13 +329,26 @@ class SitePosterImage extends ImageProvider<SitePosterImage> {
     if (TmdbImageEndpoint.ownsUrl(url)) {
       return TmdbImageRouter.shared.readBytes(url);
     }
-    final request = await _client.getUrl(Uri.parse(url)).timeout(_timeout);
+    final uri = Uri.parse(url);
+    final directIp = Platform.isWindows && headers.isEmpty &&
+        uri.scheme == 'https' && InternetAddress.tryParse(uri.host) != null &&
+        HttpClientFactory.mediaProxyFor(uri) == '';
+    try {
+      return await _download(uri, headers);
+    } on HandshakeException {
+      if (!directIp || HttpClientFactory.mediaProxyFor(uri) != '') rethrow;
+      return WindowsPosterHttp.read(uri);
+    }
+  }
+
+  static Future<Uint8List> _download(Uri uri, Map<String, String> headers) async {
+    final request = await _client.getUrl(uri).timeout(_timeout);
     // 必须 set：add 会与 dart:io 默认 UA 叠成两条
     headers.forEach(request.headers.set);
     final response = await request.close().timeout(_timeout);
     if (response.statusCode != HttpStatus.ok) {
       await response.drain<void>();
-      throw HttpException('HTTP ${response.statusCode}', uri: Uri.parse(url));
+      throw HttpException('HTTP ${response.statusCode}', uri: uri);
     }
     final builder = BytesBuilder(copy: false);
     await for (final chunk in response) {

@@ -192,6 +192,23 @@ class _CustomThemeSettingsCardState extends State<CustomThemeSettingsCard> {
               ],
             ),
           ),
+          if (!_editing)
+            Wrap(
+              spacing: 8, runSpacing: 8,
+              children: [
+                for (final preset in PosterPalette.values)
+                  ChoiceChip(
+                    avatar: CircleAvatar(backgroundColor: Color(
+                      Theme.of(context).brightness == Brightness.dark ? preset.dark : preset.light)),
+                    label: Text(preset.label),
+                    selected: selected == AppThemeSelection.custom &&
+                        preferences.customTheme == preset.style,
+                    onSelected: enabled
+                        ? (_) => _apply(AppThemeSelection.custom, preset.style)
+                        : null,
+                  ),
+              ],
+            ),
           if (preferences.themeWarning != null)
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,

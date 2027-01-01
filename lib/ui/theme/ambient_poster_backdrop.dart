@@ -7,13 +7,8 @@ import 'package:flutter/scheduler.dart';
 import 'app_palette.dart';
 import 'app_tokens.dart';
 
-/// Singleton controller owning full-resolution crisp poster images for the
-/// VeneraX-style full-window ambient background.
-///
-/// Separate base (Home/Catalog Hero) and override (Detail Page movie artwork)
-/// slots let the Detail Page crossfade the entire window backdrop to the active
-/// movie's poster and smoothly restore the Home/Catalog poster on exit — with
-/// ZERO blur shader passes and ZERO extra rasterization latency!
+/// Only the translucent background uses a small, softened copy. The hero and
+/// detail artwork keep their original image handles and resolution.
 class AmbientPosterBackdropController extends ChangeNotifier {
   AmbientPosterBackdropController._();
 
@@ -49,14 +44,34 @@ class AmbientPosterBackdropController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Updates the base Home/Catalog full-window crisp poster backdrop.
+  /// Updates the base Home/Catalog full-window soft poster backdrop.
+  // Record once per poster, never run a full-window blur during scrolling.
+  static ui.Image _softCopy(ui.Image source) {
+    final ratio = 96 / (source.width > source.height ? source.width : source.height);
+    final width = (source.width * ratio).round().clamp(1,96);
+    final height = (source.height * ratio).round().clamp(1,96);
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.drawImageRect(source,
+        Rect.fromLTWH(0, 0, source.width.toDouble(), source.height.toDouble()),
+        Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+        Paint()..filterQuality = FilterQuality.low
+          ..imageFilter = ui.ImageFilter.blur(sigmaX: 1.25, sigmaY: 1.25, tileMode: TileMode.clamp));
+    final picture = recorder.endRecording();
+    try {
+      return picture.toImageSync(width, height);
+    } finally {
+      picture.dispose();
+    }
+  }
+
   void publishFromImage(ui.Image source, {Object? identity}) {
     if (identity != null && identity == _baseIdentity && _baseImage != null) {
       return;
     }
     ui.Image? clone;
     try {
-      clone = source.clone();
+      clone = _softCopy(source);
     } catch (_) {
       return;
     }
@@ -71,7 +86,7 @@ class AmbientPosterBackdropController extends ChangeNotifier {
     }
   }
 
-  /// Temporarily overrides the full-window crisp poster backdrop for the Detail
+  /// Temporarily overrides the full-window soft poster backdrop for the Detail
   /// Page so the movie's own artwork fills the entire window smoothly.
   void publishOverrideFromImage(ui.Image source, {Object? identity}) {
     if (_overrideActive &&
@@ -82,7 +97,7 @@ class AmbientPosterBackdropController extends ChangeNotifier {
     }
     ui.Image? clone;
     try {
-      clone = source.clone();
+      clone = _softCopy(source);
     } catch (_) {
       return;
     }
@@ -137,8 +152,8 @@ class AmbientPosterBackdropController extends ChangeNotifier {
   }
 }
 
-/// Root-level persistent full-window crisp poster backdrop matching VeneraX:
-/// full-resolution `BoxFit.cover` artwork inside a static `RepaintBoundary`
+/// Root-level persistent full-window soft poster backdrop matching VeneraX:
+/// thumbnail `BoxFit.cover` artwork inside a static `RepaintBoundary`
 /// beneath a clean `0.52 -> 0.72` surface wash gradient + subtle diagonal sheen.
 class GlobalAmbientBackdrop extends StatefulWidget {
   const GlobalAmbientBackdrop({super.key});
@@ -255,7 +270,7 @@ class _GlobalAmbientPainter extends CustomPainter {
       );
     }
 
-    // Exact VeneraX dual wash: crisp full-window poster under 0.52 -> 0.72
+    // Exact VeneraX dual wash: soft full-window poster under 0.52 -> 0.72
     // surface gradient + soft diagonal specular sheen.
     final wash = light
         ? LinearGradient(

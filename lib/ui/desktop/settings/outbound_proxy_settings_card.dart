@@ -104,7 +104,11 @@ class _OutboundProxySettingsCardState extends State<OutboundProxySettingsCard> {
           options: _labels,
           onChanged: readFailed ? null : _pick,
         ),
-        description: readFailed ? '网络偏好读取失败，原文件已保留。' : '',
+        description: readFailed
+            ? '网络偏好读取失败，原文件已保留。'
+            : selected == OutboundProxyMode.direct
+                ? '新请求不使用 HTTP 代理。已播放的线路请重新打开，系统 VPN 或 TUN 仍可接管流量。'
+                : '',
         descriptionColor: readFailed ? context.palette.warning : null,
         footer: !readFailed && selected == OutboundProxyMode.manual
             ? _manualAddress(current)

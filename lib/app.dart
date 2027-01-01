@@ -46,6 +46,7 @@ import 'core/api/playback_resolution.dart';
 import 'core/api/play_failure_text.dart';
 import 'core/api/search_cancel_token.dart';
 import 'core/api/search_engine.dart';
+import 'core/api/auto_detail.dart';
 import 'core/api/site_detail_web.dart';
 import 'core/api/tmdb_episode_cache.dart' show TmdbEpisodeCache;
 import 'core/api/tmdb_repository.dart';
@@ -112,7 +113,6 @@ import 'core/settings/models/search_preferences.dart';
 import 'core/settings/models/tmdb_preferences.dart';
 import 'core/settings/models/startup_preferences.dart';
 import 'core/settings/settings_repository.dart';
-import 'core/settings/wallpaper_store.dart';
 import 'core/storage/cache_maintenance.dart';
 import 'core/storage/app_data_reset.dart';
 import 'core/storage/data_directory_manager.dart';
@@ -144,7 +144,6 @@ import 'ui/desktop/catalog/cover_grid.dart';
 import 'ui/desktop/library/curtain_library_page.dart';
 import 'ui/desktop/library/history_resume_dialog.dart';
 import 'ui/desktop/library/watch_artwork.dart';
-import 'ui/desktop/wallpaper/wallpaper_size_probe.dart';
 import 'ui/desktop/dialogs/live_channels_dialog.dart';
 import 'ui/desktop/dialogs/live_import_dialog.dart';
 import 'core/push/push_share_catalog.dart';
@@ -242,7 +241,7 @@ final searchPreferencesProvider = StreamProvider<SearchPreferences>((ref) {
   return ref.watch(settingsRepositoryProvider).searchPreferencesStream;
 });
 
-/// 外观偏好（SET-08：壁纸；主题）；随设置保存 / 读取实时更新
+/// 外观偏好；随设置保存 / 读取实时更新
 final appearancePreferencesProvider =
     StreamProvider<AppearancePreferences>((ref) {
   return ref.watch(settingsRepositoryProvider).appearancePreferencesStream;
@@ -305,10 +304,6 @@ Future<void> _setTitleTheme(WidgetRef ref, AppThemeMode mode) async {
         type: AppMessageType.error);
   }
 }
-
-/// 壁纸副本管理。像素探针依赖 `dart:ui`，因此在这里（UI 层）装配。
-final wallpaperStoreProvider = Provider<WallpaperStore>(
-    (ref) => WallpaperStore(probeSize: probeWallpaperImageSize));
 
 /// 本次启动解析出的有效主入口。
 ///
@@ -600,6 +595,9 @@ bool _autoLivePreview(WidgetRef ref) =>
     ref.read(settingsRepositoryProvider).startupPreferences.autoPreviewLive;
 
 void _expandDetailPlayer(WidgetRef ref) {
+  ref.read(desktopControlsProvider).focusGuard.beginInteraction(
+    PlaybackInteractionOrigin.foreground,
+  );
   ref.read(_detailInlinePlayerProvider.notifier).state = false;
   if (Platform.isWindows) unawaited(ref.read(windowManagerProvider).enterFullScreen());
 }
@@ -3644,6 +3642,58 @@ class _ConfigDialogState extends State<ConfigDialog> {
   }
 
   /// 配置文件直接加载；本地包校验后加载包内配置。
+  Future<void> _importPythonFolder() async {
+    if (_busy) return;
+    setState(() => _isPickingFile = true);
+    late List<Uri> scripts;
+    Directory? staging;
+    late final String name;
+    try {
+      final folder = Platform.isAndroid
+          ? await AndroidSystemBridge.instance.pickPythonFolder()
+          : await getDirectoryPath(confirmButtonText: '导入此文件夹');
+      if (!mounted || folder == null || folder.isEmpty) return;
+      if (Platform.isAndroid) staging = Directory(folder).parent.parent;
+      scripts = await LocalPythonConfigImporter.scanFolder(folder);
+      name = p.basename(folder);
+      if (!mounted || !await confirmCurtainAction(
+        context: context,
+        title: '导入 ${scripts.length} 个 Python 站源？',
+        message: '「$name」中的脚本将合并为一个主配置。加载站点时脚本可使用当前用户权限运行，请确认来源可信。',
+        confirmLabel: '确认导入',
+      )) {
+        return;
+      }
+      if (staging != null) {
+        final destination = Directory(p.join(DataDirectoryManager.currentPath,
+            'python_scripts', p.basename(p.dirname(folder)), name));
+        await destination.create(recursive: true);
+        scripts = [
+          for (final uri in scripts)
+            (await File.fromUri(uri).copy(p.join(destination.path, p.basename(uri.toFilePath())))).uri,
+        ];
+      }
+    } catch (error) {
+      if (mounted) setState(() => _errorMessage = _formatError(error));
+      return;
+    } finally {
+      if (staging != null && p.basename(staging.path).startsWith('py-')) {
+        try { await staging.delete(recursive: true); } on FileSystemException { /* OS cache */ }
+      }
+      if (mounted) setState(() => _isPickingFile = false);
+    }
+    if (!mounted) return;
+    await _runLoad(() async {
+      final note = _noteController.text.trim();
+      final manifest = await LocalPythonConfigImporter.saveFolder(
+        scripts, DataDirectoryManager.currentPath,
+      );
+      if (!mounted) return;
+      await widget.repository.loadFromFile(manifest,
+        note: note.isEmpty ? name : note, selectDepot: _selectDepot);
+    });
+  }
+
   Future<void> _importFromFile() async {
     if (_busy) return;
     final picker = widget.pickConfigFile ?? _pickConfigFile;
@@ -3905,15 +3955,20 @@ class _ConfigDialogState extends State<ConfigDialog> {
                 variant: CurtainButtonVariant.secondary,
                 onPressed: _busy ? null : _importFromFile,
               );
-              final note = Text(
-                '支持 TVBox 配置、多仓清单、CMS 清单及本地包（ZIP，可仅含 .py 或 .js）',
-                style: TextStyle(color: context.palette.t3, fontSize: AppType.caption, height: 1.5),
+              return Wrap(
+                spacing: AppSpacing.sm, runSpacing: AppSpacing.sm,
+                children: [
+                  picker,
+                  CurtainButton(
+                    label: '导入py文件夹',
+                    icon: XtvIcons.folderOpen,
+                    variant: CurtainButtonVariant.secondary,
+                    onPressed: _busy ? null : _importPythonFolder,
+                  ),
+                  Text('支持 TVBox、多仓、CMS、ZIP 和 Python 站源',
+                    style: TextStyle(color: context.palette.t3, fontSize: AppType.caption, height: 1.5)),
+                ],
               );
-              return size.maxWidth < 320
-                  ? Column(crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: AppSpacing.sm, children: [picker, note])
-                  : Row(spacing: AppSpacing.md, children: [picker, Expanded(child: note)]
-                      );
               }),
             if (_errorMessage != null) ...[
               const SizedBox(height: AppSpacing.sm),
@@ -5153,7 +5208,6 @@ class XiugouTvApp extends ConsumerWidget {
                             epgRepository: ref.read(epgRepositoryProvider),
                             dataBackupService:
                                 ref.read(dataBackupServiceProvider),
-                            wallpaperStore: ref.read(wallpaperStoreProvider),
                             isPlaybackActive: () =>
                                 ref.read(activePlaySpecProvider) != null,
                             updateSection: (buildInfo) =>
@@ -5183,10 +5237,7 @@ class XiugouTvApp extends ConsumerWidget {
                             ),
                           )
                         : null,
-                    mainView: WallpaperBackdrop(
-                      store: ref.read(wallpaperStoreProvider),
-                      child: const DesktopMainView(),
-                    ),
+                    mainView: const DesktopMainView(),
                     playerView: activePlaySpec == null &&
                             !liveEntryLoading &&
                             prepareIntent == null
@@ -5509,7 +5560,7 @@ class XiugouTvApp extends ConsumerWidget {
                                             autoFullScreenOnPlay:
                                                 autoFullScreenOnPlay,
                                             backgroundPlayback:
-                                                backgroundPlayback,
+                                                !Platform.isAndroid || backgroundPlayback,
                                             autoPipMode: autoPipMode,
                                             playerForegroundActive:
                                                 !showSettings,
@@ -5673,87 +5724,6 @@ class _LineSwitchNoticeHostState extends ConsumerState<_LineSwitchNoticeHost> {
 /// 契约：播放或打开设置期间主视图必须保持挂载（仅隐藏，不销毁），
 /// 返回时恢复此前的分类选择 / 搜索结果 / 列表数据，而不是重新加载回首页默认状态；
 /// 设置中心覆盖在播放器之上时，播放器同样保持挂载。
-/// 主视图壁纸背景（SET-08）。
-///
-/// 只包住主视图：播放器 / 设置页在 [DesktopShell] 的更高层，不受影响。未设置壁纸时
-/// 与旧版视觉一致（只铺一层深色底，不额外压暗）；设置后固定叠一层 55% 黑遮罩，
-/// 保证任何图片下左侧导航 / 分类栏 / 标题文字都有对比度。
-class WallpaperBackdrop extends ConsumerStatefulWidget {
-  final WallpaperStore store;
-  final Widget child;
-
-  const WallpaperBackdrop(
-      {super.key, required this.store, required this.child});
-
-  @override
-  ConsumerState<WallpaperBackdrop> createState() => _WallpaperBackdropState();
-}
-
-class _WallpaperBackdropState extends ConsumerState<WallpaperBackdrop> {
-  String? _fileName;
-  Future<String?>? _resolved;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    final preferences = ref.watch(appearancePreferencesProvider).valueOrNull ??
-        AppearancePreferences.none;
-    if (preferences.wallpaperFileName != _fileName) {
-      _fileName = preferences.wallpaperFileName;
-      _resolved = widget.store.resolvePath(_fileName);
-    }
-
-    final showSolidFallback = MediaQuery.highContrastOf(context);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (showSolidFallback)
-          if (context.isGlass)
-            DecoratedBox(decoration: GlassTokens.backdrop(context))
-          else
-            ColoredBox(color: palette.background),
-        FutureBuilder<String?>(
-          future: _resolved,
-          builder: (context, snapshot) {
-            final path = snapshot.data;
-            if (path == null) return const SizedBox.shrink();
-            final physicalWidth = MediaQuery.sizeOf(context).width *
-                MediaQuery.devicePixelRatioOf(context);
-            // Use a bounded decode tier; the image layout still follows the window.
-            final cacheWidth = physicalWidth <= 0
-                ? null
-                : ((physicalWidth / 512).ceil() * 512).clamp(512, 2560);
-            final image = Image.file(
-              File(path),
-              fit: BoxFit.cover,
-              filterQuality: FilterQuality.medium,
-              cacheWidth: cacheWidth,
-              gaplessPlayback: true,
-              excludeFromSemantics: true,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-            );
-            if (context.isGlass && MediaQuery.highContrastOf(context)) {
-              return const SizedBox.shrink();
-            }
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                if (context.isGlass) GlassWallpaper(image: image) else image,
-                ColoredBox(
-                  color: context.isGlass
-                      ? palette.bg.withValues(alpha: .76)
-                      : palette.scrim,
-                ),
-              ],
-            );
-          },
-        ),
-        widget.child,
-      ],
-    );
-  }
-}
-
 class DesktopShell extends StatelessWidget {
   final bool showPlayer;
   final Widget mainView;
@@ -8311,6 +8281,46 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
     unawaited(_searchByVodTitle(item.name));
   }
 
+  Future<void> _matchDetail(VodItem item, Site site, VodDetail? original) async {
+    final repo = ref.read(configRepositoryProvider);
+    final config = repo.currentVodConfig;
+    final generation = _contentGeneration;
+    final token = SearchCancelToken();
+    final sites = _aggregateSearchTargets(excludingSiteKey: site.key)
+        .where((s) => s.changeable == 1 && s.searchable == 1 && !isBuiltinSite(s))
+        .toList();
+    final keyword = item.name.trim();
+    final auto = ref.read(settingsRepositoryProvider).playerSettings.autoSearchOnResourceFailure;
+    if (auto && keyword.isNotEmpty && sites.isNotEmpty) {
+      final engine = ref.read(searchEngineProvider);
+      final api = ref.read(siteApiProvider);
+      try {
+        final result = await loadWithDialog<MatchedDetail>(
+          context: context, label: '正在匹配播放线路…',
+          load: () => firstPlayableDetail(
+            origin: item, token: token,
+            results: engine.searchAllIncremental(sites, keyword, quick: true, cancelToken: token),
+            load: (target, card) => api.fetchCardDetail(target, card),
+          ).timeout(const Duration(seconds: 15), onTimeout: () => null),
+        );
+        if (!mounted || result.cancelled || generation != _contentGeneration ||
+            !identical(config, repo.currentVodConfig)) {
+          return;
+        }
+        final hit = result.value;
+        if (hit != null) {
+          token.cancel();
+          await _showDetailDialog(hit.detail, hit.site);
+          return;
+        }
+      } finally {
+        token.cancel();
+      }
+    }
+    if (!mounted || generation != _contentGeneration) return;
+    await _showDetailDialog(original ?? VodDetail(item: item, sources: const []), site);
+  }
+
   Future<void> _onItemClicked(VodItem item, {bool fromFavorites = false}) async {
     if (_searchBusy) _stopSearch();
     if (_isSearching) _searchFocusNode.unfocus();
@@ -8368,11 +8378,8 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       return;
     }
 
-    if (targetSite.api == 'catnode' && item.id.startsWith('msearch:')) {
-      final keyword = DoubanRepository.searchKeyword(item.name);
-      _searchController.text = keyword;
-      FocusScope.of(context).unfocus();
-      await _handleSearch(keyword, forceAggregate: true);
+    if (item.id.startsWith('msearch:') || item.id.trim().isEmpty) {
+      await _matchDetail(item, targetSite, null);
       return;
     }
 
@@ -8414,6 +8421,12 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       }
       if (!mounted || generation != _contentGeneration) return;
       final detail = returned?.withCardFallbacks(item);
+      if (targetSite.usesCompanion && (detail == null ||
+          (!_hasVodPlaybackOrShare(detail) && !_isSiteInformation(detail) &&
+           localConfigCenterUrlOf(detail.item.content) == null))) {
+        await _matchDetail(item, targetSite, detail);
+        return;
+      }
       if (detail != null && _opensAsFilm(detail, targetSite, keepMetadata: keepMetadata)) {
         await _showDetailDialog(detail, targetSite, preview: preview);
         return;
@@ -8438,7 +8451,11 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       }
       if (!mounted || generation != _contentGeneration) return;
       if (e is VodDetailNotFound || (e is SpiderCallException && e.stage == 'empty')) {
-        await _searchOnResourceFailure(item.name);
+        if (targetSite.usesCompanion) {
+          await _matchDetail(item, targetSite, null);
+        } else {
+          await _searchOnResourceFailure(item.name);
+        }
         return;
       }
       showAppMessage('获取详情失败: $e', type: AppMessageType.error);
@@ -8934,7 +8951,15 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         isInlinePlaying: inlinePlaying,
         onEnterFullscreen: () => _expandDetailPlayer(ref),
         onPlayInline: (selection) {
-          ref.read(_detailInlinePlayerProvider.notifier).state = true;
+          final auto = ref.read(settingsRepositoryProvider).playerSettings.autoFullScreenOnPlay;
+          // The main player enters fullscreen when the engine reports playing.
+          // Returning to detail never re-runs this launch decision.
+          ref.read(_detailInlinePlayerProvider.notifier).state = !auto;
+          if (auto) {
+            ref.read(desktopControlsProvider).focusGuard.beginInteraction(
+              PlaybackInteractionOrigin.foreground,
+            );
+          }
           _playbackOriginDetail = detail;
           _playbackOriginSite = site;
           _playbackOriginTmdbScope = detailScope;

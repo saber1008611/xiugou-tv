@@ -77,10 +77,33 @@ def refresh_kernel(tool):
     os.replace(temp, kernel)
     report("Windows Dart kernel current")
 
+def ensure_debug_runtime():
+    # The Debug EXE prefers its own runtime. Avoid the stale project-wide
+    # fallback, which can lack roots required by HTTPS category requests.
+    destination = runner.parent / "runtime/jre"
+    store = Path("lib/security/cacerts")
+    if (destination / store).is_file() and (destination / store).read_bytes() == (Path(java) / store).read_bytes():
+        return
+    report("Refreshing embedded Java runtime")
+    import tempfile
+    stage = Path(tempfile.mkdtemp(prefix="jlink-", dir=work))
+    subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                    "-File", str(root / "scripts/create_minimal_jre.ps1"),
+                    "-OutputDir", str(stage / "jre")], check=True,
+                   creationflags=subprocess.CREATE_NO_WINDOW)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.is_symlink() or os.path.isjunction(destination):
+        raise RuntimeError("Refusing to replace a linked debug runtime")
+    if destination.exists():
+        destination.rename(stage / "previous")
+    (stage / "jre").rename(destination)
+
+
 def launch():
     args = [str(flutter/"bin/cache/dart-sdk/bin/dart.exe"), str(flutter/"bin/cache/flutter_tools.snapshot"),
             "--no-version-check", "run", "--machine", "-d", "windows", "--debug", "--no-pub"]
     reuse = runner.exists() and "--prepare" not in sys.argv
+    ensure_debug_runtime()
     if reuse:
         refresh_kernel(args[:3])
         args.append("--use-application-binary=" + str(runner))

@@ -506,6 +506,7 @@ class CompanionProcessManager implements CompanionRecoveryHost {
           return false;
         }
         _port = port;
+        _acknowledgedProxy = null;
         _acknowledgedCloudAccountsJson = null;
         _status = CompanionStatus.running;
         _readyPort.value = port;

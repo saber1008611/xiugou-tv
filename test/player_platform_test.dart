@@ -1,3 +1,4 @@
+import 'package:xiugou_tv/ui/desktop/player/playback_behavior_controller.dart';
 import 'package:xiugou_tv/ui/desktop/widgets/media_hold.dart';
 import 'package:xiugou_tv/ui/desktop/player/video_resolution_badge.dart';
 import 'package:xiugou_tv/core/player/models/player_state.dart';
@@ -10,6 +11,38 @@ import 'package:xiugou_tv/ui/desktop/player/player_taps.dart';
 import 'package:xiugou_tv/ui/desktop/settings/settings_page.dart';
 
 void main() {
+  test(
+    'foreground playback enters fullscreen once and preserves state when hidden',
+    () {
+      var hidden = false;
+      final events = <String>[];
+      final behavior = PlaybackBehaviorController(
+        isPlaying: () => true,
+        isPaused: () => false,
+        isPip: () => false,
+        isFullScreen: () => false,
+        isMinimized: () => hidden,
+        isFocused: () => !hidden,
+        isVisible: () => !hidden,
+        canAutoPip: () => false,
+        pause: () async => events.add('pause'),
+        resume: () async => events.add('resume'),
+        enterFullScreen: () async => events.add('fullscreen'),
+        enterPip: () async => events.add('pip'),
+        autoFullScreenOnPlay: true,
+        backgroundPlayback: true,
+      );
+      addTearDown(behavior.dispose);
+      behavior.onPlaybackStatusChanged(PlaybackStatus.playing);
+      hidden = true;
+      behavior.onWindowStateChanged();
+      hidden = false;
+      behavior.onWindowStateChanged();
+      behavior.onPlaybackStatusChanged(PlaybackStatus.playing);
+      expect(events, ['fullscreen']);
+    },
+  );
+
   testWidgets('media hold respects 1500 ms and cancels when dragged', (
     tester,
   ) async {
@@ -112,6 +145,8 @@ void main() {
           reason: label,
         );
       }
+      expect(find.text('开始播放时自动全屏', skipOffstage: false), findsOneWidget);
+      expect(find.text('后台播放', skipOffstage: false), findsNothing);
       expect(find.text('动漫超分（Anime4K）', skipOffstage: false), findsOneWidget);
       expect(find.text('解码方式', skipOffstage: false), findsOneWidget);
       await tester.pumpWidget(const SizedBox());

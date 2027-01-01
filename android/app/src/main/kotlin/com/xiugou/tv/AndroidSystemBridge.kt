@@ -11,6 +11,7 @@ import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -49,6 +50,7 @@ class AndroidSystemBridge(
     private var pipWidth: Int = 16
     private var pipHeight: Int = 9
     private var pendingCreateBackup: Pair<String, MethodChannel.Result>? = null
+    private var pendingPython: MethodChannel.Result? = null
     private var pendingOpenBackup: MethodChannel.Result? = null
 
     init {
@@ -125,6 +127,16 @@ class AndroidSystemBridge(
                 result.success(null)
             }
             "createBackupDocument" -> createBackupDocument(call, result)
+            "pickPythonFolder" -> {
+                pendingPython?.success(null)
+                pendingPython = result
+                try {
+                    activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_PYTHON)
+                } catch (e: Exception) {
+                    pendingPython = null
+                    result.error("picker", e.message, null)
+                }
+            }
             "openBackupDocument" -> openBackupDocument(result)
             else -> result.notImplemented()
         }
@@ -401,8 +413,70 @@ class AndroidSystemBridge(
         }
     }
 
+    // Scoped storage grants access to document URIs, not raw filesystem paths.
+    private fun stagePythonFolder(tree: Uri): File {
+        val resolver = activity.contentResolver
+        val id = DocumentsContract.getTreeDocumentId(tree)
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
+        val doc = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+        val label = queryDisplayName(doc)?.takeIf {
+            it.isNotBlank() && it != "." && it != ".." && '/' !in it && '\\' !in it
+        } ?: "Python"
+        val root = File(activity.cacheDir, "py-${java.util.UUID.randomUUID()}")
+        try {
+            val key = java.util.UUID.nameUUIDFromBytes(tree.toString().toByteArray())
+            val dir = File(root, "$key/$label")
+            check(dir.mkdirs())
+            val columns = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE)
+            var total = 0L
+            val buf = ByteArray(16384)
+            resolver.query(children, columns, null, null, null)?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(1) ?: continue
+                    if (!name.endsWith(".py", true) || '/' in name || '\\' in name ||
+                        cursor.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) continue
+                    val uri = DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0))
+                    val file = File(dir, name)
+                    check(file.createNewFile()) { "文件名重复" }
+                    requireNotNull(resolver.openInputStream(uri)).use { input ->
+                        file.outputStream().use { output ->
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n <= 0) break
+                                total += n
+                                check(total <= MAX_SAF_IMPORT_BYTES) { "脚本总大小超过上限" }
+                                output.write(buf, 0, n)
+                            }
+                        }
+                    }
+                }
+            } ?: error("无法读取文件夹")
+            return dir
+        } catch (e: Exception) {
+            root.deleteRecursively()
+            throw e
+        }
+    }
+
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
         when (requestCode) {
+            REQ_PYTHON -> {
+                val result = pendingPython ?: return false
+                pendingPython = null
+                val uri = data?.data
+                if (resultCode != Activity.RESULT_OK || uri == null) {
+                    result.success(null)
+                } else Thread {
+                    try {
+                        val folder = stagePythonFolder(uri)
+                        mainHandler.post { result.success(folder.absolutePath) }
+                    } catch (e: Exception) {
+                        mainHandler.post { result.error("python_folder", e.message, null) }
+                    }
+                }.start()
+                return true
+            }
             REQ_CREATE_BACKUP -> {
                 val pending = pendingCreateBackup ?: return false
                 pendingCreateBackup = null
@@ -492,6 +566,8 @@ class AndroidSystemBridge(
     fun dispose() {
         pendingCreateBackup?.second?.success(mapOf("saved" to false))
         pendingCreateBackup = null
+        pendingPython?.success(null)
+        pendingPython = null
         pendingOpenBackup?.success(null)
         pendingOpenBackup = null
         clearMediaSession()
@@ -501,6 +577,7 @@ class AndroidSystemBridge(
     companion object {
         private const val CHANNEL_NAME = "xiugou/android_system"
         private const val REQ_CREATE_BACKUP = 9401
+        private const val REQ_PYTHON = 9403
         private const val REQ_OPEN_BACKUP = 9402
         private const val MAX_SAF_IMPORT_BYTES = 320L * 1024L * 1024L
     }

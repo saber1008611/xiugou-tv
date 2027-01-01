@@ -43,7 +43,7 @@ def apply_policy(value):
                 os.environ["http_proxy"] = http.geturl()
             if https is not None:
                 os.environ["https_proxy"] = https.geturl()
-        os.environ["no_proxy"] = "localhost,127.0.0.1,::1"
+        os.environ["no_proxy"] = "*" if mode == "direct" else "localhost,127.0.0.1,::1"
     _POLICY = policy
 
 

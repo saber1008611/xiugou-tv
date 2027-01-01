@@ -18,7 +18,11 @@
 .PARAMETER AllowMachineInstallCoexistence
     允许门禁以 /CURRENTUSER 在临时目录测试；现有 HKLM 安装必须保持指纹不变，已有 HKCU 安装仍拒绝。
 .PARAMETER BuildConfigFile
-    客户端编译配置路径。测试包和正式包同样要求 TMDB、弹幕和共享片段均已配置。
+    私用包的客户端编译配置路径。
+.PARAMETER PublicBuild
+    不读取或编入本机 app.env，使用公共配置打包。
+.PARAMETER NoPub
+    复用已经解析的 Flutter 依赖。
 #>
 
 param (
@@ -28,6 +32,8 @@ param (
     [switch]$SkipInstaller = $false,
     [switch]$SkipSmoke = $false,
     [switch]$AllowMachineInstallCoexistence = $false,
+    [switch]$PublicBuild,
+    [switch]$NoPub,
     [string]$BuildConfigFile
 )
 
@@ -38,9 +44,13 @@ $BuildOutputDir = "$ProjectRoot/build/windows/x64/runner/Release"
 $DistDir = "$ProjectRoot/dist"
 . (Join-Path $ScriptDir 'package_tree.ps1')
 . (Join-Path $ScriptDir 'client_build_config.ps1')
-if (!$BuildConfigFile) { $BuildConfigFile = Join-Path $ProjectRoot 'config/app.env' }
-$BuildConfigFile = (Resolve-Path -LiteralPath $BuildConfigFile).Path
-$clientConfig = Get-PackageClientConfig $BuildConfigFile
+if ($PublicBuild) {
+    if ($BuildConfigFile) { throw 'PublicBuild cannot include a client configuration.' }
+} else {
+    if (!$BuildConfigFile) { $BuildConfigFile = Join-Path $ProjectRoot 'config/app.env' }
+    $BuildConfigFile = (Resolve-Path -LiteralPath $BuildConfigFile).Path
+    $clientConfig = Get-PackageClientConfig $BuildConfigFile
+}
 $PowerShellExe = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
 
 # 版本号默认跟随 pubspec.yaml（开发版本真源）；显式传 -Version 时以参数为准。
@@ -141,9 +151,9 @@ if (-not $FlutterCmd) {
 # 2. Dependency resolution
 Write-Host "[2/5] Resolving Flutter dependencies..." -ForegroundColor Yellow
 Set-Location $ProjectRoot
-& $FlutterCmd pub get
-if ($LASTEXITCODE -ne 0) {
-    Write-Error "flutter pub get failed."
+if (!$NoPub) {
+    & $FlutterCmd pub get
+    if ($LASTEXITCODE -ne 0) { throw "flutter pub get failed." }
 }
 
 # 3. Release compilation
@@ -162,7 +172,8 @@ try {
 $BuildArgs += "--dart-define=XIUGOU_BUILD_TIME=$BuildTime"
 if ($Commit) { $BuildArgs += "--dart-define=XIUGOU_COMMIT=$Commit" }
 Write-Host "      Build info: $BuildTime  $Commit" -ForegroundColor Gray
-$BuildArgs += "--dart-define-from-file=$BuildConfigFile"
+if (!$PublicBuild) { $BuildArgs += "--dart-define-from-file=$BuildConfigFile" }
+if ($NoPub) { $BuildArgs += "--no-pub" }
 & $FlutterCmd @BuildArgs
 if ($LASTEXITCODE -ne 0) {
     Write-Error "flutter build windows --release failed."
@@ -171,7 +182,7 @@ if ($LASTEXITCODE -ne 0) {
 if (-not (Test-Path -LiteralPath "$BuildOutputDir/xiugou_tv.exe" -PathType Leaf)) {
     Write-Error "Build output executable not found at: $BuildOutputDir/xiugou_tv.exe"
 }
-Assert-PackageClientConfig $clientConfig (Join-Path $BuildOutputDir 'data/app.so')
+if (!$PublicBuild) { Assert-PackageClientConfig $clientConfig (Join-Path $BuildOutputDir 'data/app.so') }
 
 
 # 3.2 Icon font subset gate
@@ -205,13 +216,6 @@ $CompanionScript = Join-Path $ProjectRoot "companion/build.ps1"
 if (-not (Test-Path -LiteralPath $CompanionScript -PathType Leaf)) {
     throw "Required Companion build script not found: $CompanionScript"
 }
-$EmbeddedJre = Join-Path $ProjectRoot "runtime/jre"
-foreach ($requiredRuntimeFile in @("bin/java.exe", "bin/server/jvm.dll")) {
-    if (-not (Test-Path -LiteralPath (Join-Path $EmbeddedJre $requiredRuntimeFile) -PathType Leaf)) {
-        throw "Required embedded JRE file not found: $EmbeddedJre/$requiredRuntimeFile"
-    }
-}
-
 Write-Host "  [*] Building companion-service.jar..." -ForegroundColor Cyan
 # javac 的 lint 警告走 stderr；Stop 偏好会把它当成终止错误，这里临时降为 Continue，失败仍按退出码判断。
 $CompanionErrorAction = $ErrorActionPreference
@@ -309,12 +313,17 @@ $TargetJreDir = Join-Path $TargetRuntimeDir "jre"
 if (-not $TargetJreDir.StartsWith([System.IO.Path]::GetFullPath($BuildOutputDir) + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) {
     throw "Runtime cleanup target is outside the release directory: $TargetJreDir"
 }
-if (Test-Path -LiteralPath $TargetJreDir) {
-    Remove-Item -LiteralPath $TargetJreDir -Recurse -Force
-}
-# invariant: 父目录必须已存在，避免 Copy-Item 将 jre 重命名为 runtime。
+Assert-PackagePathIsNotLinked $TargetJreDir
+# Generate from this build's JDK. A cached project runtime can still launch
+# while silently returning empty QuickJS categories on newer CA chains.
+$FreshJre = Join-Path $ProjectRoot ("build/jlink/" + [Guid]::NewGuid().ToString('N') + "/jre")
+& (Join-Path $ScriptDir 'create_minimal_jre.ps1') -OutputDir $FreshJre
+Assert-EmbeddedTrustStore $FreshJre
 New-Item -ItemType Directory -Path $TargetRuntimeDir -Force | Out-Null
-Copy-Item -LiteralPath $EmbeddedJre -Destination $TargetRuntimeDir -Recurse -Force
+if (Test-Path -LiteralPath $TargetJreDir) {
+    Move-Item -LiteralPath $TargetJreDir -Destination (Join-Path (Split-Path $FreshJre) 'previous')
+}
+Move-Item -LiteralPath $FreshJre -Destination $TargetJreDir
 Write-Host "  [+] Bundled embedded JRE to release directory." -ForegroundColor Green
 
 # 3.3 VC++ 运行库应用本地部署（issue #2：用户机未装 vc_redist 时报缺 VCRUNTIME140_1.dll、打不开）。
@@ -468,7 +477,9 @@ if ($Artifacts.Count -gt 0) {
     } else {
         Write-Host "[6/6] Running release smoke gate..." -ForegroundColor Yellow
         $GateArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $ScriptDir "verify_release.ps1"),
-            "-Version", $Version, "-ArtifactDir", $PackageStage, "-StagedAppDir", $StagedAppDir, "-BuildConfigFile", $BuildConfigFile)
+            "-Version", $Version, "-ArtifactDir", $PackageStage, "-StagedAppDir", $StagedAppDir)
+        if ($PublicBuild) { $GateArgs += '-PublicBuild' }
+        else { $GateArgs += @("-BuildConfigFile", $BuildConfigFile) }
         if ($SkipZip) { $GateArgs += "-SkipZip" }
         if ($AllowMachineInstallCoexistence) { $GateArgs += '-AllowMachineInstallCoexistence' }
         if ($SkipInstaller) { $GateArgs += "-SkipInstaller" }

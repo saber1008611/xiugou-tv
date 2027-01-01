@@ -95,7 +95,7 @@ public final class FallbackProxySelector extends ProxySelector {
                     .contains(key.toUpperCase(Locale.ROOT)));
             if (current.http != null) environment.put("http_proxy", proxyUrl(current.http));
             if (current.https != null) environment.put("https_proxy", proxyUrl(current.https));
-            environment.put("no_proxy", "localhost,127.0.0.1,::1");
+            environment.put("no_proxy", current.mode.equals("direct") ? "*" : "localhost,127.0.0.1,::1");
         }
         return current.generation;
     }

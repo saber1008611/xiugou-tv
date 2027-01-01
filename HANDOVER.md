@@ -1,5 +1,23 @@
 # 修狗TV 交接日志
 
+## 修狗TV 1.0.6 · 2027-01-01
+
+- 再次排查分类空白。在热重载版运行中的 Java 服务请求线上脚本，首页有 12 个分类，第一分类 0 条。线上和本地脚本内容相同。完整 JDK 返回 14 条，旧精简 JRE 21.0.6 对同一请求报 PKIX 验证失败。换用新版公共证书库即可通过验证，精简 JRE 21.0.12.1 也返回 14 条。原先的 UTF-8 修复同样需要保留。
+- Windows 发布时用构建机 JDK 重新生成精简 JRE，打包前和验证时检查证书库，防止缺失 Sectigo R46。热重载入口检查 Debug 自带的证书库，在过期时更新运行时。无需关闭证书校验或改系统代理。后续排查需使用实际打包的 java.exe 和 companion-service.jar，不能只跑开发机 JDK。
+- Windows 公开构建使用 scripts/build_windows.ps1 -PublicBuild -NoPub，不注入 app.env。Android 只打 arm64-v8a。Flutter 分析无问题，62 个测试通过。本次用户只要求本地提交和构建，未授权推送或上传。
+- 下面的 1.0.5 测试记录描述上一轮验证范围，本次提交合并了这些改动。
+
+## 1.0.5 后的本地热重载测试 · 2027-01-01
+
+- 当前仅更新工作区和 Windows Debug 测试版。没有覆盖正式版、安装 APK、提交或推送。后续如用户要求发布，先完整重建 companion，唯一推送目标仍为 saber1008611/xiugou-tv 的 main。
+- 详情页起播按自动全屏偏好选择播放器。小窗分辨率与控制层同步，前台切换时主动交接焦点，Esc 返回详情。桌面最小化或隐藏不再触发暂停。移除自选壁纸和渲染层，保留旧数据。背景单独生成最长边 96 像素的柔化副本，高清主图保持原样。新增松石、鸢尾、蔷薇、琥珀、深海。
+- Python 文件夹导入只取直属脚本，用户确认后生成单个稳定配置。Windows 引用原文件，Android 使用系统目录授权后复制到应用目录。已用用户目录的 14 个脚本验证生成结果，没有执行或导入用户配置。
+- 对照 FongMi TV 的 VideoActivity 和本机脚本。初忆插件实测首页 18 条，首条为 msearch，新增详情内同名快速匹配和年份冲突过滤。QuickJS 增加 UTF-8 TextDecoder，嫩草第一分类在原版 Windows 桥为 0 条，在热重载版为 14 条。黄色仓库封面 IP 的 Dart TLS 握手失败，直连时以 WinHTTP 校验证书并重试，原生 HEAD 返回 200。尚待实际画面与多线起播验收。
+- r18 全部 42 个站源通过配置分流核对，30 个 CMS 接口直连实测 9 个有首页列表，21 个仅返回分类。其余为 7 个 JS 和 5 个 Python，未逐条完成播放。修正 jsdelivr 域名误判及跨站匹配排除 Windows Python 的问题。
+- Android 站源服务按应用协议识别 direct/manual，直连不再回落到系统代理。Windows 子进程直连使用 no_proxy=*。未调整 Clash 或系统 VPN。网盘仍保留统一登录和插件自主授权，未写入插件私有凭据。
+- Flutter 静态分析无问题，62 项测试通过，Android arm64 离线 compileReleaseKotlin 通过。桌面热重载脚本已刷新 kernel，Debug 配套服务已同步 JS、Java 和 Python 变更。未做平板实机帧率测试。
+- 临时 Dart 校验测试已移除，产品代码没有测试探针。系统策略拒绝删除构建临时目录中本次创建的 XiuNc.java、xiuProbe.dart、xiuTls.dart、xiuWin.dart、xiu-cy-check 和 xiu-bridge-patch，均在 D 盘 build_tools/tmp 下，不参与打包。
+
 ## 修狗TV 1.0.5 · 2027-01-01
 
 ### 仓库和发布

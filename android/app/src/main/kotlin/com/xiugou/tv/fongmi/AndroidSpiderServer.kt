@@ -7,11 +7,11 @@ import android.util.Log
 import android.webkit.CookieManager
 import com.github.catvod.Proxy as CatVodProxy
 import com.github.catvod.bean.Doh
-import com.github.catvod.bean.Proxy
+import java.net.Proxy
+import java.net.InetSocketAddress
 import com.github.catvod.crawler.SpiderNull
 import com.github.catvod.net.OkHttp
 import com.github.catvod.utils.Path
-import com.google.gson.JsonParser
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONArray
 import org.json.JSONObject
@@ -122,24 +122,25 @@ class AndroidSpiderServer(
         resp.put("generation", gen)
         if (!resp.has("revision")) resp.put("revision", 0)
 
-        runCatching {
-            val enabled = payload.optBoolean("enabled", true)
-            val proxyUrl = payload.optString("url")
-                .ifBlank { payload.optString("proxy") }
-                .trim()
-            OkHttp.selector().clear()
-            if (enabled && proxyUrl.isNotEmpty()) {
-                val proxyJson = JSONObject()
-                    .put("name", "xiugou-proxy")
-                    .put("hosts", org.json.JSONArray().put("*"))
-                    .put("urls", org.json.JSONArray().put(proxyUrl))
-                val items = Proxy.arrayFrom(JsonParser.parseString(org.json.JSONArray().put(proxyJson).toString()))
-                OkHttp.selector().addAll(items)
+        try {
+            val route = when (payload.optString("mode", "legacy")) {
+                "direct" -> Proxy.NO_PROXY
+                "manual" -> {
+                    val endpoint = Uri.parse("http://" + payload.getString("http"))
+                    val host = requireNotNull(endpoint.host)
+                    require(host.isNotBlank() && endpoint.port in 1..65535)
+                    Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved(host, endpoint.port))
+                }
+                "legacy", "system" -> null
+                else -> error("Unknown proxy mode")
             }
+            OkHttp.selector().setAppProxy(route)
             val dohUrl = payload.optString("doh").trim()
             if (dohUrl.isNotEmpty()) {
                 OkHttp.dns().setDoh(Doh().name("custom").url(dohUrl))
             }
+        } catch (e: Exception) {
+            return jsonResponse(Response.Status.BAD_REQUEST, JSONObject().put("error", "invalid proxy policy"))
         }
         return jsonResponse(Response.Status.OK, resp)
     }

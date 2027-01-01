@@ -46,7 +46,6 @@ import '../dialogs/app_dialog.dart';
 import '../widgets/focus_ring.dart';
 import '../../theme/app_tokens.dart';
 import '../../../core/settings/models/play_skip_preferences.dart';
-import '../../../core/settings/wallpaper_store.dart';
 import '../../../core/storage/cache_maintenance.dart';
 import '../../../core/storage/data_backup_service.dart';
 import '../../../core/storage/data_directory_manager.dart';
@@ -64,7 +63,6 @@ import '../../../core/settings/settings_repository.dart';
 import '../dialogs/depot_selection_dialog.dart';
 import '../dialogs/search_site_selection_dialog.dart';
 import '../dialogs/live_service_dialog.dart';
-import '../wallpaper/wallpaper_size_probe.dart';
 import 'about_update_section.dart';
 import 'error_log_dialog.dart';
 import 'site_self_check_dialog.dart';
@@ -166,12 +164,6 @@ class SettingsPage extends StatefulWidget {
   /// 备份文件选择（可注入以便测试；缺省弹出系统打开对话框）
   final Future<String?> Function()? pickBackupOpenPath;
 
-  /// 壁纸副本管理（SET-08；可注入以便测试）
-  final WallpaperStore? wallpaperStore;
-
-  /// 壁纸选择器（可注入以便测试；缺省弹出系统文件选择框）
-  final Future<String?> Function()? pickWallpaperPath;
-
   /// 关于页的更新行（由宿主注入：参数是要插在「当前版本」与「自动检查」之间的构建信息）。
   /// 缺省只显示静态版本号，避免设置页依赖更新控制器。
   final Widget Function(Widget buildInfo)? updateSection;
@@ -219,8 +211,6 @@ class SettingsPage extends StatefulWidget {
     this.isPlaybackActive,
     this.pickBackupSavePath,
     this.pickBackupOpenPath,
-    this.wallpaperStore,
-    this.pickWallpaperPath,
     this.updateSection,
     this.onResetAll,
     this.mdblistApiKeyAccount,
@@ -709,10 +699,6 @@ class _SettingsPageState extends State<SettingsPage> {
         SettingsSection.appearance => AppearancePanel(
           key: const ValueKey('settings-appearance'),
           settingsRepository: widget.settingsRepository,
-          wallpaperStore:
-              widget.wallpaperStore ??
-              WallpaperStore(probeSize: probeWallpaperImageSize),
-          pickWallpaperPath: widget.pickWallpaperPath,
           mdblistApiKeyAccount: widget.mdblistApiKeyAccount,
           activeSection: _active,
           checkMdblistAuthorization: widget.checkMdblistAuthorization,

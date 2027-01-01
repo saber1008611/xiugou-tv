@@ -42,6 +42,7 @@ param(
     [switch]$SkipZip,
     [switch]$SkipInstaller,
     [switch]$AllowMachineInstallCoexistence,
+    [switch]$PublicBuild,
     [string]$BuildConfigFile
 )
 
@@ -50,8 +51,10 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ProjectRoot = (Resolve-Path "$ScriptDir/..").Path
 . (Join-Path $ScriptDir 'package_tree.ps1')
 . (Join-Path $ScriptDir 'client_build_config.ps1')
-if (!$BuildConfigFile) { $BuildConfigFile = Join-Path $ProjectRoot 'config/app.env' }
-$clientConfig = Get-PackageClientConfig (Resolve-Path -LiteralPath $BuildConfigFile).Path
+if (!$PublicBuild) {
+    if (!$BuildConfigFile) { $BuildConfigFile = Join-Path $ProjectRoot 'config/app.env' }
+    $clientConfig = Get-PackageClientConfig (Resolve-Path -LiteralPath $BuildConfigFile).Path
+}
 . (Join-Path $ScriptDir 'release_test_helpers.ps1')
 if ($SkipZip -and $SkipInstaller) { throw 'At least one package must be verified.' }
 # /CURRENTUSER uses a separate HKCU registration; opt-in coexistence additionally
@@ -200,9 +203,11 @@ function Get-NormalizedVersion([string]$Raw) {
 function Get-RequiredEntries { Get-PackageRequiredEntries }
 
 function Test-PackageLayout([string]$Scope, [string]$Root, [switch]$Installed) {
-    Invoke-Check $Scope '内置 TMDB、弹幕、共享片段配置' {
+    if (!$PublicBuild) {
+      Invoke-Check $Scope '内置 TMDB、弹幕、共享片段配置' {
         Assert-PackageClientConfig $clientConfig (Join-Path $Root 'data/app.so')
         "已核对 $($clientConfig.Count) 个构建值（不输出内容）"
+      }
     }
     try {
         $count = Assert-PackageMatchesStage -StageDir $StagedAppDir -PackageDir $Root -Installed:$Installed
@@ -294,6 +299,7 @@ function Test-PackageLayout([string]$Scope, [string]$Root, [switch]$Installed) {
 
 function Test-BundledJre([string]$Scope, [string]$Root) {
     Invoke-Check $Scope "内置 JRE 可运行" {
+        Assert-EmbeddedTrustStore (Join-Path $Root 'runtime/jre')
         $java = Join-Path $Root "runtime/jre/bin/java.exe"
         $previous = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'

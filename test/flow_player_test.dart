@@ -21,6 +21,8 @@ class _Session extends Fake implements EmbeddedPlaybackSession {
 
 class _Engine extends MpvPlayerEngine {
   @override
+  PlaybackStatus get status => PlaybackStatus.playing;
+  @override
   final embeddedSession = ValueNotifier<EmbeddedPlaybackSession?>(_Session());
   @override
   VideoDimensions dimensions = const VideoDimensions(width: 640, height: 360);
@@ -72,6 +74,7 @@ void main() {
                 child: DetailInlinePlayer(
                   key: ValueKey(width),
                   engine: engine,
+                  showResolution: true,
                   activeSpec: const MediaPlaySpec(url: 'video.mp4'),
                   prepareIntent: null,
                   attachVideoSurface: true,
@@ -87,6 +90,17 @@ void main() {
       );
       await tester.pumpWidget(app(768, 432));
       expect(tester.getSize(find.byType(Texture)), const Size(768, 432));
+      final badge = find.byKey(const ValueKey('player-resolution'));
+      final overlay = find.ancestor(
+        of: badge,
+        matching: find.byType(AnimatedOpacity),
+      );
+      expect(tester.widget<AnimatedOpacity>(overlay).opacity, 1);
+      await tester.pump(const Duration(milliseconds: 3300));
+      expect(tester.widget<AnimatedOpacity>(overlay).opacity, 0);
+      await tester.tapAt(tester.getCenter(find.byType(Texture)));
+      await tester.pump();
+      expect(tester.widget<AnimatedOpacity>(overlay).opacity, 1);
       await tester.tap(find.text('85s'));
       expect(engine.position, const Duration(seconds: 115));
       await tester.tap(find.text('2.0'));

@@ -2026,6 +2026,10 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       _osdController.show(XtvIcons.expand, '已还原窗口');
       return;
     }
+    if (widget.returnToInline && widget.onBack != null) {
+      widget.onBack!();
+      return;
+    }
     if (widget.windowManager.isFullScreenNotifier.value) {
       widget.windowManager.toggleFullScreen();
       _osdController.show(XtvIcons.minimize, '退出全屏');
@@ -2280,7 +2284,9 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
         },
         child: Focus(
           focusNode: _focusNode,
-          autofocus: false,
+          // Set Flutter focus on the first frame of a foreground handoff.
+          // A native window-state query may finish after the first key event.
+          autofocus: widget.playerForegroundActive && _focusGuard.foregroundInteraction,
           onKeyEvent: (_, event) => _handlePlayerKeyEvent(event),
           child: MouseRegion(
             // §37：显隐判定改为「指针在不在顶/底热区」，不再按活动续命。

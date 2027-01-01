@@ -393,14 +393,6 @@ class _DetailInlinePlayerState extends State<DetailInlinePlayer> {
                     ),
                   ),
 
-                if (showVideo && widget.showResolution && intent == null &&
-                    _status != PlaybackStatus.error)
-                  Positioned(
-                    left: 12,
-                    top: controlsVisible ? 54 : 12,
-                    child: IgnorePointer(child: VideoResolutionBadge(_dimensions)),
-                  ),
-
                 // Frosted top & bottom interactive controls overlay.
                 IgnorePointer(
                   ignoring: !controlsVisible,
@@ -410,6 +402,13 @@ class _DetailInlinePlayerState extends State<DetailInlinePlayer> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
+                        if (showVideo && widget.showResolution && intent == null &&
+                            _status != PlaybackStatus.error)
+                          Positioned(
+                            left: 12,
+                            top: 54,
+                            child: IgnorePointer(child: VideoResolutionBadge(_dimensions)),
+                          ),
                         Align(
                           alignment: Alignment.topCenter,
                           child: _buildTopBar(),
