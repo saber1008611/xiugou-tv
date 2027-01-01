@@ -232,7 +232,10 @@ function Assert-PackageMatchesStage {
 function Assert-EmbeddedTrustStore([string]$JavaHome) {
     $store = Join-Path $JavaHome 'lib/security/cacerts'
     if (!(Test-Path -LiteralPath $store -PathType Leaf)) { throw "Missing trust store: $store" }
-    $tool = (Get-Command keytool.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    # The gate deliberately removes the host JDK from PATH. Check with the
+    # keytool in the actual shipped JRE, never an arbitrary host executable.
+    $tool = Join-Path $JavaHome 'bin/keytool.exe'
+    if (!(Test-Path -LiteralPath $tool -PathType Leaf)) { throw "Missing embedded keytool: $tool" }
     $certs = & $tool -list -v -keystore $store -storepass changeit
     if ($LASTEXITCODE -ne 0 -or !($certs -match 'CN=Sectigo Public Server Authentication Root R46,')) {
         throw "Outdated embedded HTTPS roots. Rebuild the runtime with a current JDK 21."

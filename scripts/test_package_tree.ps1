@@ -132,6 +132,21 @@ foreach ($rel in $temurin.Keys) {
 foreach ($rel in $temurin.Keys) { Remove-Item -LiteralPath (Join-Path $source $rel) }
 Write-Fixture $source $legacy
 
+# Exact Flutter and Inno text/fixed versions. Never ignore a wrong build number.
+foreach ($runner in @($true, $false)) {
+    $text = if ($runner) { '1.2.3+8' } else { '1.2.3' }
+    $build = if ($runner) { 8 } else { 0 }
+    $info = [pscustomobject]@{FileVersion=$text; ProductVersion=$text; FileMajorPart=1; FileMinorPart=2; FileBuildPart=3; FilePrivatePart=$build; ProductMajorPart=1; ProductMinorPart=2; ProductBuildPart=3; ProductPrivatePart=$build}
+    Assert-ReleasePeVersion $info '1.2.3' '1.2.3+8' -Runner:$runner
+    foreach ($field in @('FileVersion','ProductVersion','FilePrivatePart','ProductPrivatePart')) {
+        $old=$info.$field
+        $info.$field = if ($field -like '*Part') { 9 } elseif ($runner) { '1.2.3' } else { '1.2.3+8' }
+        Assert-Throws { Assert-ReleasePeVersion $info '1.2.3' '1.2.3+8' -Runner:$runner } 'version mismatch'
+        $info.$field=$old
+    }
+    Assert-Throws { Assert-ReleasePeVersion $info '1.2.4' '1.2.3+8' -Runner:$runner } 'differs from pubspec'
+}
+
 # Junctions require no symlink privilege and exercise the same rejection before traversal.
 $linkPath = Join-Path $source 'data/flutter_assets/linked'
 New-Item -ItemType Junction -Path $linkPath -Value (Join-Path $source 'user_data') | Out-Null

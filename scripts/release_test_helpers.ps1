@@ -11,6 +11,31 @@ function Get-ReleaseRegistryFingerprint([Microsoft.Win32.RegistryKey]$Key) {
     finally { $digest.Dispose() }
 }
 
+# A Flutter runner carries pubspec's full version, whereas Inno carries only
+# the public release version. Verify both text and fixed four-part resources.
+function Assert-ReleasePeVersion($Info, [string]$ReleaseVersion, [string]$PubVersion, [switch]$Runner) {
+    $match = [regex]::Match($PubVersion, '^(\d+)\.(\d+)\.(\d+)(?:\+(\d+))?$')
+    if (-not $match.Success) { throw "Invalid Flutter project version: $PubVersion" }
+    $base = (($match.Groups[1..3] | ForEach-Object { $_.Value }) -join '.')
+    if ($base -cne $ReleaseVersion) { throw "Release version differs from pubspec: $ReleaseVersion / $PubVersion" }
+    $expectedText = if ($Runner) { $PubVersion } else { $ReleaseVersion }
+    $build = if ($Runner -and $match.Groups[4].Success) { [int]$match.Groups[4].Value } else { 0 }
+    $expectedNumbers = "$base.$build"
+    foreach ($kind in @('File','Product')) {
+        $textName = $kind + 'Version'
+        $text = ([string]$Info.$textName).Trim()
+        if (!$Runner -and $text -ceq ($ReleaseVersion + '.0')) { $text = $ReleaseVersion }
+        $parts = foreach ($part in @('MajorPart','MinorPart','BuildPart','PrivatePart')) {
+            $name = $kind + $part
+            if ($null -eq $Info.$name) { throw "Missing PE version field: $name" }
+            $Info.$name
+        }
+        if ($text -cne $expectedText -or ($parts -join '.') -cne $expectedNumbers) {
+            throw "$kind version mismatch: '$($Info.$textName)' / $($parts -join '.') instead of '$expectedText' / $expectedNumbers"
+        }
+    }
+}
+
 function Get-ReleaseInstallRegistrations {
     # Preserve the shipped AppId, including its extra closing brace. Scan by GUID
     # so both historical spellings and both registry views are protected.
