@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/settings/models/appearance_preferences.dart';
@@ -49,15 +49,15 @@ class IosFloatingNavBar extends StatelessWidget {
   static IconData _iconFor(IosDockTab tab, bool selected) => switch (tab) {
     IosDockTab.catalog =>
       selected
-          ? CupertinoIcons.square_grid_2x2_fill
-          : CupertinoIcons.square_grid_2x2,
+          ? XtvIcons.layoutGrid
+          : XtvIcons.layoutGrid,
     IosDockTab.home =>
-      selected ? CupertinoIcons.house_fill : CupertinoIcons.house,
-    IosDockTab.search => CupertinoIcons.search,
+      selected ? XtvIcons.house : XtvIcons.house,
+    IosDockTab.search => XtvIcons.search,
     IosDockTab.library =>
-      selected ? CupertinoIcons.person_fill : CupertinoIcons.person,
+      selected ? XtvIcons.user : XtvIcons.user,
     IosDockTab.settings =>
-      selected ? CupertinoIcons.gear_solid : CupertinoIcons.gear,
+      selected ? XtvIcons.settings : XtvIcons.settings,
   };
 
   @override
@@ -191,7 +191,7 @@ class _DockIconButton extends StatelessWidget {
               child: Center(
                 child: Icon(
                   icon,
-                  size: tab == IosDockTab.search ? 22 : 21,
+                  size: tab == IosDockTab.search ? 24 : 23,
                   color: color,
                 ),
               ),

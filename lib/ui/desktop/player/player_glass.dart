@@ -1,6 +1,6 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/settings/models/appearance_preferences.dart';
 import '../../theme/app_appearance.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_theme.dart';
@@ -61,7 +61,7 @@ abstract final class PlayerGlass {
     brightness: Brightness.dark,
     palette: _palette,
   ).copyWith(
-    extensions: [_palette, const AppAppearance(AppearanceProfile.liquidGlass)],
+    extensions: [_palette, const AppAppearance(playerOverlay: true)],
     hoverColor: hover,
     dividerTheme: const DividerThemeData(color: line, thickness: 1),
     listTileTheme: const ListTileThemeData(
@@ -168,7 +168,7 @@ class _PlayerSelectMenuItemState<T>
   static Widget _checkMark(bool chosen, Color color) => ExcludeSemantics(
     child: SizedBox.square(
       dimension: 16,
-      child: chosen ? Icon(Icons.check_rounded, size: 16, color: color) : null,
+      child: chosen ? Icon(XtvIcons.check, size: 16, color: color) : null,
     ),
   );
 

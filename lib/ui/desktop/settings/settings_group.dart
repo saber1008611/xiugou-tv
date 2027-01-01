@@ -61,9 +61,9 @@ class SettingsGroup extends StatelessWidget {
                 child: Text(
                   title,
                   style: TextStyle(
-                    fontSize: AppType.caption,
+                    fontSize: AppType.label,
                     fontWeight: FontWeight.w600,
-                    color: context.palette.t3,
+                    color: context.palette.t2,
                   ),
                 ),
               ),
@@ -112,7 +112,7 @@ class SettingsGroup extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 13,
+                    vertical: 9,
                   ),
                   child: children[i],
                 ),
@@ -152,7 +152,7 @@ class SettingsGroup extends StatelessWidget {
           ),
         ),
       ),
-      const SizedBox(height: AppSpacing.xl),
+      const SizedBox(height: 18),
     ],
   );
 }
@@ -184,6 +184,7 @@ class SettingsRow extends StatelessWidget {
     super.key,
     required this.title,
     this.description = '',
+    this.icon,
     this.titleColor,
     this.descriptionColor,
     this.trailing,
@@ -195,6 +196,7 @@ class SettingsRow extends StatelessWidget {
   });
 
   final String title, description;
+  final IconData? icon;
   final Color? titleColor, descriptionColor;
   final Widget? trailing, footer;
   final double controlWidth;
@@ -208,7 +210,7 @@ class SettingsRow extends StatelessWidget {
     final p = context.palette;
     final glass = context.isGlass;
     final narrow = glass && SettingsPane.narrow(context);
-    final label = Column(
+    final copy = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -226,13 +228,23 @@ class SettingsRow extends StatelessWidget {
             description,
             style: TextStyle(
               fontSize: glass ? 12.5 : AppType.caption,
-              height: glass ? 1.6 : 1.5,
-              color: descriptionColor ?? (glass ? p.t2 : p.t3),
+              height: 1.38,
+              color: descriptionColor ?? p.t2,
               fontFeatures: AppType.numbers,
             ),
           ),
       ],
     );
+    final leading = icon;
+    final label = leading == null
+        ? copy
+        : Row(
+            children: [
+              ExcludeSemantics(child: Icon(leading, color: p.ink, size: 18)),
+              const SizedBox(width: 12),
+              Expanded(child: copy),
+            ],
+          );
     final control = trailing;
     final controlsEnabled = SettingsControlScope.enabledOf(context);
     return SettingsSearchTarget(
@@ -264,9 +276,17 @@ class SettingsRow extends StatelessWidget {
                   final gap = glass ? (narrow ? 8.0 : 18.0) : AppSpacing.lg;
                   final inline =
                       constraints.maxWidth >=
-                      preferredWidth + gap + 155 * scale &&
+                          preferredWidth +
+                              gap +
+                              (description.isEmpty && title.length <= 5
+                                      ? 110
+                                      : 155) *
+                                  scale &&
                       (!narrow || control is Switch);
-                  final stretch = glass && !inline && control is SettingsSelect;
+                  final stretch =
+                      !inline &&
+                      (control is SettingsSelect ||
+                          control is SettingsSegments);
                   final field = ConstrainedBox(
                     constraints: stretch
                         ? BoxConstraints.tightFor(width: constraints.maxWidth)
@@ -290,11 +310,16 @@ class SettingsRow extends StatelessWidget {
                         height: inline ? 0 : AppSpacing.sm,
                       ),
                       Align(
-                        alignment: glass && !inline
+                        alignment: !inline
                             ? Alignment.centerLeft
                             : Alignment.centerRight,
                         widthFactor: inline ? 1 : null,
-                        child: field,
+                        child: stretch
+                            ? SizedBox(
+                                width: constraints.maxWidth,
+                                child: field,
+                              )
+                            : field,
                       ),
                     ],
                   );
@@ -336,7 +361,7 @@ class SettingsInfo extends StatelessWidget {
                 color: p.s1,
                 borderRadius: BorderRadius.circular(AppRadii.md),
                 border: Border.all(color: p.line),
-        ),
+              ),
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.lg,
@@ -346,7 +371,11 @@ class SettingsInfo extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ExcludeSemantics(
-                child: Icon(icon, size: 16, color: color ?? (context.isGlass ? p.ink : p.t3)),
+                child: Icon(
+                  icon,
+                  size: 16,
+                  color: color ?? (context.isGlass ? p.ink : p.t3),
+                ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(

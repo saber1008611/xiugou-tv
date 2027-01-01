@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -298,7 +299,7 @@ class _SiteSelfCheckDialogState extends State<SiteSelfCheckDialog> {
         actions: [
           CurtainButton(
             label: '复制结果',
-            icon: Icons.copy_all_rounded,
+            icon: XtvIcons.copyPlus,
             variant: CurtainButtonVariant.text,
             onPressed: _entries.isEmpty ? null : () => unawaited(_copy()),
           ),

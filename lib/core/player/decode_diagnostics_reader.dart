@@ -11,8 +11,7 @@ import 'mpv_player_engine.dart';
 /// invalidates the last confirmed decoder. Polling also detects real fallbacks
 /// which need not produce a playback-status event.
 class DecodeDiagnosticsReader extends ChangeNotifier {
-  DecodeDiagnosticsReader(this.engine, {bool enabled = true})
-    : _enabled = enabled {
+  DecodeDiagnosticsReader(this.engine, {this._enabled = true}) {
     _subscriptions = [
       engine.statusStream.listen((_) => _scheduleRefresh()),
       engine.dimensionsStream.listen((_) => _scheduleRefresh()),

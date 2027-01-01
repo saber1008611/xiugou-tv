@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -75,7 +76,7 @@ class GlassCoverTag extends StatelessWidget {
           spacing: 4,
           children: [
             if (score)
-              const Icon(Icons.star_rounded, size: 13, color: Color(0xffffd573)),
+              const Icon(XtvIcons.star, size: 13, color: Color(0xffffd573)),
             Flexible(
               child: Text(
                 label,

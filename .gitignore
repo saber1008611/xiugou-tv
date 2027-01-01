@@ -190,7 +190,16 @@ $RECYCLE.BIN/
 # ---- 仓库只保留「clone 后可构建」的最小集合 ----
 /scripts/measure_memory_idle.ps1
 /companion/test_service.ps1
-/test/
+/test/*
+!/test/media_scroll_test.dart
+!/test/poster_budget_test.dart
+!/test/exo_tracks_test.dart
+!/test/gallery_test.dart
+!/test/appearance_modes_test.dart
+!/test/danmaku_sources_test.dart
+!/test/player_platform_test.dart
+!/test/flow_player_test.dart
+!/test/navigation_input_test.dart
 /android-bridge/test/
 /web/
 /scripts/tests/

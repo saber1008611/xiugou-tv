@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -153,7 +154,7 @@ class HomeSearchBarHost extends ConsumerWidget {
                           tooltip: '停止搜索并返回片库',
                           onPressed: bridge.onSearchBack,
                           icon: Icon(
-                            Icons.arrow_back_rounded,
+                            XtvIcons.arrowLeft,
                             size: 18,
                             color: ink?.foreground ?? context.palette.t1,
                             shadows: ink?.shadows,
@@ -264,7 +265,7 @@ class InactiveTitleSearch extends StatelessWidget {
                     children: [
                       SizedBox(
                         width: 32,
-                        child: Icon(Icons.search_rounded, size: 16, color: color),
+                        child: Icon(XtvIcons.search, size: 16, color: color),
                       ),
                       Expanded(
                         child: Text(
@@ -278,7 +279,7 @@ class InactiveTitleSearch extends StatelessWidget {
                       SizedBox(
                         width: 26,
                         child: Icon(
-                          Icons.arrow_forward_rounded,
+                          XtvIcons.arrowRight,
                           size: 15,
                           color: color,
                         ),

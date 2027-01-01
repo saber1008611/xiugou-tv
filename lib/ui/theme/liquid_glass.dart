@@ -9,7 +9,7 @@ import 'app_palette.dart';
 import 'app_tokens.dart';
 
 extension GlassContext on BuildContext {
-  bool get isGlass => AppAppearance.of(this).isLiquidGlass;
+  bool get isGlass => AppAppearance.of(this).playerOverlay;
 }
 
 abstract final class GlassTokens {

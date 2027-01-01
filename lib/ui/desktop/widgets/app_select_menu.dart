@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -74,7 +75,7 @@ class _AppSelectMenuState<T> extends State<AppSelectMenu<T>> {
   static Widget _selectionMark(bool chosen, Color color) => ExcludeSemantics(
         child: SizedBox.square(
           dimension: 16,
-          child: chosen ? Icon(Icons.check_rounded, size: 16, color: color) : null,
+          child: chosen ? Icon(XtvIcons.check, size: 16, color: color) : null,
         ),
       );
 
@@ -417,10 +418,10 @@ class _AppSelectMenuState<T> extends State<AppSelectMenu<T>> {
                           ExcludeSemantics(
                             child: Icon(
                               mac
-                                  ? Icons.unfold_more_rounded
+                                  ? XtvIcons.chevronsUpDown
                                   : menu.isOpen
-                                  ? Icons.keyboard_arrow_up_rounded
-                                  : Icons.keyboard_arrow_down_rounded,
+                                  ? XtvIcons.chevronUp
+                                  : XtvIcons.chevronDown,
                               size: glass || widget.dense ? 16 : 18,
                               color: enabled ? mutedColor : disabledColor,
                             ),

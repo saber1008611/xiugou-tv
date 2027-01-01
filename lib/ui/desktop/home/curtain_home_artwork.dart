@@ -258,23 +258,9 @@ class _SizedHomePoster extends ImageProvider<(Object, _HomeDecode)> {
 }
 
 class _Artwork extends StatelessWidget {
-  const _Artwork({
-    super.key,
-    required this.title,
-    this.image,
-    this.resumeCovers,
-  });
-
+  const _Artwork({required this.title, this.image});
   final String title;
   final ImageProvider? image;
-  final ({
-    ImageProvider? snapshot,
-    String saved,
-    String? feed,
-    _HomeDecode decode,
-    Future<String?> Function()? load,
-  })?
-  resumeCovers;
 
   @override
   Widget build(BuildContext context) {
@@ -307,8 +293,6 @@ class _Artwork extends StatelessWidget {
         ),
       ),
     );
-    final covers = resumeCovers;
-    if (covers == null) {
       return ColoredBox(
         color: p.s2,
         child: _imageWithFallback(
@@ -321,53 +305,11 @@ class _Artwork extends StatelessWidget {
       );
     }
 
-    // 只有上一张图不存在或解码失败，才解析下一张海报（含内联图片）或查询详情。
-    Widget poster(String? pic, Widget fallback) {
-      if (pic == null || pic.isEmpty) return fallback;
-      return Builder(
-        builder: (_) {
-          final source = posterImageProvider(pic);
-          return _imageWithFallback(
-            source == null ? null : _SizedHomePoster(source, covers.decode),
-            fallback,
-            loading: placeholder,
-          );
-        },
-      );
-    }
-
-    final load = covers.load;
-    final detail = load == null
-        ? placeholder
-        : Builder(
-            builder: (_) => FutureBuilder<String?>(
-              future: load(),
-              builder: (_, result) {
-                final pic = result.connectionState == ConnectionState.done
-                    ? result.data?.trim()
-                    : null;
-                return pic == covers.saved || pic == covers.feed
-                    ? placeholder
-                    : poster(pic, placeholder);
-              },
-            ),
-          );
-    return ColoredBox(
-      color: p.s2,
-      child: _imageWithFallback(
-        covers.snapshot,
-        poster(covers.saved, poster(covers.feed, detail)),
-        loading: placeholder,
-      ),
-    );
-  }
-
   /// 轨道卡片沿用 ab3511e 的铺满裁切：海报完整填充圆角图框，不露出底色边框。
   Widget _imageWithFallback(
     ImageProvider? provider,
     Widget fallback, {
     Alignment alignment = Alignment.center,
-    Widget? loading,
   }) {
     if (provider == null) return fallback;
     return Image(
@@ -378,7 +320,7 @@ class _Artwork extends StatelessWidget {
       gaplessPlayback: true,
       excludeFromSemantics: true,
       frameBuilder: (_, child, frame, _) =>
-          frame == null ? loading ?? fallback : child,
+          frame == null ? fallback : child,
       errorBuilder: (_, _, _) => fallback,
     );
   }

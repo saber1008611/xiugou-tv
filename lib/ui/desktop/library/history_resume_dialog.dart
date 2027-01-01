@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -276,7 +277,7 @@ class _HistoryResumeDialogState extends State<_HistoryResumeDialog> {
     return _option(
       '${line.name} · ${episode.name}',
       widget.record.resumePosition == null ? '从头播放' : '继续播放',
-      Icons.play_arrow_rounded,
+      XtvIcons.play,
       () => _confirm(detail, location),
     );
   }
@@ -331,7 +332,7 @@ class _HistoryResumeDialogState extends State<_HistoryResumeDialog> {
                 _option(
                   '${index + 1}. ${hit.site.name} · ${hit.item.name}',
                   _version(hit.item),
-                  Icons.chevron_right_rounded,
+                  XtvIcons.chevronRight,
                   () => _load(hit),
                 ),
             ],

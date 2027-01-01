@@ -257,7 +257,7 @@ class _PlayerShortcutsPanelState extends State<PlayerShortcutsPanel> {
             child: OutlinedButton.icon(
               key: const ValueKey('reset-player-shortcuts'),
               style: _outlinedStyle(context),
-              icon: const Icon(Icons.restore_rounded, size: 18),
+              icon: const Icon(XtvIcons.history, size: 18),
               label: const Text('恢复默认'),
               onPressed: settings.shortcuts == PlayerShortcutBindings.defaults
                   ? null
@@ -272,7 +272,7 @@ class _PlayerShortcutsPanelState extends State<PlayerShortcutsPanel> {
         children: [
           if (Platform.isWindows) _globalSettings(),
           const SettingsInfo(
-            icon: Icons.keyboard_outlined,
+            icon: XtvIcons.keyboard,
             child: Text(
               '点击“更改”后按下新组合键。更改会替换该动作的全部旧按键；'
               '输入文字或操作抽屉时，播放快捷键暂停响应。',
@@ -296,11 +296,11 @@ class _PlayerShortcutsPanelState extends State<PlayerShortcutsPanel> {
                     alignment: WrapAlignment.end,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      _ShortcutKeycaps(
-                        settings.shortcuts
-                            .keysFor(action)
-                            .map((key) => key.label),
-                      ),
+                      _ShortcutKeycaps([
+                        for (final key in settings.shortcuts.keysFor(action)) key.label,
+                        if (Platform.isWindows && action == PlayerShortcutAction.exitFullscreen)
+                          '鼠标侧键',
+                      ]),
                       Semantics(
                         label: '更改${action.label}快捷键',
                         child: CurtainButton(
@@ -505,7 +505,7 @@ class _ShortcutCaptureDialogState extends State<_ShortcutCaptureDialog> {
                   child: OutlinedButton.icon(
                     key: const ValueKey('restore-player-shortcut'),
                     style: _outlinedStyle(context),
-                    icon: const Icon(Icons.restore_rounded, size: 18),
+                    icon: const Icon(XtvIcons.history, size: 18),
                     label: const Text('恢复此项默认'),
                     onPressed: _saving
                         ? null
@@ -768,7 +768,7 @@ class _GlobalHotkeyCaptureDialogState
                   child: OutlinedButton.icon(
                     key: const ValueKey('restore-global-hotkey'),
                     style: _outlinedStyle(context),
-                    icon: const Icon(Icons.restore_rounded, size: 18),
+                    icon: const Icon(XtvIcons.history, size: 18),
                     label: const Text('恢复此项建议'),
                     onPressed: _saving
                         ? null

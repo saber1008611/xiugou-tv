@@ -21,10 +21,10 @@ class _OutboundProxySettingsCardState extends State<OutboundProxySettingsCard> {
   int _edit = 0;
   bool _saving = false;
 
-  static const _labels = {
+  static final _labels = {
     OutboundProxyMode.legacy: '沿用原策略',
     OutboundProxyMode.direct: '直连（不使用代理）',
-    OutboundProxyMode.system: 'Windows 手动 HTTP 代理',
+    if (Platform.isWindows) OutboundProxyMode.system: 'Windows 手动 HTTP 代理',
     OutboundProxyMode.manual: '自定义 HTTP 代理',
   };
 
@@ -92,7 +92,8 @@ class _OutboundProxySettingsCardState extends State<OutboundProxySettingsCard> {
       final repository = widget.settingsRepository;
       final current = repository.networkPreferences;
       final readFailed = repository.networkReadFailed;
-      final selected = _selection ?? current.proxyMode;
+      final selected = _selection ?? (_labels.containsKey(current.proxyMode)
+          ? current.proxyMode : OutboundProxyMode.direct);
       return SettingsRow(
         title: '应用内 HTTP 代理',
         controlWidth: 240,
@@ -134,7 +135,7 @@ class _OutboundProxySettingsCardState extends State<OutboundProxySettingsCard> {
           decoration: InputDecoration(
             labelText: addressLabel,
             hintText: '127.0.0.1:8080',
-            prefixIcon: const Icon(Icons.dns_outlined, size: 16),
+            prefixIcon: const Icon(XtvIcons.server, size: 16),
             prefixIconConstraints: const BoxConstraints(minWidth: 36),
             helperText: current.proxyMode != OutboundProxyMode.manual
                 ? '未应用'

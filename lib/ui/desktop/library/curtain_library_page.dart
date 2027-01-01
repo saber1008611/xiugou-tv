@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
@@ -466,7 +467,7 @@ class CurtainLibraryPageState extends State<CurtainLibraryPage> {
           if (_error case final message?)
             _Banner(
               message: message,
-              icon: Icons.error_outline_rounded,
+              icon: XtvIcons.circleAlert,
               color: context.palette.danger,
               actionLabel: _retry == null ? '关闭提示' : '重试',
               onAction: _retry ?? _dismissError,
@@ -510,7 +511,7 @@ class CurtainLibraryPageState extends State<CurtainLibraryPage> {
                                   child: CurtainStatusPanel(
                                     title: '暂无播放历史',
                                     message: '已保存的观看记录和续播进度会出现在这里。',
-                                    icon: Icons.history_rounded,
+                                    icon: XtvIcons.history,
                                     actionLabel: favoriteCount == 0
                                         ? null
                                         : '查看我的收藏',

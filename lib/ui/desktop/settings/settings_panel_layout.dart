@@ -38,15 +38,17 @@ class _PanelScaffold extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         heading,
-        const SizedBox(height: AppSpacing.xs),
-        if (sourceSection)
-          SettingsSearchTarget(
-            title: title,
-            description: subtitle,
-            child: description,
-          )
-        else
-          description,
+        if (subtitle.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xs),
+          if (sourceSection)
+            SettingsSearchTarget(
+              title: title,
+              description: subtitle,
+              child: description,
+            )
+          else
+            description,
+        ],
       ],
     );
     final body = Column(
@@ -56,7 +58,9 @@ class _PanelScaffold extends StatelessWidget {
     Widget frame(Widget child) {
       if (glass) {
         return Padding(
-          padding: EdgeInsets.symmetric(horizontal: SettingsPane.gutter(context)),
+          padding: EdgeInsets.symmetric(
+            horizontal: SettingsPane.gutter(context),
+          ),
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
@@ -117,18 +121,20 @@ class _PanelScaffold extends StatelessWidget {
               child: frame(_GlassHeading(child: headingWithActions(heading))),
             )
           : ColoredBox(
-        key: scope.header,
-        color: context.palette.bg,
-        child: frame(
-          Padding(
-            padding: EdgeInsets.only(
-              top: AppSpacing.xl,
-              bottom: sourceSection ? AppSpacing.xl : AppSpacing.sm,
-            ),
-            child: headingWithActions(sourceSection ? titleBlock : heading),
-          ),
-        ),
-      );
+              key: scope.header,
+              color: context.palette.bg,
+              child: frame(
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: AppSpacing.xl,
+                    bottom: sourceSection ? AppSpacing.xl : AppSpacing.sm,
+                  ),
+                  child: headingWithActions(
+                    sourceSection ? titleBlock : heading,
+                  ),
+                ),
+              ),
+            );
       return SliverMainAxisGroup(
         key: scope.anchor,
         slivers: [
@@ -154,7 +160,9 @@ class _PanelScaffold extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (glass)
+                    if (subtitle.isEmpty)
+                      const SizedBox(height: 10)
+                    else if (glass)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(4, 7, 4, 17),
                         child: sourceSection
@@ -234,7 +242,9 @@ class _SourceManagementLayout extends StatelessWidget {
             else
               rail,
             SizedBox.square(
-              dimension: glass ? (SettingsPane.widthOf(context) > 905 ? 14 : 10) : 16,
+              dimension: glass
+                  ? (SettingsPane.widthOf(context) > 905 ? 14 : 10)
+                  : 16,
             ),
             Flexible(
               flex: sideBySide ? 1 : 0,
@@ -447,7 +457,7 @@ class _SettingsSliderTrack extends GappedSliderTrackShape {
     parentBox: parentBox,
     sliderTheme: sliderTheme.copyWith(
       activeTrackColor: palette.ink,
-      inactiveTrackColor: palette.ctl,
+      inactiveTrackColor: palette.t1.withValues(alpha: .14),
     ),
     enableAnimation: enableAnimation,
     textDirection: textDirection,
@@ -487,7 +497,7 @@ class _SettingsSliderThumb extends RoundSliderThumbShape {
     isDiscrete: isDiscrete,
     labelPainter: labelPainter,
     parentBox: parentBox,
-    sliderTheme: sliderTheme.copyWith(thumbColor: palette.t1),
+    sliderTheme: sliderTheme.copyWith(thumbColor: palette.ink),
     textDirection: textDirection,
     value: value,
     textScaleFactor: textScaleFactor,
@@ -718,7 +728,7 @@ class _SourceNotice extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
           children: [
-            Icon(Icons.warning_amber_rounded, size: 16, color: color),
+            Icon(XtvIcons.triangleAlert, size: 16, color: color),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -795,11 +805,16 @@ class _SourceHistoryLabel extends StatelessWidget {
         Row(
           children: [
             if (current && context.isGlass) ...[
-              Icon(Icons.circle, size: 6, color: p.ink),
+              Icon(XtvIcons.circle, size: 6, color: p.ink),
               const SizedBox(width: 6),
             ],
             Flexible(
-              child: _sourceTextCell(context, name, strong: true, current: current),
+              child: _sourceTextCell(
+                context,
+                name,
+                strong: true,
+                current: current,
+              ),
             ),
             if (current) ...[
               const SizedBox(width: 6),
@@ -887,9 +902,125 @@ class _GlassHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    constraints: BoxConstraints(minHeight: SettingsPane.narrow(context) ? 50 : 57),
+    constraints: BoxConstraints(
+      minHeight: SettingsPane.narrow(context) ? 50 : 57,
+    ),
     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
     alignment: Alignment.centerLeft,
     child: child,
   );
+}
+
+/// 拖动过程中只更新本地显示，松手后才提交（避免拖动期间高频写盘与频繁设置 mpv 属性）
+class _SliderControl extends StatefulWidget {
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final String Function(double) format;
+  final ValueChanged<double>? onCommit;
+  final String? semanticLabel;
+
+  const _SliderControl({
+    super.key,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.format,
+    required this.onCommit,
+    this.semanticLabel,
+  });
+
+  @override
+  State<_SliderControl> createState() => _SliderControlState();
+}
+
+class _SliderControlState extends State<_SliderControl> {
+  /// 拖动中 / 已提交但外部值尚未更新时显示的本地值
+  double? _dragValue;
+
+  @override
+  void didUpdateWidget(covariant _SliderControl oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value || widget.onCommit == null) {
+      _dragValue = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = (_dragValue ?? widget.value)
+        .clamp(widget.min, widget.max)
+        .toDouble();
+    final onCommit = widget.onCommit;
+    final slider = Slider(
+      value: value,
+      min: widget.min,
+      max: widget.max,
+      divisions: widget.divisions,
+      semanticFormatterCallback: widget.format,
+      onChanged: onCommit == null
+          ? null
+          : (v) => setState(() => _dragValue = v),
+      onChangeEnd: onCommit == null
+          ? null
+          : (v) {
+              if (v == widget.value) {
+                setState(() => _dragValue = null);
+              } else {
+                onCommit(v);
+              }
+            },
+    );
+    return SizedBox(
+      width: _kSliderWidth,
+      child: Row(
+        children: [
+          Expanded(
+            // 滚出视口时，滑块及其浮层必须一起移出语义树。
+            child: Overlay.wrap(
+              alwaysSizeToContent: true,
+              clipBehavior: Clip.none,
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  activeTrackColor: context.palette.ink,
+                  inactiveTrackColor: context.palette.t1.withValues(alpha: .14),
+                  thumbColor: context.palette.ink,
+                  overlayShape: SliderComponentShape.noOverlay,
+                  tickMarkShape: SliderTickMarkShape.noTickMark,
+                  trackHeight: 4,
+                ),
+                child: widget.semanticLabel == null
+                    ? slider
+                    : MergeSemantics(
+                        child: Semantics(
+                          label: widget.semanticLabel,
+                          child: slider,
+                        ),
+                      ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width:
+                64 *
+                (MediaQuery.textScalerOf(context).scale(AppType.label) /
+                        AppType.label)
+                    .clamp(1, 2),
+            child: Text(
+              widget.format(value),
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: AppType.label,
+                color: context.palette.ink,
+                fontWeight: FontWeight.w600,
+                fontFeatures: AppType.numbers,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

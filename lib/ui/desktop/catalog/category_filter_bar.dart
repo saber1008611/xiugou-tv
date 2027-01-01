@@ -11,6 +11,7 @@
 /// 展开状态由调用方的浏览偏好与本次操作决定。
 library;
 
+import '../../theme/xtv_icons.dart';
 import 'dart:math' as math;
 import 'dart:convert';
 
@@ -204,7 +205,7 @@ class _CategoryFilterToggleState extends State<CategoryFilterToggle> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.tune_rounded,
+                  XtvIcons.slidersHorizontal,
                   size: 14,
                   color: active || _hovered
                       ? palette.accentInk
@@ -235,8 +236,8 @@ class _CategoryFilterToggleState extends State<CategoryFilterToggle> {
                 const SizedBox(width: 2),
                 Icon(
                   widget.expanded
-                      ? Icons.expand_less_rounded
-                      : Icons.expand_more_rounded,
+                      ? XtvIcons.chevronUp
+                      : XtvIcons.chevronDown,
                   size: 16,
                   color: palette.textSub,
                 ),
@@ -309,7 +310,7 @@ class CategoryFilterBar extends StatelessWidget {
                     children: [
                       CurtainButton(
                         label: '筛选',
-                        icon: Icons.tune_rounded,
+                        icon: XtvIcons.slidersHorizontal,
                         variant: CurtainButtonVariant.text,
                         size: CurtainButtonSize.small,
                         onPressed: onCollapse,
@@ -323,7 +324,7 @@ class CategoryFilterBar extends StatelessWidget {
                     children: [
                       CurtainButton(
                         label: '清除筛选',
-                        icon: Icons.close_rounded,
+                        icon: XtvIcons.x,
                         variant: CurtainButtonVariant.text,
                         size: CurtainButtonSize.small,
                         onPressed: count > 0 ? () => onChanged(const {}) : null,
@@ -335,7 +336,7 @@ class CategoryFilterBar extends StatelessWidget {
                             key: const ValueKey('category-filter-toggle'),
                             tooltip: '收起筛选',
                             onPressed: onCollapse,
-                            icon: const Icon(Icons.expand_less_rounded, size: 18),
+                            icon: const Icon(XtvIcons.chevronUp, size: 18),
                           ),
                         ),
                     ],
@@ -388,7 +389,7 @@ class CategoryFilterBar extends StatelessWidget {
                           ),
                           CurtainButton(
                             label: '清除筛选',
-                            icon: Icons.close_rounded,
+                            icon: XtvIcons.x,
                             onPressed: count > 0
                                 ? () => onChanged(const {})
                                 : null,
@@ -403,7 +404,7 @@ class CategoryFilterBar extends StatelessWidget {
                                 tooltip: '收起筛选',
                                 onPressed: onCollapse,
                                 icon: const Icon(
-                                  Icons.expand_less_rounded,
+                                  XtvIcons.chevronUp,
                                   size: 16,
                                 ),
                                 style: IconButton.styleFrom(

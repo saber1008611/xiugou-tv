@@ -1,9 +1,11 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../../../core/api/models/vod_models.dart';
 import '../../theme/app_palette.dart';
+import '../../performance/cover_activity.dart';
 import '../../theme/app_tokens.dart';
 import '../../theme/liquid_glass.dart';
 import '../components/curtain_panels.dart';
@@ -137,7 +139,7 @@ class VodGridView extends StatelessWidget {
   Widget build(BuildContext context) {
     if (items.isEmpty) {
       const empty = CurtainStatusPanel(
-        icon: Icons.movie_outlined,
+        icon: XtvIcons.clapperboard,
         title: '当前分类暂无影视内容',
         message: '试试其他分类，或切换片源后重新查看。',
       );
@@ -456,8 +458,8 @@ class _CatalogCardState extends State<_CatalogCard> {
                                   : GlassTokens.wash(context),
                               fg: p.t2,
                               icon: showOrigin
-                                  ? Icons.storage_rounded
-                                  : Icons.star_rounded,
+                                  ? XtvIcons.hardDrive
+                                  : XtvIcons.star,
                             ),
                           ),
                         if (remark.isNotEmpty)
@@ -475,7 +477,7 @@ class _CatalogCardState extends State<_CatalogCard> {
               ),
             ),
             ExcludeSemantics(
-              child: Icon(Icons.chevron_right_rounded, color: p.t3, size: 17.5),
+              child: Icon(XtvIcons.chevronRight, color: p.t3, size: 17.5),
             ),
           ],
         ),
@@ -580,7 +582,7 @@ class _CatalogCardState extends State<_CatalogCard> {
                             label: score,
                             fg: AppOverlay.foreground,
                             bg: AppOverlay.chip,
-                            icon: Icons.star_rounded,
+                            icon: XtvIcons.star,
                             iconColor: AppOverlay.star,
                           ),
                         ),
@@ -602,8 +604,8 @@ class _CatalogCardState extends State<_CatalogCard> {
                             dimension: 44,
                             child: Icon(
                               item.isFolder
-                                  ? Icons.folder_open_outlined
-                                  : Icons.play_arrow_rounded,
+                                  ? XtvIcons.folderOpen
+                                  : XtvIcons.play,
                               size: 20,
                               color: AppOverlay.ink,
                             ),
@@ -701,8 +703,8 @@ class _CatalogCardState extends State<_CatalogCard> {
             ? Center(
                 child: Icon(
                   item.isFolder
-                      ? Icons.folder_outlined
-                      : Icons.movie_creation_outlined,
+                      ? XtvIcons.folder
+                      : XtvIcons.film,
                   color: p.t2,
                 ),
               )
@@ -730,11 +732,14 @@ class _CatalogCardState extends State<_CatalogCard> {
     );
     return widget.image == null
         ? fallback
-        : Image(
-            image: widget.image!,
-            fit: BoxFit.cover,
-            excludeFromSemantics: true,
-            errorBuilder: (_, _, _) => fallback,
+        : ScheduledPoster(
+            placeholder: fallback,
+            image: Image(
+              image: GridPosterProvider(widget.image!),
+              fit: BoxFit.cover,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) => fallback,
+            ),
           );
   }
 }

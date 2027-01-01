@@ -206,7 +206,7 @@ class _LiveEpgPanelState extends State<_LiveEpgPanel> {
         if (_available)
           _LiveIconButton(
             tooltip: '刷新节目单',
-            icon: Icons.refresh_rounded,
+            icon: XtvIcons.refreshCw,
             size: 32,
             onPressed: _busy ? null : () => _load(forceRefresh: true),
           ),

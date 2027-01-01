@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/player/models/player_settings.dart';
@@ -77,7 +78,7 @@ class _PlayerVideoBrightnessControlState
                   color: palette.playerText,
                   onPressed: () =>
                       _apply(widget.engine.playbackSettings.brightness),
-                  icon: const Icon(Icons.restart_alt_rounded),
+                  icon: const Icon(XtvIcons.rotateCcw),
                 ),
               ],
             ),

@@ -54,7 +54,7 @@ abstract final class AppType {
   static const double h2 = heading;
   static const double h1 = 26;
   static const double display = 38;
-  /// 随应用打包的 MiSans Regular；缺字时回退到系统字体。
+  /// 随应用打包的 MiSans Regular 与 Demibold，缺字时回退到系统字体。
   static const String family = 'MiSans';
   static const List<String> fallback = [
     'Microsoft YaHei UI',

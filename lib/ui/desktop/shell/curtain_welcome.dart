@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_appearance.dart';
@@ -25,7 +26,7 @@ class CurtainWelcome extends StatelessWidget {
   Widget _embyButton() => CurtainButton(
     key: const ValueKey('welcome-emby'),
     onPressed: onEmby,
-    icon: Icons.video_library_outlined,
+    icon: XtvIcons.library,
     variant: CurtainButtonVariant.secondary,
     label: embyConnected ? '打开 Emby 媒体库' : '连接 Emby 服务器',
   );
@@ -60,7 +61,7 @@ class CurtainWelcome extends StatelessWidget {
             const SizedBox(height: AppSpacing.xl),
             CurtainButton(
               label: '立即配置影视源',
-              icon: Icons.add_rounded,
+              icon: XtvIcons.plus,
               onPressed: onConfigure,
               size: CurtainButtonSize.large,
             ),
@@ -72,13 +73,13 @@ class CurtainWelcome extends StatelessWidget {
               children: [
                 CurtainButton(
                   label: '打开电视直播',
-                  icon: Icons.live_tv_outlined,
+                  icon: XtvIcons.tvMinimalPlay,
                   onPressed: onLive,
                   variant: CurtainButtonVariant.secondary,
                 ),
                 CurtainButton(
                   label: '打开直链推送',
-                  icon: Icons.send_outlined,
+                  icon: XtvIcons.send,
                   onPressed: onPush,
                   variant: CurtainButtonVariant.secondary,
                 ),
@@ -88,7 +89,7 @@ class CurtainWelcome extends StatelessWidget {
             if (onLibrary != null)
               CurtainButton(
                 label: '我的',
-                icon: Icons.bookmarks_outlined,
+                icon: XtvIcons.bookMarked,
                 variant: CurtainButtonVariant.text,
                 onPressed: onLibrary,
               ),
@@ -148,7 +149,7 @@ class CurtainWelcome extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: Icon(Icons.tv_rounded, size: 42, color: p.accentInk),
+                child: Icon(XtvIcons.tv, size: 42, color: p.accentInk),
               ),
               const SizedBox(height: 18),
               Semantics(
@@ -187,7 +188,7 @@ class CurtainWelcome extends StatelessWidget {
                   elevation: 2,
                   shadowColor: p.accentInk.withValues(alpha: .3),
                 ),
-                icon: const Icon(Icons.settings_rounded, size: 18),
+                icon: const Icon(XtvIcons.settings, size: 18),
                 label: const Text(
                   '立即配置影视源',
                   style: TextStyle(
@@ -206,7 +207,7 @@ class CurtainWelcome extends StatelessWidget {
                   OutlinedButton.icon(
                     style: secondary,
                     onPressed: onLive,
-                    icon: const Icon(Icons.live_tv_rounded, size: 16),
+                    icon: const Icon(XtvIcons.tvMinimalPlay, size: 16),
                     label: const Text(
                       '打开电视直播',
                       style: TextStyle(fontSize: ClassicTokens.body),
@@ -215,7 +216,7 @@ class CurtainWelcome extends StatelessWidget {
                   OutlinedButton.icon(
                     style: secondary,
                     onPressed: onPush,
-                    icon: const Icon(Icons.send_rounded, size: 16),
+                    icon: const Icon(XtvIcons.send, size: 16),
                     label: const Text(
                       '打开直链推送',
                       style: TextStyle(fontSize: ClassicTokens.body),

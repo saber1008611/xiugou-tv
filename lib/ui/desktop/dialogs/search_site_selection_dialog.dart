@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -162,7 +163,7 @@ class _SearchSiteSelectionDialogState extends State<SearchSiteSelectionDialog> {
               controller: _searchController,
               onChanged: (value) => setState(() => _query = value.trim()),
               decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: Icon(XtvIcons.search),
                 hintText: '搜索站点名称或 key',
               ),
             ),

@@ -27,12 +27,8 @@ class _SourceCapsule extends StatelessWidget {
   Widget _buildConfigIcon(BuildContext context, ArtworkTitleBarStyle? ink) {
     final palette = AppPalette.of(context);
     final enabled = !host.busy && TitleBarControlScope.enabledOf(context);
-    final overArt = host.overArtwork;
-    final foreground = overArt ? Colors.white : palette.ink;
+    final foreground = palette.t1;
     final description = '主配置：$configName';
-    final iconUrl = resolveSiteIconUrl(
-      host.summary.iconResolved ? host.summary.icon : host.summary.icon,
-    );
     return Semantics(
       button: true,
       enabled: enabled,
@@ -50,25 +46,16 @@ class _SourceCapsule extends StatelessWidget {
               blur: true,
               elevated: true,
               floating: true,
-              overArtwork: overArt,
               child: InkWell(
                 canRequestFocus: false,
                 customBorder: const CircleBorder(),
                 onTap: enabled ? () => onOpen(trigger) : null,
                 child: Center(
-                  child: iconUrl != null
-                      ? SiteSourceIcon(
-                          iconUrl: iconUrl,
-                          headers: host.siteHeaders,
-                          size: 18,
-                        )
-                      : Icon(
-                          CupertinoIcons.square_stack_3d_up_fill,
-                          size: 18,
-                          color: enabled
-                              ? foreground
-                              : foreground.withValues(alpha: .38),
-                        ),
+                  child: Icon(
+                    XtvIcons.shapes,
+                    size: 19,
+                    color: enabled ? foreground : foreground.withValues(alpha: .38),
+                  ),
                 ),
               ),
             ),
@@ -81,8 +68,7 @@ class _SourceCapsule extends StatelessWidget {
   Widget _buildOverflowButton(BuildContext context, ArtworkTitleBarStyle? ink) {
     final palette = AppPalette.of(context);
     final enabled = !host.busy && TitleBarControlScope.enabledOf(context);
-    final overArt = host.overArtwork;
-    final foreground = overArt ? Colors.white : palette.t1;
+    final foreground = palette.t1;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -100,14 +86,13 @@ class _SourceCapsule extends StatelessWidget {
               blur: true,
               elevated: true,
               floating: true,
-              overArtwork: overArt,
               child: InkWell(
                 canRequestFocus: false,
                 customBorder: const CircleBorder(),
                 onTap: enabled ? () => onOpen(trigger) : null,
                 child: Center(
                   child: Icon(
-                    CupertinoIcons.ellipsis,
+                    XtvIcons.ellipsis,
                     size: 19,
                     color: enabled
                         ? foreground
@@ -295,7 +280,7 @@ class _SourceCapsule extends StatelessWidget {
           children: [
             if (embyActive)
               Icon(
-                Icons.video_library_outlined,
+                XtvIcons.library,
                 size: 16,
                 color: foreground,
                 shadows: ink?.shadows,
@@ -309,7 +294,7 @@ class _SourceCapsule extends StatelessWidget {
               )
             else
               Icon(
-                Icons.layers_outlined,
+                XtvIcons.layers,
                 size: 16,
                 color: foreground,
                 shadows: ink?.shadows,
@@ -319,7 +304,7 @@ class _SourceCapsule extends StatelessWidget {
               Expanded(child: text),
               const SizedBox(width: 2),
               Icon(
-                Icons.expand_more_rounded,
+                XtvIcons.chevronDown,
                 size: 14,
                 color: foreground,
                 shadows: ink?.shadows,

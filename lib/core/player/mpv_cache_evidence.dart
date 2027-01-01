@@ -91,7 +91,9 @@ extension _MpvCacheEvidence on MpvPlayerEngine {
   void _publishCacheRanges(List<PlaybackCacheRange> next) {
     if (listEquals(
         _cacheRanges.map((r) => (r.start, r.end)).toList(),
-        next.map((r) => (r.start, r.end)).toList())) return;
+        next.map((r) => (r.start, r.end)).toList())) {
+      return;
+    }
     _cacheRanges = next;
     _cacheRangesController.add(next);
     _cancelPreloadWithoutReserve();

@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import '../../../core/player/models/player_state.dart';
@@ -296,7 +297,7 @@ class _WebDavBrowserDialogState extends State<WebDavBrowserDialog> {
                     IconButton(
                       tooltip: '关闭 WebDAV',
                       onPressed: _requestClose,
-                      icon: const Icon(Icons.close_rounded),
+                      icon: const Icon(XtvIcons.x),
                     ),
                   ],
                 ),
@@ -365,7 +366,7 @@ class _WebDavBrowserDialogState extends State<WebDavBrowserDialog> {
                                 ),
                                 TextButton.icon(
                                   onPressed: _busy ? null : () => _edit(null),
-                                  icon: const Icon(Icons.add_rounded, size: 18),
+                                  icon: const Icon(XtvIcons.plus, size: 18),
                                   label: const Text('新建连接'),
                                 ),
                               ],
@@ -416,8 +417,8 @@ class _WebDavBrowserDialogState extends State<WebDavBrowserDialog> {
                                         ),
                                         icon: Icon(
                                           _obscurePassword
-                                              ? Icons.visibility_outlined
-                                              : Icons.visibility_off_outlined,
+                                              ? XtvIcons.eye
+                                              : XtvIcons.eyeOff,
                                           size: 18,
                                         ),
                                       ),
@@ -467,7 +468,7 @@ class _WebDavBrowserDialogState extends State<WebDavBrowserDialog> {
                                       ? null
                                       : _connect,
                                   icon: const Icon(
-                                    Icons.cloud_rounded,
+                                    XtvIcons.cloud,
                                     size: 18,
                                   ),
                                   label: const Text('连接并浏览'),
@@ -480,14 +481,14 @@ class _WebDavBrowserDialogState extends State<WebDavBrowserDialog> {
                                           _connection!,
                                           _trail.sublist(0, _trail.length - 1),
                                         ),
-                                  icon: const Icon(Icons.arrow_upward_rounded),
+                                  icon: const Icon(XtvIcons.arrowUp),
                                 ),
                                 IconButton(
                                   tooltip: '刷新 WebDAV',
                                   onPressed: _busy || _connection == null
                                       ? null
                                       : () => _load(_connection!, _trail),
-                                  icon: const Icon(Icons.refresh_rounded),
+                                  icon: const Icon(XtvIcons.refreshCw),
                                 ),
                               ],
                             ),
@@ -555,10 +556,10 @@ class _WebDavBrowserDialogState extends State<WebDavBrowserDialog> {
                               enabled: enabled,
                               leading: Icon(
                                 entry.isDirectory
-                                    ? Icons.folder_rounded
+                                    ? XtvIcons.folder
                                     : entry.isMedia
-                                    ? Icons.play_circle_outline_rounded
-                                    : Icons.insert_drive_file_outlined,
+                                    ? XtvIcons.circlePlay
+                                    : XtvIcons.file,
                               ),
                               title: Text(
                                 entry.name,
@@ -575,7 +576,7 @@ class _WebDavBrowserDialogState extends State<WebDavBrowserDialog> {
                                     : '${entry.size} 字节 · 点击播放',
                               ),
                               trailing: entry.isDirectory
-                                  ? const Icon(Icons.chevron_right_rounded)
+                                  ? const Icon(XtvIcons.chevronRight)
                                   : null,
                               onTap: enabled ? () => _select(entry) : null,
                             );

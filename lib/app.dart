@@ -1,3 +1,4 @@
+import 'ui/theme/xtv_icons.dart';
 import 'dart:async';
 import 'package:flutter/scheduler.dart';
 import 'package:dio/dio.dart' show CancelToken;
@@ -43,7 +44,6 @@ import 'core/api/netdisk_share_links.dart';
 import 'core/api/parse_engine.dart';
 import 'core/api/playback_resolution.dart';
 import 'core/api/play_failure_text.dart';
-import 'core/api/rating_picker.dart';
 import 'core/api/search_cancel_token.dart';
 import 'core/api/search_engine.dart';
 import 'core/api/site_detail_web.dart';
@@ -134,7 +134,6 @@ import 'ui/desktop/catalog/poster_image.dart';
 import 'ui/desktop/catalog/site_information_dialog.dart';
 import 'ui/desktop/catalog/vod_detail_dialog.dart';
 import 'ui/theme/ambient_poster_backdrop.dart';
-import 'ui/desktop/home/home_resume_posters.dart';
 import 'ui/desktop/home/netflix_home_view.dart';
 import 'ui/desktop/home/site_home_feed.dart';
 import 'ui/desktop/catalog/search_site_groups.dart';
@@ -161,7 +160,6 @@ import 'ui/desktop/player/live_danmaku_binding.dart';
 import 'ui/desktop/player/playback_mode_badge.dart';
 import 'ui/desktop/settings/about_update_section.dart';
 import 'ui/desktop/settings/settings_page.dart';
-import 'ui/desktop/shell/classic_desktop_layout.dart';
 import 'ui/desktop/shell/curtain_navigation.dart';
 import 'ui/desktop/shell/curtain_welcome.dart';
 import 'ui/desktop/shell/ios_floating_nav_bar.dart';
@@ -171,6 +169,9 @@ import 'ui/desktop/widgets/desktop_title_bar.dart'
 import 'ui/desktop/widgets/app_message.dart';
 import 'ui/desktop/widgets/desktop_config_source_menu.dart';
 import 'ui/desktop/widgets/desktop_window_frame.dart';
+import 'ui/desktop/keyboard/mouse_side_back.dart';
+import 'ui/performance/media_scroll.dart';
+import 'ui/performance/cover_activity.dart';
 import 'ui/desktop/widgets/dialog_drag_strip.dart';
 import 'ui/desktop/widgets/home_search_bar_host.dart';
 import 'ui/desktop/widgets/tmdb_artwork_image.dart';
@@ -180,7 +181,6 @@ import 'ui/desktop/window/desktop_controls_controller.dart';
 import 'ui/desktop/window/desktop_integration.dart';
 import 'ui/desktop/window/desktop_window_manager.dart';
 import 'ui/desktop/window/mac_desktop_menu.dart';
-import 'ui/theme/app_appearance.dart';
 import 'ui/theme/app_palette.dart';
 import 'ui/theme/ios_glass.dart';
 import 'ui/theme/liquid_glass.dart';
@@ -258,6 +258,24 @@ final themeModeProvider = Provider<AppThemeMode>((ref) {
   return preferences.themeMode;
 });
 
+final _galleryModeProvider = Provider<bool>((ref) {
+  final preferences = ref.watch(appearancePreferencesProvider).valueOrNull ??
+      ref.read(settingsRepositoryProvider).appearancePreferences;
+  return preferences.horizontalGallery;
+});
+
+Future<void> _toggleGallery(WidgetRef ref) async {
+  final repo = ref.read(settingsRepositoryProvider);
+  final prefs = repo.appearancePreferences;
+  try {
+    await repo.updateAppearancePreferences(
+      prefs.withHorizontalGallery(!prefs.horizontalGallery),
+    );
+  } catch (_) {
+    showAppMessage('无法保存画廊模式，请检查外观设置', type: AppMessageType.error);
+  }
+}
+
 final navBarAlignmentProvider = Provider<NavBarAlignment>((ref) {
   final preferences = ref.watch(appearancePreferencesProvider).valueOrNull ??
       ref.read(settingsRepositoryProvider).appearancePreferences;
@@ -273,6 +291,7 @@ final glassEffectModeProvider = Provider<GlassEffectMode>((ref) {
 final _iosSearchOpenProvider = StateProvider<bool>((ref) => false);
 final _catalogBackToGalleryProvider = StateProvider<VoidCallback?>((ref) => null);
 DateTime? _lastAndroidBackPress;
+final _playerWidgetKey = Provider<GlobalKey>((ref) => GlobalKey());
 
 Future<void> _setTitleTheme(WidgetRef ref, AppThemeMode mode) async {
   final repository = ref.read(settingsRepositoryProvider);
@@ -298,7 +317,6 @@ final startupEntryProvider = Provider<StartupEntry>((ref) => StartupEntry.vod);
 /// 设置中心是否打开（独立全屏页，覆盖主视图与播放器）
 final settingsPageOpenProvider = StateProvider<bool>((ref) => false);
 final _settingsMountedProvider = StateProvider<bool>((ref) => false);
-final _classicSidebarCollapsedProvider = StateProvider<bool>((ref) => false);
 final _settingsNavigationProvider =
     StateProvider<({SettingsSection section, int aboutRequestId, int openRequestId})>(
   (ref) => (section: SettingsSection.configSources, aboutRequestId: 0, openRequestId: 0),
@@ -582,6 +600,11 @@ final _autoLivePreviewProvider = StreamProvider<bool>((ref) => ref
 bool _autoLivePreview(WidgetRef ref) =>
     ref.read(settingsRepositoryProvider).startupPreferences.autoPreviewLive;
 
+void _expandDetailPlayer(WidgetRef ref) {
+  ref.read(_detailInlinePlayerProvider.notifier).state = false;
+  if (Platform.isWindows) unawaited(ref.read(windowManagerProvider).enterFullScreen());
+}
+
 Future<bool> _restorePlayerWindow(WidgetRef ref) async {
   try {
     if (await ref.read(windowManagerProvider).restoreForNavigation()) return true;
@@ -617,7 +640,9 @@ Future<void> _returnFromPlayer(WidgetRef ref, VoidCallback stop,
         epoch != _playbackSessionEpoch ||
         !identical(ref.read(activePlaySpecProvider), spec) ||
         (preparingToCancel != null &&
-            preparationEpoch != _playPreparationEpoch)) return;
+            preparationEpoch != _playPreparationEpoch)) {
+      return;
+    }
     if (!restored) {
       if (preparingToCancel != null && !preparingToCancel.isFailed) {
         ref.read(playbackIntentProvider.notifier).state =
@@ -3457,7 +3482,9 @@ class _LiveSourceWatcherState extends ConsumerState<_LiveSourceWatcher> {
       return;
     }
     if (_stale(generation, sessionEpoch) ||
-        liveRepository.sourceHistory.active != nextSource) return;
+        liveRepository.sourceHistory.active != nextSource) {
+      return;
+    }
     // invariant: 同代际切线可能已提交，目录结果只能合入当前播放的地址。
     final runtime = ref.read(liveRuntimeProvider);
     final playing = ref.read(activePlaySpecProvider);
@@ -3526,7 +3553,7 @@ class _LiveSourceWatcherState extends ConsumerState<_LiveSourceWatcher> {
 }
 
 /// 显示站点切换弹窗
-void showSiteSelectorDialog(BuildContext context, WidgetRef ref, {bool anchored = false}) {
+void showSiteSelectorDialog(BuildContext context, WidgetRef ref) {
   final repo = ref.read(configRepositoryProvider);
   final config = repo.currentVodConfig;
   final currentSite = repo.selectedSite;
@@ -3536,23 +3563,24 @@ void showSiteSelectorDialog(BuildContext context, WidgetRef ref, {bool anchored 
     return;
   }
 
-  final box = anchored ? context.findRenderObject() : null;
-  final overlay = Navigator.of(context, rootNavigator: true).overlay?.context.findRenderObject();
-  final anchor = box is RenderBox && overlay is RenderBox && box.hasSize
-      ? box.localToGlobal(Offset.zero, ancestor: overlay) & box.size
-      : null;
-  showAppDialog<void>(
-    context: context,
-    barrierColor: anchor == null ? null : Colors.transparent,
-    builder: (_) => SiteSelectorDialog(
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final box = context.findRenderObject();
+  final overlay = navigator.overlay?.context.findRenderObject();
+  if (box is! RenderBox || !box.hasSize || overlay is! RenderBox) return;
+  final anchor = box.localToGlobal(Offset(0, box.size.height), ancestor: overlay);
+  navigator.push(RawDialogRoute<void>(
+    barrierColor: Colors.transparent,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    requestFocus: true,
+    transitionDuration: AppMotion.durationOf(context, AppMotion.enter),
+    pageBuilder: (_, _, _) => SiteSelectorDialog(
       anchor: anchor,
       sites: config.sites.where((site) => !isBuiltinSite(site)).toList(),
       currentSite: currentSite,
-      onSiteSelected: (site) {
-        repo.selectSite(site);
-      },
+      onSiteSelected: (site) => repo.selectSite(site),
     ),
-  );
+  ));
 }
 
 /// 配置源设置弹窗：支持 URL、JSON/Base64、本地配置文件与本地包。
@@ -3855,7 +3883,7 @@ class _ConfigDialogState extends State<ConfigDialog> {
               controller: _controller,
               enabled: !_busy,
               maxLines: 6,
-              icon: Icons.link_rounded,
+              icon: XtvIcons.link,
               hint: 'https://example.com/tv.json',
               helper: '支持地址、JSON / Base64 与直播清单',
             ),
@@ -3864,7 +3892,7 @@ class _ConfigDialogState extends State<ConfigDialog> {
               label: '备注（可选）',
               controller: _noteController,
               enabled: !_busy,
-              icon: Icons.edit_note_rounded,
+              icon: XtvIcons.squarePen,
               hint: '例如：主力源、4K 备用',
               helper: '用于区分用途或提示；留空时保留同地址已有备注',
             ),
@@ -3872,7 +3900,7 @@ class _ConfigDialogState extends State<ConfigDialog> {
             LayoutBuilder(builder: (context, size) {
               final picker = CurtainButton(
                 label: '导入本地文件…',
-                icon: Icons.folder_open_rounded,
+                icon: XtvIcons.folderOpen,
                 variant: CurtainButtonVariant.secondary,
                 onPressed: _busy ? null : _importFromFile,
               );
@@ -4046,7 +4074,9 @@ class _EpisodeAdvanceWatcherState extends ConsumerState<_EpisodeAdvanceWatcher> 
     final repo = ref.read(settingsRepositoryProvider);
     final skip = repo.playSkipPreferences;
     if (!skip.enabled || !repo.playerSettings.autoPlayNextEpisode ||
-        widget.engine.status != PlaybackStatus.playing) return false;
+        widget.engine.status != PlaybackStatus.playing) {
+      return false;
+    }
     final tail = skip.entryFor(session.item.id)?.endingMs ?? 0;
     final start = widget.engine.duration - Duration(milliseconds: tail);
     return tail > 0 && start > Duration.zero && position > start;
@@ -4103,7 +4133,11 @@ Future<void> _handleResetPlayerData(
 /// 站点 + 影片 + 当前集变化 → load（同片同集不重复拉；换线不变）；
 /// 无会话 / 直播 / 关闭弹幕 → clear（取消在途请求）。
 class _DanmakuSessionSync extends StatefulWidget {
+  final bool active;
+  final MediaPlaySpec? direct;
   const _DanmakuSessionSync({
+    this.direct,
+    this.active = true,
     required this.session,
     required this.enabled,
     required this.controller,
@@ -4143,7 +4177,8 @@ class _DanmakuSessionSyncState extends State<_DanmakuSessionSync> {
   @override
   void didUpdateWidget(_DanmakuSessionSync old) {
     super.didUpdateWidget(old);
-    if (old.enabled != widget.enabled ||
+    if (old.active != widget.active || old.enabled != widget.enabled ||
+        old.direct?.url != widget.direct?.url ||
         !identical(old.controller, widget.controller) ||
         _identityOf(old.session) != _identityOf(widget.session)) {
       _sync();
@@ -4151,9 +4186,15 @@ class _DanmakuSessionSyncState extends State<_DanmakuSessionSync> {
   }
 
   void _sync() {
+    if (!widget.active) return;
     final session = widget.session;
+    if (widget.enabled && session == null && widget.direct != null) {
+      widget.controller.beginManualSession();
+      return;
+    }
     if (!widget.enabled || session == null || session.episodes.isEmpty) {
-      if (widget.controller.value.phase != DanmakuLoadPhase.idle) {
+      if (widget.controller.value.phase != DanmakuLoadPhase.idle ||
+          widget.controller.value.requestKey != null) {
         widget.controller.clear();
       }
       return;
@@ -4239,8 +4280,7 @@ class _PlayerPrefsBindingState extends State<_PlayerPrefsBinding> {
         final settings = snapshot.data ?? PlayerSettings.defaults;
         return Consumer(builder: (context, ref, _) {
           final session = widget.logoSession;
-          final logo = AppAppearance.of(context).isClassic ||
-                  !settings.showPlaybackTitleLogo || session == null
+          final logo = !settings.showPlaybackTitleLogo || session == null
               ? null
               : ref.watch(_playbackTitleLogoProvider((
                   item: session.item,
@@ -4347,17 +4387,6 @@ class AboutUpdateSectionHost extends ConsumerWidget {
     );
   }
 }
-
-final restartApplicationProvider = Provider<Future<void> Function()>((ref) {
-  final window = ref.watch(windowManagerProvider);
-  Future<void>? pending;
-  Future<void> restart() async {
-    await Process.start(Platform.resolvedExecutable, const [],
-        mode: ProcessStartMode.detached);
-    await window.close();
-  }
-  return () => pending ??= restart().whenComplete(() => pending = null);
-});
 
 /// 关于页「重置所有设置」= **全部清空**（2026-10-27 用户口径）：设置、历史、收藏、配置源、
 /// 直播源、片头片尾、弹幕 / 片段缓存、壁纸、备份……数据目录里的一切，回到刚安装的状态。
@@ -4547,7 +4576,7 @@ class _PrewarmBannerBodyState extends State<_PrewarmBannerBody> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
             else
-              Icon(Icons.wifi_off_rounded,
+              Icon(XtvIcons.wifiOff,
                   size: 16, color: theme.colorScheme.error),
             const SizedBox(width: 10),
             Text(status.message, style: theme.textTheme.bodyMedium),
@@ -4744,11 +4773,9 @@ class XiugouTvApp extends ConsumerWidget {
     final isRealMpvEngine = playerEngine.runtimeType == MpvPlayerEngine;
     final trackNavs =
         isRealMpvEngine ? buildPlayerTrackNavs(playerEngine) : null;
-    final profile = ref.watch(settingsRepositoryProvider).activeAppearanceProfile;
     final activeTheme = ref.watch(activeThemePreferencesProvider).valueOrNull ??
         ref.read(settingsRepositoryProvider).activeThemePreferences;
-    final themeStyle = resolveThemeStyle(activeTheme, profile: profile);
-    final classic = profile == AppearanceProfile.classic;
+    final themeStyle = resolveThemeStyle(activeTheme);
     final glassStyle = IosGlassStyle.fromMode(ref.watch(glassEffectModeProvider));
     final navBarAlignment = ref.watch(navBarAlignmentProvider);
     final iosSearchOpen = ref.watch(_iosSearchOpenProvider);
@@ -4759,11 +4786,11 @@ class XiugouTvApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       themeAnimationDuration: Duration.zero,
       theme: buildAppTheme(
-        brightness: Brightness.light, palette: AppPalette.light, profile: profile,
+        brightness: Brightness.light, palette: AppPalette.light,
         style: themeStyle, glassStyle: glassStyle,
       ),
       darkTheme: buildAppTheme(
-        brightness: Brightness.dark, palette: AppPalette.dark, profile: profile,
+        brightness: Brightness.dark, palette: AppPalette.dark,
         style: themeStyle, glassStyle: glassStyle,
       ),
       themeMode: switch (ref.watch(themeModeProvider)) {
@@ -4777,7 +4804,7 @@ class XiugouTvApp extends ConsumerWidget {
         final observer = ref.watch(_dialogObserverProvider);
         final shell = Stack(
           children: [
-            child ?? const SizedBox.shrink(),
+            CoverActivity(child: child ?? const SizedBox.shrink()),
             if (Platform.isWindows) const _DesktopPlaybackControlsHost(),
             const _LiveSourceWatcher(),
             const BrowserVerificationHost(),
@@ -4894,17 +4921,38 @@ class XiugouTvApp extends ConsumerWidget {
                     ref.read(settingsRepositoryProvider).configSources;
                 final configSummary = ref.watch(configSourceSummaryProvider);
                 final configBusy = ref.watch(_desktopConfigSwitchBusyProvider);
-                return PopScope<void>(
+                return MouseSideBack(
+                  onBack: () {
+                    if (showSettings) {
+                      _closeSettingsPage(ref);
+                    } else if (showPlayer) {
+                      DesktopVideoPlayer.requestExit(ref.read(_playerWidgetKey));
+                    } else if (searchExpanded) {
+                      closeSearch();
+                    } else if (searchBridge.onDetailBack != null) {
+                      searchBridge.onDetailBack!();
+                    } else if (windowMgr.isFullScreenNotifier.value) {
+                      unawaited(windowMgr.toggleFullScreen());
+                    } else if (searchBridge.destination == CurtainDestination.catalog) {
+                      ref.read(_catalogBackToGalleryProvider)?.call();
+                    }
+                  },
+                  child: PopScope<void>(
                   canPop: !Platform.isAndroid,
                   onPopInvokedWithResult: (didPop, _) {
                     if (didPop) return;
+                    // Back follows the visible layer, including settings over video.
+                    if (showSettings) {
+                      _closeSettingsPage(ref);
+                      return;
+                    }
                     if (showPlayer) {
-                      unawaited(
-                        _returnFromPlayer(
-                          ref,
-                          () => _stopPlayerForNavigation(ref),
-                        ),
-                      );
+                      if (DesktopVideoPlayer.dismissOverlay(ref.read(_playerWidgetKey))) return;
+                      if (prepareIntent != null) {
+                        _cancelPreparationFromPlayer(ref);
+                      } else {
+                        unawaited(_returnFromPlayer(ref, () => _stopPlayerForNavigation(ref)));
+                      }
                       return;
                     }
                     if (searchExpanded) {
@@ -4913,10 +4961,6 @@ class XiugouTvApp extends ConsumerWidget {
                     }
                     if (searchBridge.onDetailBack != null) {
                       searchBridge.onDetailBack!();
-                      return;
-                    }
-                    if (showSettings) {
-                      _closeSettingsPage(ref);
                       return;
                     }
                     final backToGallery = ref.read(_catalogBackToGalleryProvider);
@@ -4955,15 +4999,15 @@ class XiugouTvApp extends ConsumerWidget {
                       : null,
                   onFocusSearch: () => selectDockTab(IosDockTab.search),
                   onSiteSelectorPressed: mainVisible
-                      ? () => showSiteSelectorDialog(innerContext, ref)
+                      ? (anchor) => showSiteSelectorDialog(anchor, ref)
                       : null,
                   onPush: mainVisible ? () => _showPushStreamDialog(ctx, ref) : null,
-                  underlay: !classic && mainVisible && searchBridge.underlay,
-                  overArtwork: !classic && mainVisible && searchBridge.overArtwork,
-                  artworkRegions: !classic && mainVisible
+                  underlay: mainVisible && searchBridge.underlay,
+                  overArtwork: mainVisible && searchBridge.overArtwork,
+                  artworkRegions: mainVisible
                       ? searchBridge.artworkRegions
                       : null,
-                  detailArtworkRegions: !classic && mainVisible
+                  detailArtworkRegions: mainVisible
                       ? searchBridge.detailArtworkRegions
                       : null,
                   activeSiteName: activeSiteName,
@@ -4972,7 +5016,7 @@ class XiugouTvApp extends ConsumerWidget {
                   configIconTrigger: mainVisible
                       ? DesktopConfigSourceMenu(
                           displayMode: SourceMenuDisplayMode.configIconOnly,
-                          overArtwork: !classic && mainVisible && searchBridge.overArtwork,
+                          overArtwork: mainVisible && searchBridge.overArtwork,
                           key: const ValueKey('desktop-config-icon-menu'),
                           summary: configSummary,
                           entries: configEntries,
@@ -4992,7 +5036,7 @@ class XiugouTvApp extends ConsumerWidget {
                   overflowMenuTrigger: !showPlayer && !showSettings
                       ? DesktopConfigSourceMenu(
                           displayMode: SourceMenuDisplayMode.overflowMoreButton,
-                          overArtwork: !classic && mainVisible && searchBridge.overArtwork,
+                          overArtwork: mainVisible && searchBridge.overArtwork,
                           key: const ValueKey('desktop-overflow-more-menu'),
                           summary: configSummary,
                           entries: configEntries,
@@ -5001,6 +5045,11 @@ class XiugouTvApp extends ConsumerWidget {
                           isLiveActive: searchBridge.destination == CurtainDestination.live,
                           onOpenLive: () => searchBridge.onNavigate?.call(CurtainDestination.live),
                           embySourceNav: mainVisible ? _buildEmbySourceNav(ref) : null,
+                          horizontalGallery: ref.watch(_galleryModeProvider),
+                          onToggleGallery: mainVisible &&
+                                  (searchBridge.destination == CurtainDestination.home ||
+                                   searchBridge.destination == CurtainDestination.catalog)
+                              ? () => unawaited(_toggleGallery(ref)) : null,
                           onPush: mainVisible ? () => _showPushStreamDialog(ctx, ref) : null,
                           onRefreshContent: mainVisible && !searchBridge.refreshBusy ? searchBridge.onRefresh : null,
                           themeMode: ref.watch(themeModeProvider),
@@ -5072,7 +5121,6 @@ class XiugouTvApp extends ConsumerWidget {
                             updateSection: (buildInfo) =>
                                 AboutUpdateSectionHost(between: buildInfo),
                             onResetAll: () => _resetAllSettingsAndRestart(ref),
-                            onRestart: ref.read(restartApplicationProvider),
                             mdblistApiKeyAccount: ref.read(mdblistApiKeyAccountProvider),
                             checkMdblistAuthorization: () => ref
                                 .read(mdblistOAuthAccountProvider)
@@ -5138,6 +5186,8 @@ class XiugouTvApp extends ConsumerWidget {
                                         _DanmakuSessionSync(
                                         session:
                                             livePage ? null : activeSession,
+                                          direct: !livePage && activeSession == null
+                                              ? activePlaySpec : null,
                                         // §43 弹幕可选：本次构建未配置弹幕服务且用户没填自定义地址时，不加载、不挂入口
                                         enabled: danmakuNavAvailable(danmakuSettings) &&
                                             !livePage &&
@@ -5180,6 +5230,7 @@ class XiugouTvApp extends ConsumerWidget {
                                           },
                                           builder: (_, liveDanmakuNav) =>
                                               DesktopVideoPlayer(
+                                            key: ref.read(_playerWidgetKey),
                                             introSettings: livePage ? null : ref.read(settingsRepositoryProvider),
                                             onTogglePlayback: () => togglePlaybackFromUi(ref),
                                             onHoldBaseRateChanged: (rate) =>
@@ -5263,15 +5314,13 @@ class XiugouTvApp extends ConsumerWidget {
                                                     onCancel: detailSiteChange?.cancel,
                                                   )
                                                 : null,
-                                            onConfigureDanmaku: !livePage &&
-                                                    danmakuNavAvailable(
-                                                        danmakuSettings)
-                                                ? () => openSettingsPage(ref, section: SettingsSection.player)
+                                            onConfigureDanmaku: !livePage
+                                                ? () => showDanmakuConnection(playerContext, ref.read(settingsRepositoryProvider))
                                                 : null,
                                             danmakuNav:
                                                 !danmakuNavAvailable(
                                                             danmakuSettings) ||
-                                                        activeSession == null ||
+                                                        activePlaySpec == null ||
                                                         livePage
                                                     ? null
                                                     : PlayerDanmakuNav(
@@ -5453,6 +5502,7 @@ class XiugouTvApp extends ConsumerWidget {
                                                   _handleResetPlayerData(
                                                       ref, playerEngine),
                                             ),
+                                            returnToInline: ref.watch(_detailPageOpenProvider),
                                             onBack: () => unawaited(_returnFromPlayer(
                                                 ref, () => _stopPlayerForNavigation(ref
                                                         )
@@ -5468,6 +5518,7 @@ class XiugouTvApp extends ConsumerWidget {
                             ],
                           ),
                   ),
+                ),
                 ),
                 );
               },
@@ -5612,8 +5663,7 @@ class _WallpaperBackdropState extends ConsumerState<WallpaperBackdrop> {
       _resolved = widget.store.resolvePath(_fileName);
     }
 
-    final showSolidFallback = AppAppearance.of(context).isClassic ||
-        MediaQuery.highContrastOf(context);
+    final showSolidFallback = MediaQuery.highContrastOf(context);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -5913,18 +5963,13 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
   bool? _pendingPastHero;
   bool _detailArtwork = true;
   final _detailArtworkSample = ValueNotifier<ArtworkTitleBarSample?>(null);
-  ArtworkTitleBarSample? _homeArtworkSample;
-  double _homeArtworkScrollOffset = 0;
-  late final _homeArtworkSampler = ArtworkTitleBarSampler((sample) {
-    if (mounted && _homeArtworkSample != sample) setState(() => _homeArtworkSample = sample);
-  });
   bool _catalogGalleryOpen = true;
   VodCategory? _catalogActiveCategory;
   final Map<String, List<VodItem>> _catalogInPageItems = {};
   List<VodItem> _catalogLastNonEmptyItems = const [];
   SiteHomeFeed _catalogFeed = const SiteHomeFeed();
   VodPageResult? _catalogHomeResult;
-  final _catalogGalleryScroll = ScrollController();
+  final _catalogGalleryScroll = mediaScrollController();
   String? _catalogFeedIdentity;
   bool _catalogFeedReady = false;
   String? _catalogFeedError;
@@ -5936,8 +5981,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
   List<VodItem> _homeLastNonEmptyItems = const [];
   SiteHomeFeed _siteHomeFeed = const SiteHomeFeed();
   VodPageResult? _homepageCatalog;
-  final _homeScroll = ScrollController();
-  late final _resumePosters = HomeResumePosters(ref.read(siteApiProvider));
+  final _homeScroll = mediaScrollController();
   String? _homeFeedIdentity;
   bool _homeFeedReady = false;
   String? _homeFeedError;
@@ -5978,8 +6022,6 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
   bool get _heroGalleryActive => _home || _catalogGallery;
   bool get _heroGalleryHasFeature =>
       _home ? _siteHomeFeed.hasFeature : _catalogFeed.hasFeature;
-  bool get _classicAppearance =>
-      ref.read(settingsRepositoryProvider).activeAppearanceProfile == AppearanceProfile.classic;
   bool get _homeUnderlay =>
       (_home && _destination == CurtainDestination.home) ||
       (_catalogGallery && _destination == CurtainDestination.catalog);
@@ -6163,16 +6205,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
     }
   }
 
-  void _openClassicLibrary({required bool favorites}) {
-    unawaited(showAppDialog<void>(
-      context: context,
-      builder: (_) => Consumer(
-        builder: (_, modalRef, _) => _buildLibrary(modalRef, classicModalFavorites: favorites),
-      ),
-    ));
-  }
-
-  Widget _buildLibrary(WidgetRef viewRef, {bool? classicModalFavorites}) {
+  Widget _buildLibrary(WidgetRef viewRef) {
     final activity = viewRef.watch(_embyActivityProvider);
     final history = activity.withHistory(viewRef.watch(historyProvider));
     final config = viewRef.watch(vodConfigProvider);
@@ -6195,11 +6228,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         onRemoveEmbyFavorite: _removeEmbyFavorite,
         onRemoveEmbyHistory: _removeEmbyHistory,
         liveFavorites: viewRef.watch(liveFavoritesProvider),
-        embyEntry: _EmbyEntry(compact: classicModalFavorites != null, onOpen: () {
-          if (classicModalFavorites != null) Navigator.pop(viewRef.context);
-          _connectEmby();
-        }),
-        classicModalFavorites: classicModalFavorites,
+        embyEntry: _EmbyEntry(compact: false, onOpen: _connectEmby),
         onResume: _resumeHistoryRecord,
         needsHistorySearch: (record) => needsHistorySearch(record, identity, config),
         onOpenFavorite: (item) => _onItemClicked(item, fromFavorites: true),
@@ -6209,8 +6238,8 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
   final ScrollController _categoryScrollController = ScrollController();
 
   /// 海报网格的滚动控制器：豆瓣首页据此判断「内容有没有撑满一屏」（§19）
-  final ScrollController _gridScrollController = ScrollController();
-  final _searchScrollController = ScrollController();
+  final ScrollController _gridScrollController = mediaScrollController();
+  final _searchScrollController = mediaScrollController();
   _CatalogReturnState? _searchReturnState;
   final _detailSiteChoices = <(String?, String), _DetailSiteCandidates>{};
   Widget? _retainedDestination;
@@ -6260,15 +6289,6 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
 
   /// 豆瓣首页每页条数（24 ≈ 宽窗口 3 行，滚动时再续）
   static const int _doubanPageSize = 24;
-
-  /// 「评分盲开」每次抓取的豆瓣条数（两页 ≈ 80 部，够随机也够快）
-  static const int _ratingPickPageSize = 40;
-
-  /// 「评分盲开」拉候选的总时限：超过就用手上已有的候选，别让用户干等。
-  static const Duration _ratingPickBudget = Duration(seconds: 12);
-
-  /// 「评分盲开」的去重窗口与随机源：跨多次点击记住「最近挑过哪几部」。
-  final RatingPicker _ratingPicker = RatingPicker();
 
   /// 豆瓣首页分页游标（§19 无限滚动）
   int _doubanNextStart = 0;
@@ -6602,10 +6622,6 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
     );
   }
 
-  void _onHomeHeroArtworkFrame(ImageInfo? frame, Size viewport, Alignment alignment, List<Gradient> masks) {
-    _homeArtworkSampler.update(frame?.image, viewport: viewport, alignment: alignment, masks: masks);
-  }
-
   void _syncSearchBridge({bool immediate = false}) {
     void apply() {
       if (!mounted) return;
@@ -6680,12 +6696,6 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         detailArtworkRegions: _cinematicPage != null && _detailArtwork
             ? _detailArtworkSample
             : null,
-        artworkRegions: _cinematicPage == null &&
-                _homeUnderlay &&
-                !_pastHero &&
-                _heroGalleryHasFeature
-            ? _homeArtworkSample?.scrolled(_homeArtworkScrollOffset)
-            : null,
         onDetailBack: _cinematicPage == null ? null : _leaveCatalogDetail,
       );
       ref.read(_catalogBackToGalleryProvider.notifier).state =
@@ -6733,7 +6743,6 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
     entry?.remove();
     _cardPreview?.cancel();
     _prewarmTimer?.cancel();
-    _homeArtworkSampler.dispose();
     _proxyRecovery?.dispose();
     _cancelSearchStream();
     _cancelCategoryRequest();
@@ -6763,7 +6772,9 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
 
   void _syncHomepage() {
     if (_destination != CurtainDestination.home ||
-        _homeFeedIdentity == _homepageIdentity) return;
+        _homeFeedIdentity == _homepageIdentity) {
+      return;
+    }
     _contentGeneration++;
     _cardPreview?.cancel();
     _leaveCatalogDetail();
@@ -6790,7 +6801,9 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
     final identity = _homepageIdentity;
     final changed = _homeFeedIdentity != identity;
     if (!forceRefresh && !changed &&
-        (_homeFeedReady || _homeFeedRequest != null)) return;
+        (_homeFeedReady || _homeFeedRequest != null)) {
+      return;
+    }
     _homeFeedRequest?.cancel();
     _cancelHomeRowRequests();
     final request = SearchCancelToken();
@@ -6805,9 +6818,6 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         _siteHomeFeed = const SiteHomeFeed();
         _homepageCatalog = null;
         _pastHero = false;
-        _homeArtworkSampler.update(null, viewport: Size.zero);
-        _homeArtworkScrollOffset = 0;
-        _homeArtworkSample = null;
       }
     });
     if (changed && _homeScroll.hasClients) _homeScroll.jumpTo(0);
@@ -6934,9 +6944,6 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         _catalogFeed = const SiteHomeFeed();
         _catalogHomeResult = null;
         _pastHero = false;
-        _homeArtworkSampler.update(null, viewport: Size.zero);
-        _homeArtworkScrollOffset = 0;
-        _homeArtworkSample = null;
       }
     });
     if (changed && _catalogGalleryScroll.hasClients) {
@@ -7038,7 +7045,10 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
     if (!mounted || category.id.isEmpty) return;
     final identity = _catalogFeedIdentity;
     if (identity == null || identity != _catalogGalleryIdentity) return;
-    final current = _catalogFeed.pagination[category.id];
+    final current = _catalogFeed.pagination[category.id] ??
+        ((_catalogFeed.rows[category.id]?.isEmpty ?? true)
+            ? const HomeCategoryPageState(nextCursor: 1, hasMore: true)
+            : null);
     if (current == null || !current.hasMore || current.loadingMore) return;
     final site = ref.read(configRepositoryProvider).selectedSite;
     if (site == null) return;
@@ -7076,6 +7086,22 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
 
     updateRow(pageState: current.copyWith(loadingMore: true));
     try {
+      if (isBuiltinSite(site)) {
+        final page = await ref.read(doubanRepositoryProvider).fetchPage(
+          category.id, start: current.nextCursor, count: _doubanPageSize,
+        );
+        if (!accepts()) return;
+        final existing = _catalogFeed.rows[category.id] ?? const <VodItem>[];
+        final seen = {for (final item in existing) item.id};
+        final fresh = [for (final item in page.items) if (seen.add(item.id)) item.toVodItem()];
+        updateRow(
+          items: [...existing, ...fresh],
+          pageState: HomeCategoryPageState(
+            nextCursor: page.nextStart, hasMore: page.hasMore && fresh.isNotEmpty,
+          ),
+        );
+        return;
+      }
       final result = await ref.read(siteApiProvider).fetchCategory(
         site,
         categoryId: category.id,
@@ -7397,6 +7423,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
   }
 
   void _schedulePastHeroUpdate(bool past) {
+    if (!_pastHeroUpdateScheduled && _pastHero == past) return;
     _pendingPastHero = past;
     if (_pastHeroUpdateScheduled) return;
     _pastHeroUpdateScheduled = true;
@@ -7424,13 +7451,9 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
             viewportHeight: notification.metrics.viewportDimension);
         final past = notification.metrics.pixels >=
             height - desktopTitleBarHeightOf(context);
-        if ((_homeArtworkScrollOffset - notification.metrics.pixels).abs() >= 4) {
-          _homeArtworkScrollOffset = notification.metrics.pixels;
-          _syncSearchBridge();
-        }
         _schedulePastHeroUpdate(past);
       }
-      if (!_isSearching && notification.metrics.extentAfter < 600) {
+      if (!_isSearching && !ref.read(_galleryModeProvider) && notification.metrics.extentAfter < 600) {
         if (_home) {
           final targetCat = _homeActiveCategory ??
               (_homepageCatalog?.categories ?? _siteHomeFeed.categories)
@@ -8111,7 +8134,6 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
 
   TmdbCardPreview? _preloadCard(VodItem item, Site? site) {
     _finishCardPreview(_cardPreview);
-    if (_classicAppearance) return null;
     final prefs = ref.read(settingsRepositoryProvider).appearancePreferences.tmdb;
     if (!prefs.cinematic || localConfigCenterUrlOf(item.content) != null) {
       return null;
@@ -8182,7 +8204,9 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
 
   void _searchCatalogItem(VodItem item) {
     if (item.isFolder || item.action?.trim().isNotEmpty == true ||
-        item.name.trim().isEmpty) return;
+        item.name.trim().isEmpty) {
+      return;
+    }
     unawaited(_searchByVodTitle(item.name));
   }
 
@@ -8322,86 +8346,6 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
     }
   }
 
-  /// 片名归一化：去掉「第二季」/年份括号/空白与常见标点，用来判断「是不是同一部片」。
-  String _ratingTitleKey(String title) {
-    final normalized = DoubanRepository.searchKeyword(title).toLowerCase();
-    return normalized.replaceAll(RegExp(r'[\s·：:，,。.、\-—_]+'), '');
-  }
-
-  /// 拉「评分盲开」的候选：豆瓣 Top250（不够再补热播电影）。
-  ///
-  /// 为什么用豆瓣榜单：它是全站唯一「每部片都带 10 分制评分」的候选池；站源首页的
-  /// `vod_score` 时有时无，直接拿它当池子会出现「点了挑不出来」。豆瓣只当导航层
-  /// （与点豆瓣卡片同一合规口径），真正打开的是站源条目。
-  ///
-  /// 整体只给 [budget] 这么久：点了按钮用户站在那儿等，超过这个时间宁可少挑几部，
-  /// 也不能让人对着「正在挑片…」发呆。
-  Future<List<VodItem>> _loadRatingCandidates() async {
-    final douban = ref.read(doubanRepositoryProvider);
-    final items = <VodItem>[];
-    final deadline = DateTime.now().add(_ratingPickBudget);
-    Object? failure;
-    for (final collection in const <String>['movie_top250', 'movie_hot']) {
-      try {
-        for (var page = 0; page < 2; page++) {
-          final remaining = deadline.difference(DateTime.now());
-          if (remaining <= Duration.zero) break;
-          final result = await douban
-              .fetchPage(collection,
-                  start: page * _ratingPickPageSize,
-                  count: _ratingPickPageSize)
-              .timeout(remaining);
-          items.addAll(result.items.map((item) => item.toVodItem()));
-          if (!result.hasMore) break;
-        }
-      } catch (e) {
-        failure ??= e;
-      }
-      // Top250 已经拿到候选就不再打热播接口，省一次请求。
-      if (items.isNotEmpty) break;
-    }
-    if (items.isNotEmpty) return items;
-    throw RatingPickUnavailable(
-        failure == null ? '豆瓣榜单没有返回内容' : '$failure');
-  }
-
-  /// 在已配置站源里按片名找同一部片：等第一个「归一化片名完全一致」的结果。
-  ///
-  /// 只等 [budget]：盲开是「点一下就去」的操作，不能让用户对着转圈等几十个站源全部
-  /// 返回；超时当没找到，界面退回按片名检索。
-  Future<VodItem?> _locateVodByTitle(String title,
-      {Duration budget = const Duration(seconds: 8)}) async {
-    final sites = _aggregateSearchTargets();
-    final keyword = DoubanRepository.searchKeyword(title);
-    if (sites.isEmpty || keyword.isEmpty) return null;
-    final target = _ratingTitleKey(title);
-    final token = SearchCancelToken();
-    final found = Completer<VodItem?>();
-    final sub = ref
-        .read(searchEngineProvider)
-        .searchAllIncremental(sites, keyword, cancelToken: token)
-        .listen(
-      (batch) {
-        for (final item in batch.items) {
-          if (!found.isCompleted && _ratingTitleKey(item.name) == target) {
-            found.complete(item);
-            return;
-          }
-        }
-      },
-      onError: (Object _) {},
-      onDone: () {
-        if (!found.isCompleted) found.complete(null);
-      },
-    );
-    try {
-      return await found.future.timeout(budget, onTimeout: () => null);
-    } finally {
-      token.cancel();
-      await sub.cancel();
-    }
-  }
-
   /// 条目所属站源（跨站聚合搜索的条目自带 siteKey）；找不到返回 null。
   Site? _siteOfVod(VodItem item) {
     final siteKey = item.siteKey ?? '';
@@ -8411,72 +8355,6 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       if (site.key == siteKey) return site;
     }
     return null;
-  }
-
-  /// 打开站源条目的详情弹窗（评分盲开复用「点卡片 → 详情」的同一条链路）。
-  Future<void> _openVodDetail(VodItem item, Site site) async {
-    final generation = _contentGeneration;
-    final preview = _preloadCard(item, site);
-    try {
-      final loaded = await loadWithDialog<VodDetail>(
-        context: context,
-        useLoadingGif: true,
-        label: '正在打开《${item.name}》…',
-        load: () => ref.read(siteApiProvider).runForegroundJavaRequest(site,
-          () => ref.read(siteApiProvider).fetchCardDetail(site, item),
-          operation: '打开 ${item.name}', isCancelled: () => !mounted),
-      );
-      if (!mounted || loaded.cancelled || generation != _contentGeneration) {
-        return;
-      }
-      final detail = loaded.value?.withCardFallbacks(item);
-      if (detail == null || !_opensAsFilm(detail, site, keepMetadata: true)) {
-        await _searchOnResourceFailure(item.name);
-        return;
-      }
-      await _showDetailDialog(detail, site, preview: preview);
-    } catch (e) {
-      if (!mounted || generation != _contentGeneration) return;
-      if (e is VodDetailNotFound || (e is SpiderCallException && e.stage == 'empty')) {
-        await _searchOnResourceFailure(item.name);
-        return;
-      }
-      showAppMessage('评分盲开失败：$e', type: AppMessageType.error);
-    } finally {
-      _finishCardPreview(preview);
-    }
-  }
-
-  /// 评分盲开：把挑中的条目落到站源上打开详情。
-  ///
-  /// 豆瓣条目没有 siteKey、不能直接取详情，所以先按片名在站源里找同名条目；
-  /// 真找不到就退回既有的「按片名检索」界面，让用户从同名 / 近似结果里挑一条。
-  Future<void> _openRatingPick(VodItem picked) async {
-    final sites = ref.read(configRepositoryProvider).currentVodConfig.sites;
-    if (sites.isEmpty) {
-      showAppMessage('评分盲开：还没有配置影视源，先添加站源再试',
-          type: AppMessageType.warning);
-      return;
-    }
-    final ownSite = _siteOfVod(picked);
-    if (ownSite != null && !isBuiltinSite(ownSite)) {
-      await _openVodDetail(picked, ownSite);
-      return;
-    }
-    final match = await _locateVodByTitle(picked.name);
-    if (!mounted) return;
-    final matchSite = match == null ? null : _siteOfVod(match);
-    if (match != null && matchSite != null) {
-      await _openVodDetail(match, matchSite);
-      return;
-    }
-    final keyword = DoubanRepository.searchKeyword(picked.name);
-    showAppMessage(
-        '评分盲开：选中的《${picked.name}》没有同名站源条目，已按片名检索',
-        type: AppMessageType.warning);
-    _searchController.text = keyword;
-    FocusScope.of(context).unfocus();
-    await _handleSearch(keyword);
   }
 
   /// 触发站源动作；载荷返回带 msg 的结果时直接提示（弹窗类结果由 SpiderDialogHost 呈现）。
@@ -8666,24 +8544,19 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
   Future<void> _showDetailDialogWithCurrentEpisode(
       VodDetail detail, Site? site, CurrentEpisode? currentEpisode,
       {TmdbCardPreview? preview, _PlaybackTitleMatch? played, TmdbRouteScope? reuseScope, EmbyDetailBinding? emby}) {
-    final classic = _classicAppearance;
     final repo = ref.read(configRepositoryProvider);
     final favoriteItem = site == null
         ? detail.item
         : detail.item.copyWith(siteKey: site.key, siteName: site.name);
     final initialPrefs = ref.read(settingsRepositoryProvider)
         .appearancePreferences.tmdb;
-    final initialMdblistPrefs = ref
-        .read(settingsRepositoryProvider)
-        .appearancePreferences
-        .mdblist;
     var displayedPrefs = initialPrefs;
     final isMediaDetail = !detail.item.isFolder &&
         detail.item.action == null &&
         localConfigCenterUrlOf(detail.item.content) == null;
     final mediaDetails = isMediaDetail &&
         detail.sources.any((s) => s.episodes.isNotEmpty);
-    final cinematicDetails = !classic && mediaDetails;
+    final cinematicDetails = mediaDetails;
     final webPages = isMediaDetail && site != null && !_hasVodPlaybackOrShare(detail)
         ? siteDetailPageCandidates(site, detail.item.id)
         : const <Uri>[];
@@ -8694,7 +8567,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       repo.historyRecords.where(inCurrentConfig), vodId: detail.item.id, siteKey: site?.key,
     );
     final needsFilm = emby == null || emby.native.needsMetadata(detail.item, emby.backdrop);
-    final needsEpisodes = emby == null || !classic && emby.data.missingEpisodes;
+    final needsEpisodes = emby == null || emby.data.missingEpisodes;
     final canSupplement = cinematicDetails || emby != null && isMediaDetail;
     final enrichTmdb = initialPrefs.cinematic && canSupplement && needsFilm;
     final initialTmdb = enrichTmdb ? ref.read(tmdbRepositoryProvider) : null;
@@ -8756,14 +8629,11 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         configStillMatches() && allowedSiteKeys.contains(candidate.key);
 
     Widget page(BuildContext _) => Consumer(builder: (context, detailRef, child) {
-      final prefs = classic ? initialPrefs :
-          detailRef.watch(appearancePreferencesProvider.select(
+      final prefs = detailRef.watch(appearancePreferencesProvider.select(
             (value) => value.valueOrNull?.tmdb,
           )) ??
           detailRef.read(settingsRepositoryProvider).appearancePreferences.tmdb;
-      final mdblistPrefs = classic
-            ? initialMdblistPrefs
-            : detailRef.watch(
+      final mdblistPrefs = detailRef.watch(
                     appearancePreferencesProvider.select(
                       (value) => value.valueOrNull?.mdblist,
                     ),
@@ -8793,11 +8663,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         emby.sync();
         detailRef.listen(embyRepositoryProvider.select((repo) => repo.current), (_, account) {
           if (account == emby.owner || !context.mounted) return;
-          if (classic) {
-            Navigator.of(context).maybePop();
-          } else {
-            _leaveCatalogDetail();
-          }
+          _leaveCatalogDetail();
         });
       }
       final records = emby?.presentation.records ??
@@ -8965,8 +8831,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
           }
         },
         isInlinePlaying: inlinePlaying,
-        onEnterFullscreen: () =>
-            ref.read(_detailInlinePlayerProvider.notifier).state = false,
+        onEnterFullscreen: () => _expandDetailPlayer(ref),
         onPlayInline: (selection) {
           ref.read(_detailInlinePlayerProvider.notifier).state = true;
           _playbackOriginDetail = detail;
@@ -9020,42 +8885,63 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
             final canNext = matchingSession &&
                 session.hasNext &&
                 !session.switching;
-            return DetailInlinePlayer(
-              engine: engine,
-              activeSpec: live ? null : spec,
-              prepareIntent: live ? null : intent,
-              attachVideoSurface: attachSurface,
-              fallbackArtwork: fallbackArtwork,
-              episodeTitle: epTitle,
-              sourceName: matchingSession ? session.sourceName : site?.name,
-              canPrev: canPrev,
-              canNext: canNext,
-              onPrev: canPrev
-                  ? () => _handleEpisodeSwitch(
-                        playerCtx,
-                        playerRef,
-                        session.index - 1,
-                      )
-                  : null,
-              onNext: canNext
-                  ? () => _handleEpisodeSwitch(
-                        playerCtx,
-                        playerRef,
-                        session.index + 1,
-                      )
-                  : null,
-              onFullscreen: () {
-                if (playerRef.read(activePlaySpecProvider) != null ||
-                    playerRef.read(playbackIntentProvider) != null) {
-                  playerRef.read(_detailInlinePlayerProvider.notifier).state =
-                      false;
-                } else {
-                  onPlayDefault?.call();
-                }
+            final repo = playerRef.watch(settingsRepositoryProvider);
+            final controller = playerRef.watch(danmakuControllerProvider);
+            final override = playerRef.watch(danmakuSessionOverrideProvider);
+            return StreamBuilder<PlayerSettings>(
+              stream: repo.playerSettingsStream, initialData: repo.playerSettings,
+              builder: (_, snapshot) {
+                final prefs = snapshot.requireData;
+                final available = danmakuNavAvailable(prefs.danmaku);
+                final enabled = available && (override ?? prefs.danmakuEnabled);
+                final player = DetailInlinePlayer(
+                  engine: engine,
+                  onBack: _leaveCatalogDetail,
+                  danmaku: enabled && attachSurface && matchingSession ? controller : null,
+                  danmakuSettings: prefs.danmaku,
+                  onToggleDanmaku: !available
+                      ? () => showDanmakuConnection(playerCtx, repo)
+                      : () => playerRef.read(danmakuSessionOverrideProvider.notifier).state = !enabled,
+                  activeSpec: live ? null : spec,
+                  prepareIntent: live ? null : intent,
+                  attachVideoSurface: attachSurface,
+                  fallbackArtwork: fallbackArtwork,
+                  episodeTitle: epTitle,
+                  sourceName: matchingSession ? session.sourceName : site?.name,
+                  canPrev: canPrev,
+                  canNext: canNext,
+                  onPrev: canPrev
+                      ? () => _handleEpisodeSwitch(
+                            playerCtx,
+                            playerRef,
+                            session.index - 1,
+                          )
+                      : null,
+                  onNext: canNext
+                      ? () => _handleEpisodeSwitch(
+                            playerCtx,
+                            playerRef,
+                            session.index + 1,
+                          )
+                      : null,
+                  onFullscreen: () {
+                    if (playerRef.read(activePlaySpecProvider) != null ||
+                        playerRef.read(playbackIntentProvider) != null) {
+                      _expandDetailPlayer(playerRef);
+                    } else {
+                      onPlayDefault?.call();
+                    }
+                  },
+                  onRetryPrepare: () => unawaited(retryPlayPreparation(playerRef)),
+                  onPlayDefault: onPlayDefault,
+                  onDimensionsChanged: onDimensionsChanged,
+                );
+                return _DanmakuSessionSync(
+                  active: attachSurface,
+                  session: matchingSession ? session : null, enabled: enabled,
+                  controller: controller, child: player,
+                );
               },
-              onRetryPrepare: () => unawaited(retryPlayPreparation(playerRef)),
-              onPlayDefault: onPlayDefault,
-              onDimensionsChanged: onDimensionsChanged,
             );
           },
         ),
@@ -9073,9 +8959,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
           },
         );
       });
-    return classic
-        ? showAppDialog<void>(context: context, builder: page)
-        : _presentCatalogDetail(page);
+    return _presentCatalogDetail(page);
   }
 
   /// 播放器退出后恢复「选集弹窗」。只对「从详情弹窗起播」的会话生效；
@@ -9435,7 +9319,9 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
     final spec = ref.read(activePlaySpecProvider);
     if (_livePlayingIndex(spec, ref.read(liveRuntimeProvider)) >= 0) {
       if (!await _restorePlayerWindow(ref) || !mounted ||
-          !identical(spec, ref.read(activePlaySpecProvider))) return;
+          !identical(spec, ref.read(activePlaySpecProvider))) {
+        return;
+      }
       if (_autoLivePreview(ref)) {
         ref.read(_livePreviewProvider.notifier).state = true;
       } else {
@@ -9841,21 +9727,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         if (_isSearching) destination,
       ],
     );
-    final welcome = !_liveNavigationActive && !_libraryOpen && !_isSearching &&
-        _embyCatalog == null && !ref.watch(_embyConnectedProvider) &&
-        config.sites.isEmpty && config.lives.isEmpty;
-    if (!_classicAppearance || welcome) return child;
-    return ClassicDesktopLayout(
-      collapsed: ref.watch(_classicSidebarCollapsedProvider),
-      onHome: () => _navigate(CurtainDestination.home),
-      onCatalog: () => _navigate(CurtainDestination.catalog),
-      onHistory: () => _openClassicLibrary(favorites: false),
-      onFavorites: () => _openClassicLibrary(favorites: true),
-      onLive: _showLiveWorkspace,
-      onPush: _showPushDialog,
-      onSettings: () => openSettingsPage(ref),
-      child: child,
-    );
+    return child;
   }
 
   Widget _buildDesktopDestination(BuildContext context, VodConfig config) {
@@ -9924,7 +9796,8 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
             (value) => value.valueOrNull?.tmdb,
           )) ?? ref.read(settingsRepositoryProvider).appearancePreferences.tmdb;
 
-      final homeCats = _homepageCatalog?.categories ?? feed.categories;
+      final homeCats = _homepageCatalog?.categories.isNotEmpty == true
+          ? _homepageCatalog!.categories : feed.categories;
       final activeHomeCat = _homeActiveCategory ?? homeCats.firstOrNull;
       final activeHomeItems = activeHomeCat == null
           ? const <VodItem>[]
@@ -9947,7 +9820,13 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
           : null;
       void selectHomeCategory(VodCategory? cat) {
         final target = cat ?? homeCats.firstOrNull;
-        if (target == null || activeHomeCat?.id == target.id) return;
+        if (target == null) return;
+        if (activeHomeCat?.id == target.id) {
+          if (activeHomeItems.isEmpty && !homeCatLoading) {
+            unawaited(_loadMoreHomeCategory(target));
+          }
+          return;
+        }
         setState(() => _homeActiveCategory = target);
         if (feed.rows[target.id]?.isEmpty ?? true) {
           unawaited(_loadMoreHomeCategory(target));
@@ -9956,6 +9835,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
 
       final home = NetflixHomeView(
         key: PageStorageKey(_homepageIdentity),
+        horizontalGallery: ref.watch(_galleryModeProvider),
         categoryItemsMap: feed.rows,
         categories: feed.categories,
         billboardItems: feed.recommendations,
@@ -10021,15 +9901,11 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         history: history,
         configIdentity: ref.read(configRepositoryProvider).currentConfigIdentity,
         watchArtwork: history.isEmpty ? null : _watchArtwork(ref, activity),
-        loadResumePoster: (siteKey, vodId) =>
-            _resumePosters.load(config, siteKey, vodId),
         onResume: _resumeHistoryRecord,
-        onViewHistory: _classicAppearance
-            ? () => _openClassicLibrary(favorites: false)
-            : () => _navigate(CurtainDestination.library),
         isLoading: _homeFeedRequest != null,
         error: _homeFeedError,
         onRetry: _reloadCurrentView,
+        onViewHistory: () => _navigate(CurtainDestination.library),
         onBrowse: () => _navigate(CurtainDestination.catalog),
         onItemTap: _onItemClicked,
         onItemSearch: _searchCatalogItem,
@@ -10039,7 +9915,6 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         stillScope: tmdbPrefs,
         synopsisFor: douban ? (item) => ref.read(doubanRepositoryProvider).introFor(item.id) : null,
         imageProviderFor: douban ? _doubanPosterFor : null,
-        onTitleBarArtwork: _onHomeHeroArtworkFrame,
         scrollController: _homeScroll,
         onScrollNotification: _onGridScroll,
       );
@@ -10085,10 +9960,12 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       final activeFilterSelection = activeFilters.isEmpty
           ? const <String, String>{}
           : _filterExtendFor(activeCat);
-      final catalogCats = _catalogHomeResult?.categories ?? feed.categories;
+      final catalogCats = _catalogHomeResult?.categories.isNotEmpty == true
+          ? _catalogHomeResult!.categories : feed.categories;
       final effectiveCatalogCat = activeCat ?? catalogCats.firstOrNull;
       final gallery = NetflixHomeView(
         key: PageStorageKey('catalog-gallery:${_catalogGalleryIdentity ?? site.key}'),
+        horizontalGallery: ref.watch(_galleryModeProvider),
         categoryItemsMap: feed.rows,
         categories: feed.categories,
         billboardItems: feed.recommendations,
@@ -10204,7 +10081,6 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
             ),
           );
         },
-        onTitleBarArtwork: _onHomeHeroArtworkFrame,
         scrollController: _catalogGalleryScroll,
         onScrollNotification: _onGridScroll,
       );
@@ -10223,7 +10099,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
       loading: emby.loading, loadingMore: emby.loadingMore, error: emby.error,
       list: false, onListChanged: null,
       emptyTitle: !emby.connected ? '请登录 Emby' : emby.query != null ? '没有找到相关影片' : emby.hasActiveFilters ? '当前筛选条件下暂无内容' : '此分类暂无内容',
-      emptyIcon: Icons.video_library_outlined,
+      emptyIcon: XtvIcons.library,
       emptyAction: !emby.connected ? '管理账号' : emby.query != null ? '清空搜索' : emby.hasActiveFilters ? '清除筛选' : '刷新',
       onEmptyAction: !emby.connected ? _connectEmby : emby.query != null ? _backInEmby : emby.hasActiveFilters ? () => unawaited(emby.resetFilters()) : _reloadCurrentView,
       onRetry: _reloadCurrentView, scrollController: _gridScrollController,
@@ -10255,7 +10131,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         : _searchIsAggregate ? '未找到相关聚合搜索结果' : '未找到相关搜索结果'))
         : filtersActive ? '当前筛选条件下暂无内容' : '当前分类下暂无内容',
       emptyBody: _isSearching && !_searchPending && _searchNotice == null ? '可尝试更换关键词，或切换站源' : null,
-      emptyIcon: _isSearching ? Icons.search_off_rounded : Icons.inbox_outlined,
+      emptyIcon: _isSearching ? XtvIcons.searchX : XtvIcons.inbox,
       emptyAction: canRetrySearch ? '重试' : _isSearching ? '清空搜索'
           : filtersActive ? (filterBarExpanded ? null : '清除筛选') : '刷新',
       onEmptyAction: canRetrySearch ? _retryFailedSearch : _isSearching ? _clearSearchInput : filtersActive
@@ -10366,7 +10242,6 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
         results: results,
         ratingPick: const SizedBox.shrink(),
         onRefresh: _reloadCurrentView,
-        onBackToRecommendations: _classicAppearance && _homeCollectionOpen ? _returnHome : null,
         onBackToGallery: emby == null && !_homeCollectionOpen
             ? () {
                 setState(() {
@@ -10378,7 +10253,7 @@ class _DesktopMainViewState extends ConsumerState<DesktopMainView> {
               }
             : null,
         onSource: _homeCollectionOpen ? null
-            : (anchor) => showSiteSelectorDialog(anchor, ref, anchored: true),
+            : (anchor) => showSiteSelectorDialog(anchor, ref),
       );
     }
     return KeyedSubtree(key: const ValueKey('main-catalog-content'), child: content);

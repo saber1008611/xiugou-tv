@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_palette.dart';
@@ -148,9 +149,9 @@ class CurtainNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final (icon, color) = switch (kind) {
-      CurtainNoticeKind.info => (Icons.info_outline, p.ink),
-      CurtainNoticeKind.warning => (Icons.warning_amber_rounded, p.warning),
-      CurtainNoticeKind.error => (Icons.error_outline_rounded, p.danger),
+      CurtainNoticeKind.info => (XtvIcons.info, p.ink),
+      CurtainNoticeKind.warning => (XtvIcons.triangleAlert, p.warning),
+      CurtainNoticeKind.error => (XtvIcons.circleAlert, p.danger),
     };
     return DecoratedBox(
       decoration: context.isGlass ? GlassTokens.decoration(context, radius: 18) : BoxDecoration(color: p.s1, border: Border.all(color: p.line),

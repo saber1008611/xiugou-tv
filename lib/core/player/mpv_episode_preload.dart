@@ -335,8 +335,11 @@ extension _MpvEpisodePreloadHandoff on MpvPlayerEngine {
     _buffer = state.buffer;
     _bufferController.add(_buffer);
     _startCacheEvidence();
-    _dimensions = VideoDimensions(width: state.width ?? 0, height: state.height ?? 0);
-    _dimensionsController.add(_dimensions);
+    // A warmed player may already hold a rotated frame. Use the same
+    // display dimensions as a cold open before choosing fullscreen orientation.
+    _dimensions = const VideoDimensions();
+    _publishEffectiveDimensions();
+    if (_dimensions.width == 0) _dimensionsController.add(_dimensions);
     _publishNativeTracks(state.tracks);
     await _refreshSubtitleTracks();
     if (!_isCurrentSession(epoch)) return;

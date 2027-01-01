@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'package:flutter/services.dart' show rootBundle;
+import 'models/player_settings.dart';
 import 'package:media_kit/media_kit.dart';
 import 'player_settings_application.dart';
 
@@ -16,6 +19,14 @@ double? mpvAspectRatioOf(String raw) {
   final height = double.tryParse(parts[1].trim());
   if (width == null || height == null || width <= 0 || height <= 0) return null;
   return width / height;
+}
+
+/// mpv parses a platform path list but serializes node arrays with commas.
+bool shaderListMatches(String expected, String actual, {required String separator}) {
+  if (expected == actual) return true;
+  final files = expected.split(separator);
+  return files.length > 1 && !files.any((file) => file.isEmpty || file.contains(',')) &&
+      files.join(',') == actual;
 }
 
 /// media_kit 的原生写入会忽略返回码，必须以回读结果作为确认依据。
@@ -39,6 +50,23 @@ class MpvSettingsTarget implements PlayerSettingsTarget {
     // Compare the requested option (not hwdec-current): a native software
     // fallback must survive settings replay when adopting a preloaded player.
     if (name == 'hwdec' && await _native.getProperty(name) == value) return;
+    if (Platform.isAndroid && name == 'glsl-shaders' && value.isNotEmpty) {
+      final root = PlayerSettings.androidShaderRoot;
+      for (final path in value.split(':')) {
+        if (!path.startsWith('$root/assets/')) continue;
+        final key = path.substring(root.length + 1);
+        if (!RegExp(r'^assets/(anime4k|shaders)/[a-zA-Z0-9_.-]+\.glsl$').hasMatch(key)) {
+          throw FormatException('无效的内置着色器路径', key);
+        }
+        final target = File(path);
+        if (await target.exists()) continue;
+        final bytes = await rootBundle.load(key);
+        await target.parent.create(recursive: true);
+        final tmp = File('$path.${DateTime.now().microsecondsSinceEpoch}.tmp');
+        await tmp.writeAsBytes(bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
+        await tmp.rename(path);
+      }
+    }
     await _native.setProperty(name, value);
     final actual = await _native.getProperty(name);
     // mpv 将旧 audio-channels=auto 规范化为 auto-safe。
@@ -141,6 +169,10 @@ class MpvSettingsTarget implements PlayerSettingsTarget {
 
   void _verify(String name, String expected, String actual) {
     if (expected == actual) return;
+    if (name == 'glsl-shaders' && shaderListMatches(expected, actual,
+        separator: VideoEnhancementSettings.shaderPathSeparator)) {
+      return;
+    }
     final left = double.tryParse(expected);
     final right = double.tryParse(actual);
     if (left != null &&

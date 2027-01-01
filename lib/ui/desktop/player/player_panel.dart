@@ -246,7 +246,7 @@ class _PlayerPanelState extends State<_PlayerPanel>
                                 tooltip: '关闭播放面板（Esc）',
                                 onPressed: widget.onClose,
                                 style: _playerIconStyle(const Size.square(32), glass: glass),
-                                icon: const Icon(Icons.close_rounded, size: 18),
+                                icon: const Icon(XtvIcons.x, size: 18),
                               ),
                             ),
                           ],
@@ -454,7 +454,7 @@ extension _PlayerOsdPanel on _DesktopVideoPlayerState {
                 onPressed: () => _changeOsd(
                   (s) => s.withFontSize(CornerOsdSettings.defaults.fontSize),
                 ),
-                icon: const Icon(Icons.restart_alt_rounded),
+                icon: const Icon(XtvIcons.rotateCcw),
               ),
             ],
           ),
@@ -652,7 +652,7 @@ Widget _buildSelectionPage(_DesktopVideoPlayerState player) {
         message:
             '上一集 (${player._shortcutLabel(PlayerShortcutAction.previousEpisode)})',
         child: player._panelActionRow(
-          icon: Icons.skip_previous_rounded,
+          icon: XtvIcons.skipBack,
           label: '上一集',
           enabled: episodeNav.canPrev && !episodeNav.switching,
           onTap: () {
@@ -686,8 +686,8 @@ Widget _buildSelectionPage(_DesktopVideoPlayerState player) {
       for (final option in line.options)
         player._panelActionRow(
           icon: option.current
-              ? Icons.check_circle_rounded
-              : Icons.swap_horiz_rounded,
+              ? XtvIcons.circleCheck
+              : XtvIcons.arrowLeftRight,
           label: option.name,
           value: option.current ? '当前线路' : (option.unavailable ? '已失败' : null),
           enabled: !line.busy && !option.current && !option.unavailable,
@@ -713,7 +713,7 @@ Widget _buildDanmakuPage(_DesktopVideoPlayerState player) {
     final onConfigure = player.widget.onConfigureDanmaku;
     return _scrollPanel([
       player._panelRow(
-        icon: Icons.subtitles_outlined,
+        icon: XtvIcons.captions,
         label: '弹幕内核',
         value: '已内置',
         trailing: const SizedBox.shrink(),
@@ -729,7 +729,7 @@ Widget _buildDanmakuPage(_DesktopVideoPlayerState player) {
           ),
           child: OutlinedButton.icon(
             key: const ValueKey('player-danmaku-configure'),
-            icon: const Icon(Icons.settings_outlined, size: 18),
+            icon: const Icon(XtvIcons.settings, size: 18),
             onPressed: onConfigure,
             label: const Text('配置弹幕服务'),
           ),
@@ -746,7 +746,7 @@ Widget _buildDanmakuPage(_DesktopVideoPlayerState player) {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             child: OutlinedButton.icon(
               key: const ValueKey('player-danmaku-search'),
-              icon: const Icon(Icons.manage_search_rounded, size: 18),
+              icon: const Icon(XtvIcons.listFilter, size: 18),
               onPressed: player._openDanmakuSearch,
               label: const Text('搜索弹幕'),
             ),
@@ -821,8 +821,8 @@ Widget _buildSkipPage(_DesktopVideoPlayerState player) {
                 message: '设为当前位置',
                 child: player._panelActionRow(
                   icon: ending
-                      ? Icons.skip_previous_rounded
-                      : Icons.skip_next_rounded,
+                      ? XtvIcons.skipBack
+                      : XtvIcons.skipForward,
                   label: ending ? '片尾' : '片头',
                   value: player._skipLabel(
                     ending ? nav.endingMs : nav.openingMs,
@@ -897,7 +897,7 @@ Widget _buildInfoPage(_DesktopVideoPlayerState player) {
     const Divider(height: 1),
     if (refresh != null)
       player._panelActionRow(
-        icon: Icons.refresh_rounded,
+        icon: XtvIcons.refreshCw,
         label: '刷新',
         value: refresh.busy ? '刷新中…' : null,
         enabled: !refresh.busy,
@@ -908,7 +908,7 @@ Widget _buildInfoPage(_DesktopVideoPlayerState player) {
       ),
     if (replay != null)
       player._panelActionRow(
-        icon: Icons.replay_rounded,
+        icon: XtvIcons.rotateCcw,
         label: '重播（从头开始）',
         enabled: !replay.busy,
         onTap: () {
@@ -921,7 +921,7 @@ Widget _buildInfoPage(_DesktopVideoPlayerState player) {
       PlayerSourceSwitchActions(nav: nav, onPlayerChrome: true),
     if (reset != null)
       player._panelActionRow(
-        icon: Icons.restart_alt_rounded,
+        icon: XtvIcons.rotateCcw,
         label: '重置播放器数据',
         danger: true,
         enabled: reset.enabled,
@@ -1086,7 +1086,7 @@ class _IntroDbPanelState extends State<_IntroDbPanel> {
                               child: Row(
                                 children: [
                                   Icon(
-                                    Icons.fast_forward_rounded,
+                                    XtvIcons.fastForward,
                                     size: 18,
                                     color: SegmentColors.of(s.category, s.action),
                                   ),

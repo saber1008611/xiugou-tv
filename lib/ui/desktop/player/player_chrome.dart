@@ -41,41 +41,6 @@ class _PlayerTransport extends StatelessWidget {
   }
 }
 
-class _GlassDanmakuIcon extends StatelessWidget {
-  const _GlassDanmakuIcon({required this.enabled});
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Flexible(child: FittedBox(child: Text('弹', style: TextStyle(
-          color: PlayerGlass.text, fontSize: 15, fontWeight: FontWeight.w600,
-        )))),
-        const SizedBox(width: 2),
-        Container(
-          width: 19,
-          height: 12,
-          padding: const EdgeInsets.all(2),
-          alignment: enabled ? Alignment.centerRight : Alignment.centerLeft,
-          decoration: BoxDecoration(
-            color: enabled ? PlayerGlass.mint : PlayerGlass.track,
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: enabled ? const Color(0xFF15323A) : Colors.white,
-              shape: BoxShape.circle,
-            ),
-            child: const SizedBox.square(dimension: 8),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
 ButtonStyle _playerIconStyle(
   Size size, {
   bool selected = false,
@@ -124,6 +89,7 @@ class _PlayerTopBar extends StatelessWidget {
     required this.facts,
     this.onBack,
     this.backKey,
+    this.skip,
     this.mode,
     this.liveSource,
     this.windowManager,
@@ -135,6 +101,7 @@ class _PlayerTopBar extends StatelessWidget {
   final Widget facts;
   final VoidCallback? onBack, onTogglePin;
   final Key? backKey;
+  final Widget? skip;
   final Widget? mode;
   final Widget? liveSource;
   final DesktopWindowManager? windowManager;
@@ -176,7 +143,7 @@ class _PlayerTopBar extends StatelessWidget {
                 onPressed: onBack,
                 style: _playerIconStyle(const Size.square(36), glass: glass),
                 icon: Icon(
-                  mac ? Icons.chevron_left_rounded : Icons.arrow_back_rounded,
+                  mac ? XtvIcons.chevronLeft : XtvIcons.arrowLeft,
                   size: 18,
                 ),
               ),
@@ -225,6 +192,7 @@ class _PlayerTopBar extends StatelessWidget {
               ),
             ),
           ),
+          ?skip,
           if (mode case final mode?) mode,
           if (liveSource case final source?) source,
           if (mac) const SizedBox(width: 4),
@@ -239,7 +207,7 @@ class _PlayerTopBar extends StatelessWidget {
                       context,
                       'pin',
                       pinned ? '取消置顶' : '窗口置顶',
-                      pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                      pinned ? XtvIcons.pin : XtvIcons.pin,
                       onTogglePin!,
                       key: const ValueKey('player-pin'),
                       selected: pinned,
@@ -249,7 +217,7 @@ class _PlayerTopBar extends StatelessWidget {
                   context,
                   'minimize',
                   '最小化窗口',
-                  Icons.remove_rounded,
+                  XtvIcons.minus,
                   window.minimize,
                 ),
                 ValueListenableBuilder<bool>(
@@ -259,8 +227,8 @@ class _PlayerTopBar extends StatelessWidget {
                     'maximize',
                     maximized ? '还原窗口' : '最大化窗口',
                     maximized
-                        ? Icons.filter_none_rounded
-                        : Icons.crop_square_rounded,
+                        ? XtvIcons.copy
+                        : XtvIcons.square,
                     window.toggleMaximize,
                   ),
                 ),
@@ -268,7 +236,7 @@ class _PlayerTopBar extends StatelessWidget {
                   context,
                   'close',
                   '关闭窗口',
-                  Icons.close_rounded,
+                  XtvIcons.x,
                   window.onWindowClose,
                 ),
               ],
@@ -431,7 +399,7 @@ class _PlayerLiveSourceMenuState extends State<_PlayerLiveSourceMenu> {
                       ),
                       if (option.current)
                         Icon(
-                          Icons.check_rounded,
+                          XtvIcons.check,
                           size: 16,
                           color: glass ? PlayerGlass.mint : AppPalette.dark.ink,
                         ),
@@ -463,7 +431,7 @@ class _PlayerLiveSourceMenuState extends State<_PlayerLiveSourceMenu> {
                   child: Row(
                     spacing: AppSpacing.xs,
                     children: [
-                      const Icon(Icons.live_tv_rounded),
+                      const Icon(XtvIcons.tvMinimalPlay),
                       if (!compact)
                       Expanded(
                         child: Text(
@@ -476,7 +444,7 @@ class _PlayerLiveSourceMenuState extends State<_PlayerLiveSourceMenu> {
                           ),
                         ),
                       ),
-                      const Icon(Icons.expand_more_rounded),
+                      const Icon(XtvIcons.chevronDown),
                     ],
                   ),
                 ),
@@ -495,7 +463,28 @@ class _PlayerChromeShade extends StatelessWidget {
   final bool visible;
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
+  Widget build(BuildContext context) {
+    if (Platform.isAndroid) {
+      // Keep the decoded texture out of the animated layer. Only composite
+      // the two short gradient strips, leaving the center untouched.
+      Widget edge(bool top) => Align(
+        alignment: top ? Alignment.topCenter : Alignment.bottomCenter,
+        child: AnimatedOpacity(
+          opacity: visible ? 1 : 0,
+          duration: AppMotion.durationOf(context, const Duration(milliseconds: 140)),
+          child: RepaintBoundary(child: Container(
+            height: top ? 112 : 156,
+            decoration: BoxDecoration(gradient: LinearGradient(
+              begin: top ? Alignment.topCenter : Alignment.bottomCenter,
+              end: top ? Alignment.bottomCenter : Alignment.topCenter,
+              colors: const [Color(0xCF02060C), Color(0x0002060C)],
+            )),
+          )),
+        ),
+      );
+      return IgnorePointer(child: Stack(fit: StackFit.expand, children: [edge(true), edge(false)]));
+    }
+    return IgnorePointer(
     child: TweenAnimationBuilder<double>(
       tween: Tween(end: visible ? 1.0 : 0.0),
       duration: AppMotion.durationOf(
@@ -540,6 +529,7 @@ class _PlayerChromeShade extends StatelessWidget {
       },
     ),
   );
+  }
 }
 
 class _PlayerMenuLabel extends StatelessWidget {

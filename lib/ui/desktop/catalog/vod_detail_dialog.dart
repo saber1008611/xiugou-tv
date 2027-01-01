@@ -1,21 +1,19 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+import '../../performance/media_scroll.dart';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/api/douban_repository.dart';
-import '../../../core/api/models/episode_size.dart';
 import '../../../core/api/models/vod_models.dart';
 import '../../../core/api/netdisk_share_links.dart';
 import '../../../core/api/search_cancel_token.dart';
 import '../../../core/api/site_detail_web.dart';
 import '../../../core/api/tmdb_repository.dart';
-import '../../../core/danmaku/danmaku_matcher.dart'
-    show EpisodeNumber, parseChineseNumber;
-import '../../../core/history/history_match.dart' show normalizeHistoryTitle;
 import '../../../core/settings/models/tmdb_preferences.dart';
 import '../../../core/config/models/history_record.dart';
 import '../../../core/config/models/vod_config.dart';
@@ -29,7 +27,6 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../../theme/liquid_glass.dart';
 import '../components/curtain_button.dart';
-import '../components/curtain_selection.dart';
 import '../library/emby_tag.dart';
 import '../widgets/app_message.dart';
 import '../widgets/desktop_window_frame.dart';
@@ -42,7 +39,6 @@ import '../widgets/tmdb_artwork_image.dart';
 import '../widgets/tmdb_title_logo.dart';
 import 'catalog_poster_tags.dart';
 import 'poster_image.dart';
-import '../widgets/artwork_title_bar_style.dart';
 import 'douban_poster_image.dart';
 import 'glass_media.dart';
 import 'mdblist_rating_line.dart';
@@ -54,8 +50,6 @@ part 'cinematic_detail_comments.dart';
 part 'cinematic_detail_metadata.dart';
 part 'cinematic_detail_artwork.dart';
 part 'curtain_detail_episodes.dart';
-part 'curtain_detail_episode_metadata.dart';
-part 'curtain_detail_episode_rail.dart';
 part 'curtain_detail_navigation.dart';
 part 'curtain_detail_cross_site.dart';
 part 'cross_site_detail_section.dart';
@@ -159,22 +153,16 @@ String lastWatchedLabel(HistoryRecord record) {
 class VodDetailViewState {
   final _bucket = PageStorageBucket();
   String? _source;
-  int? _page;
   bool _descending = false;
-  _DetailSection _section = _DetailSection.episodes;
-  double _scroll = 0;
-  double? _episodeOffset;
 
   int? _selectedSource(List<PlayFrom> sources) => sources.indexed
       .where((e) => e.$2.name == _source && e.$2.episodes.isNotEmpty)
       .singleOrNull
       ?.$1;
 
-  void _select(String source, {int? page, bool? descending}) {
+  void _select(String source, {bool? descending}) {
     _source = source;
-    _page = page;
     _descending = descending ?? _descending;
-    _episodeOffset = null;
   }
 }
 
@@ -464,7 +452,7 @@ class _VodDetailDialogState extends State<VodDetailDialog> {
       return TextButton.icon(
         key: key,
         onPressed: () => setState(_startWebShares),
-        icon: const Icon(Icons.link_rounded),
+        icon: const Icon(XtvIcons.link),
         label: const Text('读取原片资源'),
       );
     }
@@ -473,7 +461,7 @@ class _VodDetailDialogState extends State<VodDetailDialog> {
         key: key,
         builder: (buttonContext) => CurtainButton(
           label: '复制网盘分享（${_shareLinks.length}）',
-          icon: Icons.copy_rounded,
+          icon: XtvIcons.copy,
           size: CurtainButtonSize.large,
           variant: CurtainButtonVariant.secondary,
           onPressed: _shareBusy ? null : () => _share(buttonContext),
@@ -520,7 +508,7 @@ class _VodDetailDialogState extends State<VodDetailDialog> {
             child: IconButton(
               tooltip: '重新解析本片资源',
               style: classic ? null : _detailOverlayButtonStyle(context),
-              icon: const Icon(Icons.refresh_rounded),
+              icon: const Icon(XtvIcons.refreshCw),
               onPressed: () => setState(() => _resetShares(readWeb: true)),
             ),
           ),
@@ -570,7 +558,7 @@ class _VodDetailDialogState extends State<VodDetailDialog> {
                     child: ListTile(
                       title: Text(link.provider),
                       subtitle: Text(link.url),
-                      trailing: const Icon(Icons.copy_rounded, size: 18),
+                      trailing: const Icon(XtvIcons.copy, size: 18),
                       onTap: () => Navigator.of(context).pop(index),
                     ),
                   ),
@@ -622,7 +610,7 @@ class _VodDetailDialogState extends State<VodDetailDialog> {
         tooltip: _shareLinks.isEmpty
             ? '站源未提供公开网盘分享链接，播放地址不能作为分享链接复制'
             : '复制网盘分享链接',
-        icon: const Icon(Icons.link_rounded, size: 20),
+        icon: const Icon(XtvIcons.link, size: 20),
         style: classic ? null : _detailOverlayButtonStyle(buttonContext),
         onPressed: _shareBusy ? null : () => _share(buttonContext),
       ),
@@ -655,7 +643,7 @@ class _VodDetailDialogState extends State<VodDetailDialog> {
       child: IconButton(
         key: const ValueKey('curtain-detail-copy-info'),
         tooltip: '复制影片信息',
-        icon: const Icon(Icons.ios_share_rounded, size: 20),
+        icon: const Icon(XtvIcons.share, size: 20),
         style: classic ? null : _detailOverlayButtonStyle(context),
         onPressed: () async {
           await Clipboard.setData(ClipboardData(text: text));
@@ -793,8 +781,8 @@ class _VodDetailDialogState extends State<VodDetailDialog> {
                   tooltip: _favorited ? '取消收藏' : '收藏影片',
                   icon: Icon(
                     _favorited
-                        ? Icons.star_rounded
-                        : Icons.star_outline_rounded,
+                        ? XtvIcons.star
+                        : XtvIcons.star,
                     color: _favorited
                         ? context.palette.warning
                         : context.palette.textSub,
@@ -814,7 +802,7 @@ class _VodDetailDialogState extends State<VodDetailDialog> {
             OutlinedButton.icon(
               key: const ValueKey('vod-open-config-center'),
               onPressed: () => _openConfigCenter(configUrl),
-              icon: const Icon(Icons.open_in_browser_rounded),
+              icon: const Icon(XtvIcons.externalLink),
               label: const Text('在本机打开配置页'),
             ),
         ],
@@ -866,8 +854,8 @@ class _VodDetailDialogState extends State<VodDetailDialog> {
                 style: _detailOverlayButtonStyle(context, selected: _favorited),
                 icon: Icon(
                   _favorited
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
+                      ? XtvIcons.heart
+                      : XtvIcons.heart,
                 ),
                 onPressed: _favoriteBusy ? null : _toggleFavorite,
               ),
@@ -930,18 +918,6 @@ Object _detailIdentity(VodItem item) =>
 double _detailChromeHeight(BuildContext context) =>
     context.isGlass ? desktopTitleBarHeightOf(context) : kDesktopTitleBarHeight;
 
-double _detailActionHeight(BuildContext context) {
-  if (!context.isGlass) return 44;
-  final width = MediaQuery.sizeOf(context).width;
-  return width <= 575
-      ? 40
-      : width <= 1180
-      ? 44
-      : width < 1600
-      ? 52
-      : 62;
-}
-
 ButtonStyle detailOverlayButtonStyle(
   BuildContext context, {
   bool selected = false,
@@ -953,7 +929,7 @@ ButtonStyle _detailOverlayButtonStyle(
 }) {
   final light = Theme.of(context).brightness == Brightness.light;
   final palette = context.palette;
-  final size = const WidgetStatePropertyAll(Size.square(40));
+  const size = WidgetStatePropertyAll(Size.square(40));
   return ButtonStyle(
     animationDuration: Duration.zero,
     minimumSize: size,

@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import '../config/app_env.dart';
 import '../net/http_client_factory.dart';
 import 'danmaku_models.dart';
+import 'anime_flow_client.dart';
+import 'bilibili_client.dart';
 import '../net/windows_manual_proxy.dart';
 import 'danmaku_protocol.dart';
 import 'danmaku_source.dart';
@@ -30,6 +33,8 @@ String get kDanmakuApiBase => composeDanmakuApiBase(
 String danmakuApiBaseFor(DanmakuSource source, {String customBase = ''}) =>
     switch (source) {
       DanmakuSource.automatic => '',
+      DanmakuSource.animeFlow => AnimeFlowClient.configured ? AnimeFlowClient.origin : '',
+      DanmakuSource.bilibili => BilibiliClient.origin,
       DanmakuSource.primary => kDanmakuApiBase,
       DanmakuSource.secondary => _backupApiBase('XIUGOU_DANMAKU_SECONDARY_URL'),
       DanmakuSource.backupTwo => _backupApiBase('XIUGOU_DANMAKU_BACKUP_TWO_URL'),
@@ -152,18 +157,20 @@ class DanmakuApi {
     DanmakuSource source = DanmakuSource.primary,
     String customBase = '',
     DanmakuProtocol customProtocol = DanmakuProtocol.fongmi,
-    HttpClient? client,
+    this._client,
     String? Function()? proxy,
   })  : _base = _trimSlash(base ?? danmakuApiBaseFor(source, customBase: customBase)),
         _source = source,
         _protocol = customProtocol,
-        _client = client,
         _proxy = proxy ?? systemProxy;
 
   static String _trimSlash(String s) => s.endsWith('/') ? s.substring(0, s.length - 1) : s;
 
   final String _base;
   final DanmakuSource _source;
+  final _bili = BilibiliClient();
+  bool get _bilibili => _source == DanmakuSource.bilibili;
+  bool get _flow => _source == DanmakuSource.animeFlow;
   final DanmakuProtocol _protocol;
   final HttpClient? _client;
   final String? Function() _proxy;
@@ -186,7 +193,7 @@ class DanmakuApi {
   /// 按片名 + 集名搜索候选（已按匹配度排序）。
   Future<List<DanmakuCandidate>> search(String name, String episode,
       {DanmakuCancelToken? cancel}) =>
-      _searchByProtocol(
+      _bilibili ? _searchBilibili(name, cancel) : _searchByProtocol(
         fongmi: () => _search({'name': name, 'episode': episode}, cancel),
         dandanplay: () => _searchDandanplay(name, cancel),
         cancel: cancel,
@@ -196,11 +203,20 @@ class DanmakuApi {
   /// 服务端会把该片各集的候选一起返回（实测 `?name=醉梦` 可用）。
   Future<List<DanmakuCandidate>> searchKeyword(String keyword,
           {DanmakuCancelToken? cancel}) =>
-      _searchByProtocol(
+      _bilibili ? _searchBilibili(keyword, cancel) : _searchByProtocol(
         fongmi: () => _search({'name': keyword}, cancel),
         dandanplay: () => _searchDandanplay(keyword, cancel),
         cancel: cancel,
       );
+
+  Future<List<DanmakuCandidate>> _searchBilibili(
+      String keyword, DanmakuCancelToken? cancel) async {
+    try {
+      return await _bili.search(keyword, (uri) => _get(uri, const Duration(seconds: 8), cancel));
+    } on FormatException {
+      throw const DanmakuException('哔哩哔哩番剧数据不可用');
+    }
+  }
 
   /// 按配置的协议方言选路：内置接口固定 FongMi；自定义接口可选弹弹play V2 或自动识别。
   ///
@@ -211,6 +227,7 @@ class DanmakuApi {
     required Future<List<DanmakuCandidate>> Function() dandanplay,
     DanmakuCancelToken? cancel,
   }) async {
+    if (_flow) return dandanplay();
     if (_source != DanmakuSource.custom) return fongmi();
     switch (_protocol) {
       case DanmakuProtocol.fongmi:
@@ -236,10 +253,13 @@ class DanmakuApi {
       String keyword, DanmakuCancelToken? cancel) async {
     final trimmed = keyword.trim();
     if (trimmed.isEmpty) return const [];
-    final searchUri = Uri.tryParse('$_base/api/v2/search');
+    final searchUri = Uri.tryParse(_flow
+        ? '$_base${AnimeFlowClient.prefix}/search/episodes'
+        : '$_base/api/v2/search');
     if (searchUri == null) throw const DanmakuException('未配置弹幕服务');
     final body = await _get(
-      searchUri.replace(queryParameters: {'keyword': trimmed}),
+      searchUri.replace(queryParameters: _flow
+          ? {'anime': trimmed, 'v2': 'true'} : {'keyword': trimmed}),
       searchTimeout,
       cancel,
     );
@@ -249,9 +269,18 @@ class DanmakuApi {
     for (final anime in animes.take(_dandanplayAnimeLimit)) {
       if (cancel?.isCancelled ?? false) throw const DanmakuException('已取消');
       try {
-        final detailUri = Uri.tryParse('$_base/api/v2/bangumi/${anime.id}');
+        // Flow v2 search already supplies the season's episode IDs.
+        if (_flow && anime.episodes != null && anime.episodes!.isNotEmpty) {
+          out.addAll(_episodeCandidates(anime.title, anime.episodes!));
+          if (out.length >= _dandanplayCandidateLimit) break;
+          continue;
+        }
+        final detailUri = Uri.tryParse(_flow
+            ? '$_base${AnimeFlowClient.prefix}/bangumi/${anime.id}'
+            : '$_base/api/v2/bangumi/${anime.id}');
         if (detailUri == null) continue;
         final detail = await _get(detailUri, searchTimeout, cancel);
+        if (_flow && detail == '{}') continue;
         out.addAll(_parseDandanplayEpisodes(anime.title, detail));
         if (out.length >= _dandanplayCandidateLimit) break;
       } on DanmakuException catch (error) {
@@ -271,7 +300,7 @@ class DanmakuApi {
   static const int _dandanplayCandidateLimit = 400;
 
   /// `{"animes":[{"animeId":1,"animeTitle":"…"}]}` → 作品列表（忽略无法解析的项）。
-  static List<({int id, String title})> _parseDandanplayAnimes(String body) {
+  static List<({int id, String title, List? episodes})> _parseDandanplayAnimes(String body) {
     final Object? decoded;
     try {
       decoded = jsonDecode(body);
@@ -282,14 +311,15 @@ class DanmakuApi {
     _checkDandanplaySuccess(decoded);
     final animes = decoded['animes'];
     if (animes is! List) throw const DanmakuException('弹幕搜索响应格式错误');
-    final out = <({int id, String title})>[];
+    final out = <({int id, String title, List? episodes})>[];
     for (final item in animes) {
       if (item is! Map) continue;
       final id = item['animeId'];
       final parsed = id is int ? id : int.tryParse('${id ?? ''}');
       final title = item['animeTitle']?.toString().trim() ?? '';
       if (parsed == null || title.isEmpty) continue;
-      out.add((id: parsed, title: title));
+      out.add((id: parsed, title: title, episodes:
+          item['episodes'] is List ? item['episodes'] as List : null));
     }
     if (animes.isNotEmpty && out.isEmpty) {
       throw const DanmakuException('弹幕搜索响应格式错误');
@@ -299,6 +329,7 @@ class DanmakuApi {
 
   static void _checkDandanplaySuccess(Map decoded) {
     final code = decoded['errorCode'];
+    if (code == 429) throw const DanmakuException('弹幕接口达到调用限额，请稍后重试');
     if (decoded['success'] == false || (code != null && code != 0 && code != '0')) {
       throw const DanmakuException('弹幕服务返回失败');
     }
@@ -320,16 +351,28 @@ class DanmakuApi {
     final bangumi = decoded['bangumi'];
     final episodes = bangumi is Map ? bangumi['episodes'] : null;
     if (episodes is! List) throw const DanmakuException('弹幕分集响应格式错误');
+    return _episodeCandidates(animeTitle, episodes);
+  }
+
+  List<DanmakuCandidate> _episodeCandidates(String animeTitle, List episodes) {
     final out = <DanmakuCandidate>[];
     for (final item in episodes) {
       if (item is! Map) continue;
       final id = item['episodeId'];
       final parsed = id is int ? id : int.tryParse('${id ?? ''}');
       if (parsed == null) continue;
-      final episodeTitle = item['episodeTitle']?.toString().trim() ?? '';
+      var episodeTitle = item['episodeTitle']?.toString().trim() ?? '';
+      if (_flow) {
+        final number = int.tryParse('${item['episodeNumber']}');
+        if (number != null && number > 0 &&
+            !RegExp(r'第\s*\d+\s*[集话話]').hasMatch(episodeTitle)) {
+          episodeTitle = '第$number集 $episodeTitle'.trim();
+        }
+      }
       out.add(DanmakuCandidate(
         name: episodeTitle.isEmpty ? animeTitle : '$animeTitle - $episodeTitle',
-        url: '$_base/api/v2/comment/$parsed',
+        url: _flow ? '$_base${AnimeFlowClient.prefix}/$parsed?withRelated=true'
+            : '$_base/api/v2/comment/$parsed',
       ));
     }
     if (episodes.isNotEmpty && out.isEmpty) {
@@ -354,7 +397,7 @@ class DanmakuApi {
   /// 取某个候选的弹幕原始 JSON 文本（交给缓存层落盘，再由 [DanmakuTrack] 解析）。
   Future<String> fetchComments(DanmakuCandidate candidate, {DanmakuCancelToken? cancel}) async {
     try {
-      return await _get(Uri.parse(candidate.jsonUrl), commentTimeout, cancel);
+      return await _get(Uri.parse((_flow || _bilibili) ? candidate.url : candidate.jsonUrl), commentTimeout, cancel);
     } on FormatException {
       throw const DanmakuException('弹幕取数地址无效');
     }
@@ -388,7 +431,7 @@ class DanmakuApi {
       cancelled.completeError(const DanmakuException('已取消'));
     }
 
-    Future<String> readResponse() async {
+    Future<String> readResponse({bool retryClock = true}) async {
       if (interrupted) throw const DanmakuException('已取消');
       final req = request = await client.getUrl(uri);
       if (interrupted) {
@@ -397,7 +440,14 @@ class DanmakuApi {
         throw const DanmakuException('已取消');
       }
       req.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      if (_flow) AnimeFlowClient.prepare(req);
+      if (_bilibili) _bili.prepare(req);
       final response = await req.close();
+      if (_flow && AnimeFlowClient.syncClock(response.headers.date) &&
+          retryClock && response.statusCode == HttpStatus.unauthorized && !interrupted) {
+        await response.drain<void>();
+        return readResponse(retryClock: false);
+      }
       if (interrupted || response.statusCode != HttpStatus.ok) {
         response.listen(null).cancel().ignore();
         if (interrupted) throw const DanmakuException('已取消');
@@ -410,7 +460,19 @@ class DanmakuApi {
         bytes.addAll(iterator.current);
       }
       if (interrupted) throw const DanmakuException('已取消');
-      return utf8.decode(bytes);
+      if (_bilibili && uri.path == BilibiliClient.commentsPath) {
+        return BilibiliClient.decodeComments(bytes);
+      }
+      final body = utf8.decode(bytes);
+      if (!_flow) return body;
+      try {
+        return body.length < 65536
+            ? AnimeFlowClient.unwrap(body)
+            : await Isolate.run(() => AnimeFlowClient.unwrap(body));
+      } on FormatException catch (error) {
+        throw DanmakuException(error.message.startsWith('AnimeFlow')
+            ? error.message : 'AnimeFlow 响应格式错误');
+      }
     }
 
     _activeRequests.add(cancelRequest);

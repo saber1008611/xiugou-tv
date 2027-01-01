@@ -1,5 +1,7 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart' show CupertinoSlidingSegmentedControl;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -25,17 +27,17 @@ class SettingsFormTheme extends StatelessWidget {
         switchTheme: theme.switchTheme.copyWith(
           thumbColor: WidgetStateProperty.fromMap({
             WidgetState.disabled: p.t3,
-            WidgetState.selected: glass ? p.onAccent : p.ink,
+            WidgetState.selected: p.onAccent,
             WidgetState.any: p.t2,
           }),
           trackColor: WidgetStateProperty.fromMap({
             WidgetState.disabled: p.s2,
-            WidgetState.selected: glass ? p.accent : p.wash,
+            WidgetState.selected: p.accent,
             WidgetState.any: glass ? GlassTokens.wash(context) : p.s2,
           }),
           trackOutlineColor: WidgetStateProperty.fromMap({
             WidgetState.disabled: p.lineStrong,
-            WidgetState.selected: p.ink,
+            WidgetState.selected: p.accent,
             WidgetState.any: glass ? p.lineStrong : p.ctl,
           }),
           trackOutlineWidth: const WidgetStatePropertyAll(1),
@@ -65,6 +67,133 @@ class SettingsFormTheme extends StatelessWidget {
 /// Application-defined option copy that can be searched without reading a value.
 abstract interface class SettingsOptionLabels {
   Iterable<String> get optionLabels;
+}
+
+/// Short, mutually exclusive settings. Fall back to the same anchored menu
+/// as long lists when zoom or the pane width would truncate an option.
+class SettingsSegments<T extends Object> extends StatelessWidget
+    implements SettingsOptionLabels {
+  const SettingsSegments({
+    super.key,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.icons = const {},
+    this.keyPrefix,
+    this.width = 300,
+  });
+  final T value;
+  final Map<T, String> options;
+  final ValueChanged<T>? onChanged;
+  final Map<T, IconData> icons;
+  final String? keyPrefix;
+  final double width;
+  @override
+  Iterable<String> get optionLabels => options.values;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final activeInk = p.brightness == Brightness.dark
+        ? Color.lerp(p.ink, Colors.white, .55)! : p.ink;
+    final enabled = onChanged != null;
+    final order = options.keys.toList(growable: false);
+    final index = order.indexOf(value);
+    void step(int delta) =>
+        onChanged?.call(order[(index + delta) % order.length]);
+    return SizedBox(
+      width: width,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final scale = MediaQuery.textScalerOf(context).scale(13);
+          final cell = (box.maxWidth - 8) / order.length;
+          final labelWidth =
+              scale * options.values.map((s) => s.length).reduce(math.max);
+          final showIcons = cell >= labelWidth + 42;
+          if (cell < labelWidth + 16 || index < 0) {
+            return SettingsSelect<T>(
+              value: value,
+              options: options,
+              width: width,
+              onChanged: onChanged,
+            );
+          }
+          return CallbackShortcuts(
+            bindings: enabled
+                ? {
+                    const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+                        step(-1),
+                    const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+                        step(1),
+                  }
+                : const {},
+            child: Focus(
+              canRequestFocus: enabled,
+              child: CupertinoSlidingSegmentedControl<T>(
+                groupValue: value,
+                disabledChildren: enabled ? <T>{} : options.keys.toSet(),
+                onValueChanged: (next) {
+                  if (next != null && next != value) onChanged?.call(next);
+                },
+                backgroundColor: p.t1.withValues(alpha: .075),
+                thumbColor: p.brightness == Brightness.dark
+                    ? const Color(0xff353a46)
+                    : Colors.white,
+                padding: const EdgeInsets.all(3),
+                children: {
+                  for (final key in order)
+                    key: MouseRegion(
+                      cursor: enabled
+                          ? SystemMouseCursors.click
+                          : SystemMouseCursors.basic,
+                      child: Container(
+                        key: keyPrefix == null
+                            ? null
+                            : ValueKey(
+                                '$keyPrefix-${key is Enum ? key.name : key}',
+                              ),
+                        alignment: Alignment.center,
+                        constraints: const BoxConstraints(minHeight: 32),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (showIcons && icons[key] != null) ...[
+                              Icon(
+                                icons[key],
+                                size: 15,
+                                color: enabled && key == value ? activeInk : p.t2,
+                              ),
+                              const SizedBox(width: 5),
+                            ],
+                            Flexible(
+                              child: Text(
+                                options[key]!,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontFamily: AppType.family,
+                                  fontSize: 13,
+                                  height: 1.25,
+                                  color: !enabled
+                                      ? p.t3
+                                      : key == value
+                                      ? activeInk
+                                      : p.t2,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                },
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 /// An A-outline field with an anchored, keyboard-operable Material menu.
@@ -122,7 +251,7 @@ class _SettingsSelectState<T> extends State<SettingsSelect<T>> {
   static Widget _selectionMark(bool chosen, Color color) => ExcludeSemantics(
     child: SizedBox.square(
       dimension: 16,
-      child: chosen ? Icon(Icons.check_rounded, size: 16, color: color) : null,
+      child: chosen ? Icon(XtvIcons.check, size: 16, color: color) : null,
     ),
   );
 
@@ -210,7 +339,9 @@ class _SettingsSelectState<T> extends State<SettingsSelect<T>> {
                 elevation: const WidgetStatePropertyAll(8),
                 shape: WidgetStatePropertyAll(
                   RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(glass ? 18 : AppRadii.md),
+                    borderRadius: BorderRadius.circular(
+                      glass ? 18 : AppRadii.md,
+                    ),
                   ),
                 ),
                 side: WidgetStatePropertyAll(BorderSide(color: p.lineStrong)),
@@ -343,22 +474,24 @@ class _SettingsSelectState<T> extends State<SettingsSelect<T>> {
                           ),
                           shape: WidgetStatePropertyAll(
                             RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(glass ? 18 : AppRadii.sm),
+                              borderRadius: BorderRadius.circular(11),
                             ),
                           ),
-                          side: glass
-                              ? WidgetStateProperty.fromMap({
-                                  WidgetState.focused: BorderSide(color: p.focus),
-                                  WidgetState.hovered: BorderSide(color: p.ink.withValues(alpha: .55)),
-                                  WidgetState.any: BorderSide(color: p.line),
-                                })
-                              : WidgetStatePropertyAll(
-                                  BorderSide(color: enabled ? p.ctl : p.lineStrong),
-                                ),
+                          side: WidgetStateProperty.fromMap({
+                            WidgetState.focused: BorderSide(color: p.focus),
+                            WidgetState.hovered: BorderSide(
+                              color: p.ink.withValues(alpha: .48),
+                            ),
+                            WidgetState.any: BorderSide(color: p.line),
+                          }),
                           backgroundColor: WidgetStateProperty.fromMap({
                             WidgetState.pressed: p.wash,
-                            WidgetState.hovered: glass ? p.ink.withValues(alpha: .1) : p.s3,
-                            WidgetState.any: glass ? GlassTokens.wash(context) : p.s2,
+                            WidgetState.hovered: glass
+                                ? p.ink.withValues(alpha: .1)
+                                : p.s3,
+                            WidgetState.any: glass
+                                ? GlassTokens.wash(context)
+                                : p.s2,
                           }),
                           overlayColor: const WidgetStatePropertyAll(
                             Colors.transparent,
@@ -382,10 +515,10 @@ class _SettingsSelectState<T> extends State<SettingsSelect<T>> {
                             ExcludeSemantics(
                               child: Icon(
                                 mac
-                                    ? Icons.unfold_more_rounded
+                                    ? XtvIcons.chevronsUpDown
                                     : menu.isOpen
-                                    ? Icons.keyboard_arrow_up_rounded
-                                    : Icons.keyboard_arrow_down_rounded,
+                                    ? XtvIcons.chevronUp
+                                    : XtvIcons.chevronDown,
                                 size: glass ? 16 : 18,
                                 color: enabled ? p.t2 : p.t3,
                               ),

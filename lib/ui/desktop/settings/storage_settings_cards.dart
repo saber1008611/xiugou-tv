@@ -159,13 +159,13 @@ class _StorageCacheCardState extends State<_StorageCacheCard> {
       action: CurtainButton(
         key: const ValueKey('cache-refresh'),
         label: '重新盘点',
-        icon: Icons.refresh_rounded,
+        icon: XtvIcons.refreshCw,
         size: CurtainButtonSize.small,
         variant: CurtainButtonVariant.text,
         onPressed: _busy ? null : _reload,
       ),
       children: [
-        SettingsSearchTarget(
+        if (!Platform.isAndroid) SettingsSearchTarget(
           title: directoryLabel,
           description: directoryDescription,
           labels: [
@@ -297,7 +297,7 @@ class _StorageCacheCardState extends State<_StorageCacheCard> {
                 children: [
                   CurtainButton(
                     key: const ValueKey('data-dir-change'),
-                    icon: Icons.folder_open_rounded,
+                    icon: XtvIcons.folderOpen,
                     label: changeDirectory,
                     variant: CurtainButtonVariant.secondary,
                     onPressed: _busy ? null : _changeDataDirectory,

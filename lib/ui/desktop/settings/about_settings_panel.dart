@@ -190,7 +190,7 @@ class _AboutPanelState extends State<AboutPanel> {
                     child: IconButton(
                       key: const ValueKey('settings-about-back'),
                       tooltip: '返回设置',
-                      icon: const Icon(Icons.arrow_back_rounded),
+                      icon: const Icon(XtvIcons.arrowLeft),
                       onPressed: onBack,
                     ),
                   ),
@@ -315,7 +315,7 @@ class _AboutPanelState extends State<AboutPanel> {
             AboutLine(
               key: const ValueKey('about-source-code'),
               label: 'GitHub 仓库',
-              leadingIcon: Icons.code_rounded,
+              leadingIcon: XtvIcons.codeXml,
               onTap: () => unawaited(_open(AboutPanel.sourceCodeUrl)),
               trailing: Text(
                 'saber1008611/xtv',

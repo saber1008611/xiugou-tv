@@ -206,7 +206,9 @@ class PlaybackMessageOwner {
   bool accept(String candidate, int nextGeneration, int nextSequence) {
     if (nextGeneration < generation ||
         (nextGeneration == generation && session != null && session != candidate) ||
-        (nextGeneration == generation && nextSequence <= sequence)) return false;
+        (nextGeneration == generation && nextSequence <= sequence)) {
+      return false;
+    }
     session = candidate;
     generation = nextGeneration;
     sequence = nextSequence;

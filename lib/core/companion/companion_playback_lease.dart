@@ -15,8 +15,8 @@ import 'companion_process_manager.dart';
 class CompanionPlaybackLease {
   CompanionPlaybackLease({
     required Stream<PlaybackStatus> statusStream,
-    required CompanionProcessManager manager,
-  }) : _manager = manager {
+    required this._manager,
+  }) {
     _subscription = statusStream.listen(_onStatus);
   }
 

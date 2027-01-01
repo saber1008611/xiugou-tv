@@ -10,9 +10,8 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/app_theme_style.dart';
 import '../../theme/app_tokens.dart';
-import '../../theme/liquid_glass.dart';
-import '../components/curtain_panels.dart';
-import 'settings_search.dart';
+import '../../theme/xtv_icons.dart';
+import 'settings_group.dart';
 
 /// A draft belongs to this editor, never to the application-wide ThemeData.
 class CustomThemeSettingsCard extends StatefulWidget {
@@ -31,10 +30,8 @@ class _CustomThemeSettingsCardState extends State<CustomThemeSettingsCard> {
   CustomThemeStyle? _preview;
 
   SettingsRepository get _repo => widget.settingsRepository;
-  CustomThemeStyle get _current => exportThemeStyle(
-    _repo.activeThemePreferences,
-    profile: _repo.activeAppearanceProfile,
-  );
+  CustomThemeStyle get _current =>
+      exportThemeStyle(_repo.activeThemePreferences);
 
   @override
   void dispose() {
@@ -130,201 +127,200 @@ class _CustomThemeSettingsCardState extends State<CustomThemeSettingsCard> {
       final preferences = snapshot.data ?? _repo.appearancePreferences;
       final selected = _repo.activeThemePreferences.themeSelection;
       final enabled = !_busy && !_repo.appearanceReadFailed;
-      final glass = context.isGlass;
-      final actions = [
-        OutlinedButton(
-          key: const ValueKey('theme-edit-current'),
-          onPressed: enabled ? _open : null,
-          child: const Text('编辑当前样式'),
-        ),
-        OutlinedButton(
-          key: const ValueKey('theme-copy'),
-          onPressed: _busy ? null : _copy,
-          child: const Text('复制样式代码'),
-        ),
-        TextButton(
-          key: const ValueKey('theme-reset'),
-          onPressed: enabled
-              ? () => _apply(AppThemeSelection.defaultTheme, null, reset: true)
-              : null,
-          child: const Text('恢复默认'),
-        ),
-      ];
-      return Padding(
-        padding: EdgeInsets.only(bottom: glass ? 15 : 24),
-        child: SettingsSearchTarget(
-          title: '主题样式',
-          description: '编辑当前样式、复制样式代码、保存并应用、恢复默认',
-          labels: const ['默认', '自定义', 'JSON', '颜色', '浅色', '深色'],
-          child: CurtainSettingsCard(
-            title: '主题样式',
-            description: '自定义颜色保存后即时生效，预览仅在下方显示。'
-                '如需玻璃材质，请在上方「界面样式」中选择 Liquid Glass 并重启应用。',
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  for (final selection in AppThemeSelection.values)
-                    ChoiceChip(
-                      key: ValueKey('theme-style-${selection.name}'),
-                      shape: glass ? const StadiumBorder() : null,
-                      showCheckmark: glass ? false : null,
-                      selectedColor: glass ? context.palette.wash : null,
-                      side: glass ? BorderSide(color: context.palette.line) : null,
-                      labelStyle: glass
-                          ? Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: selected == selection
-                                  ? context.palette.ink
-                                  : context.palette.t2,
-                            )
-                          : null,
-                      label: Text(selection.label),
-                      selected: selected == selection,
-                      onSelected: enabled ? (_) => _select(selection) : null,
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          SettingsRow(
+            icon: XtvIcons.paintbrush,
+            title: '自定义配色',
+            searchLabels: const [
+              '主题样式',
+              'JSON',
+              '编辑当前样式',
+              '复制样式代码',
+              '恢复默认',
+              '颜色',
+            ],
+            controlWidth:
+                preferences.customTheme != null ||
+                    preferences.themeWarning != null
+                ? 224
+                : 176,
+            description: _editing ? '预览后保存即可应用' : '',
+            trailing: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                IconButton(
+                  key: const ValueKey('theme-edit-current'),
+                  tooltip: '编辑当前样式',
+                  onPressed: enabled ? _open : null,
+                  icon: const Icon(XtvIcons.pencil, size: 17),
+                ),
+                IconButton(
+                  key: const ValueKey('theme-copy'),
+                  tooltip: '复制样式代码',
+                  onPressed: _busy ? null : _copy,
+                  icon: const Icon(XtvIcons.copy, size: 17),
+                ),
+                if (preferences.customTheme != null ||
+                    preferences.themeWarning != null)
+                  IconButton(
+                    key: const ValueKey('theme-reset'),
+                    tooltip: '恢复默认配色',
+                    onPressed: enabled
+                        ? () => _apply(
+                            AppThemeSelection.defaultTheme,
+                            null,
+                            reset: true,
+                          )
+                        : null,
+                    icon: const Icon(XtvIcons.rotateCcw, size: 17),
+                  ),
+                Switch.adaptive(
+                  key: const ValueKey('theme-style-custom'),
+                  value: selected == AppThemeSelection.custom,
+                  onChanged: enabled
+                      ? (on) => _select(
+                          on
+                              ? AppThemeSelection.custom
+                              : AppThemeSelection.defaultTheme,
+                        )
+                      : null,
+                ),
+              ],
+            ),
+          ),
+          if (preferences.themeWarning != null)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  preferences.themeWarning!,
+                  style: TextStyle(color: context.palette.warning),
+                ),
+                if (preferences.damagedThemeFields != null)
+                  TextButton(
+                    onPressed: enabled ? () => _open(recover: true) : null,
+                    child: const Text('编辑保留的损坏代码'),
+                  ),
+              ],
+            ),
+          if (_editing)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final editor = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      key: const ValueKey('theme-code'),
+                      controller: _code,
+                      enabled: !_busy,
+                      minLines: 12,
+                      maxLines: 20,
+                      keyboardType: TextInputType.multiline,
+                      style: const TextStyle(
+                        fontFamily: AppType.family,
+                        fontFamilyFallback: AppType.fallback,
+                        fontSize: 12,
+                        height: 1.5,
+                      ),
+                      inputFormatters: [
+                        LengthLimitingTextInputFormatter(
+                          CustomThemeStyle.maxCodeLength,
+                        ),
+                      ],
+                      decoration: const InputDecoration(
+                        labelText: '样式 JSON',
+                        helperText: '版本 1 · #AARRGGBB / #RRGGBB · 最多 32768 字符',
+                        helperMaxLines: 2,
+                      ),
+                      onChanged: (_) => setState(() {
+                        _preview = null;
+                        _message = null;
+                      }),
                     ),
-                  if (glass) ...actions,
-                ],
-              ),
-              if (preferences.themeWarning != null)
-                Column(
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton(
+                          key: const ValueKey('theme-save'),
+                          onPressed: !enabled
+                              ? null
+                              : () {
+                                  final style = _validate();
+                                  if (style != null) {
+                                    _apply(AppThemeSelection.custom, style);
+                                  }
+                                },
+                          child: Text(_busy ? '正在保存…' : '保存并应用'),
+                        ),
+                        OutlinedButton(
+                          key: const ValueKey('theme-preview'),
+                          onPressed: enabled ? _validate : null,
+                          child: const Text('预览样式'),
+                        ),
+                        TextButton(
+                          key: const ValueKey('theme-cancel'),
+                          onPressed: _busy
+                              ? null
+                              : () => setState(() {
+                                  _editing = false;
+                                  _preview = null;
+                                  _error = null;
+                                  _message = null;
+                                }),
+                          child: const Text('取消编辑'),
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+                final preview = _ThemePreview(style: _preview);
+                if (constraints.maxWidth < 760) {
+                  return Column(
+                    key: const ValueKey('theme-editor-narrow'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [editor, const SizedBox(height: 16), preview],
+                  );
+                }
+                return Row(
+                  key: const ValueKey('theme-editor-wide'),
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      preferences.themeWarning!,
-                      style: TextStyle(color: context.palette.warning),
-                    ),
-                    if (preferences.damagedThemeFields != null)
-                      TextButton(
-                        onPressed: enabled ? () => _open(recover: true) : null,
-                        child: const Text('编辑保留的损坏代码'),
-                      ),
+                    Expanded(flex: 3, child: editor),
+                    const SizedBox(width: 16),
+                    Expanded(flex: 2, child: preview),
                   ],
-                ),
-              if (!glass)
-                Wrap(spacing: 8, runSpacing: 8, children: actions),
-              if (_editing)
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final editor = Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        TextField(
-                          key: const ValueKey('theme-code'),
-                          controller: _code,
-                          enabled: !_busy,
-                          minLines: 12,
-                          maxLines: 20,
-                          keyboardType: TextInputType.multiline,
-                          style: const TextStyle(
-                            fontFamily: AppType.family,
-                            fontFamilyFallback: AppType.fallback,
-                            fontSize: 12,
-                            height: 1.5,
-                          ),
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(
-                              CustomThemeStyle.maxCodeLength,
-                            ),
-                          ],
-                          decoration: const InputDecoration(
-                            labelText: '样式 JSON',
-                            helperText:
-                                '版本 1 · #AARRGGBB / #RRGGBB · 最多 32768 字符',
-                            helperMaxLines: 2,
-                          ),
-                          onChanged: (_) => setState(() {
-                            _preview = null;
-                            _message = null;
-                          }),
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            FilledButton(
-                              key: const ValueKey('theme-save'),
-                              onPressed: !enabled
-                                  ? null
-                                  : () {
-                                      final style = _validate();
-                                      if (style != null) {
-                                        _apply(AppThemeSelection.custom, style);
-                                      }
-                                    },
-                              child: Text(_busy ? '正在保存…' : '保存并应用'),
-                            ),
-                            OutlinedButton(
-                              key: const ValueKey('theme-preview'),
-                              onPressed: enabled ? _validate : null,
-                              child: const Text('预览样式'),
-                            ),
-                            TextButton(
-                              key: const ValueKey('theme-cancel'),
-                              onPressed: _busy
-                                  ? null
-                                  : () => setState(() {
-                                      _editing = false;
-                                      _preview = null;
-                                      _error = null;
-                                      _message = null;
-                                    }),
-                              child: const Text('取消编辑'),
-                            ),
-                          ],
-                        ),
-                      ],
-                    );
-                    final preview = _ThemePreview(
-                      style: _preview,
-                      profile: _repo.activeAppearanceProfile,
-                    );
-                    if (constraints.maxWidth < 760) {
-                      return Column(
-                        key: const ValueKey('theme-editor-narrow'),
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [editor, const SizedBox(height: 16), preview],
-                      );
-                    }
-                    return Row(
-                      key: const ValueKey('theme-editor-wide'),
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(flex: 3, child: editor),
-                        const SizedBox(width: 16),
-                        Expanded(flex: 2, child: preview),
-                      ],
-                    );
-                  },
-                ),
-              if (_error != null)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    _error!,
-                    key: const ValueKey('theme-error'),
-                    style: TextStyle(color: context.palette.danger),
-                  ),
-                ),
-              if (_message != null)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(_message!, key: const ValueKey('theme-message')),
-                ),
-            ],
-          ),
-        ),
+                );
+              },
+            ),
+          if (_error != null)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                _error!,
+                key: const ValueKey('theme-error'),
+                style: TextStyle(color: context.palette.danger),
+              ),
+            ),
+          if (_message != null)
+            Semantics(
+              liveRegion: true,
+              child: Text(_message!, key: const ValueKey('theme-message')),
+            ),
+        ],
       );
     },
   );
 }
 
 class _ThemePreview extends StatelessWidget {
-  const _ThemePreview({required this.style, required this.profile});
+  const _ThemePreview({required this.style});
   final CustomThemeStyle? style;
-  final AppearanceProfile profile;
 
   @override
   Widget build(BuildContext context) {
@@ -345,8 +341,9 @@ class _ThemePreview extends StatelessWidget {
             child: Theme(
               data: buildAppTheme(
                 brightness: brightness,
-                palette: AppPalette.forProfile(profile, brightness),
-                profile: profile,
+                palette: brightness == Brightness.light
+                    ? AppPalette.light
+                    : AppPalette.dark,
                 style: draft,
               ),
               child: Builder(

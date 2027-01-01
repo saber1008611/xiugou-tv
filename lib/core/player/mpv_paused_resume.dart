@@ -12,7 +12,9 @@ extension _MpvPausedResume on MpvPlayerEngine {
   bool _canMonitorPausedVod(MediaPlaySpec? spec) {
     if (spec == null || spec.isLive || !_acceptMediaEvents ||
         _awaitingOpenPosition || _hasPendingSeek ||
-        _duration <= Duration.zero || _position >= _duration) return false;
+        _duration <= Duration.zero || _position >= _duration) {
+      return false;
+    }
     final uri = Uri.tryParse(spec.url);
     return uri != null && (uri.isScheme('http') || uri.isScheme('https'));
   }
@@ -34,7 +36,9 @@ extension _MpvPausedResume on MpvPlayerEngine {
 
   bool _deferPausedTransportError(MediaPlaySpec spec, String error) {
     if (!_pauseIntent || !_pausedResume.wasPausedLongEnough ||
-        !_canMonitorPausedVod(spec) || !_isPausedTransportError(error)) return false;
+        !_canMonitorPausedVod(spec) || !_isPausedTransportError(error)) {
+      return false;
+    }
     // A cache filled during pause can outlive its original HTTP connection.
     if (!isExpiredPlaybackUrl(_pausedTransportError ?? '')) {
       _pausedTransportError = error;
@@ -47,7 +51,9 @@ extension _MpvPausedResume on MpvPlayerEngine {
     final spec = _currentSpec;
     if (!_canMonitorPausedVod(spec) ||
         _duration - _position <= const Duration(seconds: 3) ||
-        (!_pauseIntent && !_pausedResume.isArmed)) return false;
+        (!_pauseIntent && !_pausedResume.isArmed)) {
+      return false;
+    }
     _resumeEarlyEof = true;
     if (_pauseIntent) _updateStatus(PlaybackStatus.paused);
     return true;
@@ -72,7 +78,9 @@ extension _MpvPausedResume on MpvPlayerEngine {
 
   Future<void> _recoverPausedResume(MediaPlaySpec spec) async {
     if (_pauseIntent || !_canMonitorPausedVod(spec) ||
-        !identical(_currentSpec, spec) || _resumeOpen != null) return;
+        !identical(_currentSpec, spec) || _resumeOpen != null) {
+      return;
+    }
     _pausedResume.cancel();
     final recovery = _resumeOpen = _PausedResumeOpen(spec, _position, _duration);
     final reported = _pausedTransportError;

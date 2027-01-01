@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -201,7 +202,7 @@ class _ClassicCatalogCardState extends State<_ClassicCatalogCard> {
     final fallback = ColoredBox(
       color: p.raised,
       child: Center(
-        child: Icon(Icons.movie_creation_outlined, size: 40, color: p.textDim),
+        child: Icon(XtvIcons.film, size: 40, color: p.textDim),
       ),
     );
     const scoreInk = Color(0xFFFFC107);
@@ -355,7 +356,7 @@ class _ClassicCatalogCardState extends State<_ClassicCatalogCard> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   const Icon(
-                                    Icons.star_rounded,
+                                    XtvIcons.star,
                                     size: 13,
                                     color: scoreInk,
                                   ),

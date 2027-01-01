@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'player_focus_guard.dart';
@@ -355,7 +356,7 @@ class _EpisodeDrawerLayerState extends State<EpisodeDrawerLayer> {
           height: 36,
           child: Row(
             children: [
-              Icon(Icons.content_copy_rounded, size: 15),
+              Icon(XtvIcons.copy, size: 15),
               SizedBox(width: AppSpacing.sm),
               Text(_copyMenuLabel),
             ],
@@ -615,8 +616,8 @@ class _EpisodeDrawerLayerState extends State<EpisodeDrawerLayer> {
                       ),
                       icon: Icon(
                         widget.descending
-                            ? Icons.arrow_downward_rounded
-                            : Icons.arrow_upward_rounded,
+                            ? XtvIcons.arrowDown
+                            : XtvIcons.arrowUp,
                         size: 14,
                       ),
                       label: Text(widget.descending ? '倒序' : '正序'),
@@ -703,7 +704,7 @@ class _EpisodeDrawerLayerState extends State<EpisodeDrawerLayer> {
                     children: [
                       if (selected && _compactTiles) ...[
                         Icon(
-                          Icons.equalizer_rounded,
+                          XtvIcons.audioLines,
                           size: 12,
                           color: palette.ink,
                         ),
@@ -764,7 +765,7 @@ class _EpisodeDrawerLayerState extends State<EpisodeDrawerLayer> {
             ),
             child: Center(
               child: Icon(
-                Icons.playlist_play_rounded,
+                XtvIcons.listVideo,
                 size: 17,
                 color: palette.accentInk,
               ),
@@ -801,7 +802,7 @@ class _EpisodeDrawerLayerState extends State<EpisodeDrawerLayer> {
             radius: AppRadii.pill,
             child: IconButton(
               icon: Icon(
-                Icons.close_rounded,
+                XtvIcons.x,
                 size: 18,
                 color: palette.playerText.withValues(alpha: 0.78),
               ),
@@ -893,7 +894,7 @@ class _EpisodeDrawerLayerState extends State<EpisodeDrawerLayer> {
                       children: [
                         if (line.current) ...[
                           Icon(
-                            Icons.play_arrow_rounded,
+                            XtvIcons.play,
                             size: 13,
                             color: foreground,
                           ),
@@ -1003,7 +1004,7 @@ class _EpisodeDrawerLayerState extends State<EpisodeDrawerLayer> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (line.current)
-                  const Icon(Icons.play_arrow_rounded, size: 13),
+                  const Icon(XtvIcons.play, size: 13),
                 Flexible(
                   child: Text(
                     line.name,
@@ -1137,7 +1138,7 @@ class _EpisodeDrawerLayerState extends State<EpisodeDrawerLayer> {
                     ),
                     if (isCurrent)
                       Icon(
-                        Icons.play_arrow_rounded,
+                        XtvIcons.play,
                         size: 15,
                         color: palette.accentInk,
                       ),

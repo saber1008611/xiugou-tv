@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/update/update_controller.dart';
@@ -242,7 +243,7 @@ class _MirrorSettingsDialogState extends State<MirrorSettingsDialog> {
             maxLength: 2048,
             decoration: InputDecoration(
               labelText: '远程镜像配置地址',
-              prefixIcon: const Icon(Icons.link_rounded, size: 16),
+              prefixIcon: const Icon(XtvIcons.link, size: 16),
               prefixIconConstraints: const BoxConstraints(minWidth: 36),
               hintText: 'https://…/v1/mirrors',
               helperText: '留空使用默认列表；配置更新后自动生效',
@@ -329,7 +330,7 @@ class AboutLine extends StatelessWidget {
       trailing:
           trailing ??
           (clickable
-              ? Icon(Icons.chevron_right_rounded, size: 18, color: palette.t2)
+              ? Icon(XtvIcons.chevronRight, size: 18, color: palette.t2)
               : null),
     );
     if (leadingIcon case final icon?) {

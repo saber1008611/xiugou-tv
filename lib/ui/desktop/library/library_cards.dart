@@ -72,7 +72,7 @@ Widget _historyCard(
         ? (record.isFinished ? 1 : record.progress)
         : null,
     aspect: 16 / 9,
-    actionIcon: search ? Icons.search_rounded : Icons.play_arrow_rounded,
+    actionIcon: search ? XtvIcons.search : XtvIcons.play,
     actionLabel: record.isEmby
         ? '查看 Emby 详情：${record.vodName}'
         : search
@@ -82,7 +82,7 @@ Widget _historyCard(
     removeLabel: record.isEmby
         ? '删除记录：${record.vodName}'
         : '移除历史：${record.vodName}',
-    removeIcon: Icons.close_rounded,
+    removeIcon: XtvIcons.x,
     onRemove: onRemove,
   );
 }
@@ -331,7 +331,7 @@ class _MediaCardState extends State<_MediaCard> {
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 const Icon(
-                                                  Icons.star_rounded,
+                                                  XtvIcons.star,
                                                   size: 12,
                                                   color: AppOverlay.star,
                                                 ),
@@ -414,7 +414,7 @@ class _MediaCardState extends State<_MediaCard> {
                           Row(
                             children: [
                               if (site != null) ...[
-                                Icon(Icons.dns_outlined, size: 12, color: p.t3),
+                                Icon(XtvIcons.server, size: 12, color: p.t3),
                                 const SizedBox(width: AppSpacing.xs),
                                 Flexible(child: caption(site, small)),
                               ],
@@ -556,7 +556,7 @@ class _IconAction extends StatelessWidget {
             if (overImage) WidgetState.hovered: p.onDanger,
             WidgetState.any: overImage
                 ? AppOverlay.foreground
-                : (glass && icon == Icons.star_rounded ? p.warning : p.t2),
+                : (glass && icon == XtvIcons.star ? p.warning : p.t2),
           }),
           backgroundColor: WidgetStateProperty.fromMap({
             WidgetState.hovered: overImage ? p.dangerFill : p.s3,

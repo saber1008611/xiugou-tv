@@ -1,8 +1,8 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'dart:async';
 import 'dart:io';
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show
@@ -38,7 +38,6 @@ import '../../../core/settings/models/appearance_preferences.dart';
 import '../../../core/platform/android_system_bridge.dart';
 import '../../theme/app_icon_assets.dart';
 import '../../theme/app_palette.dart';
-import '../../theme/ios_glass.dart';
 import '../../theme/liquid_glass.dart';
 import '../widgets/app_message.dart';
 import '../widgets/desktop_window_frame.dart';
@@ -82,7 +81,6 @@ import '../window/desktop_controls_controller.dart';
 import '../window/desktop_integration.dart';
 import '../components/curtain_button.dart';
 import '../components/curtain_panels.dart';
-import '../components/curtain_selection.dart';
 import 'settings_controls.dart';
 import 'settings_dialog.dart';
 import 'settings_glass.dart';
@@ -180,7 +178,6 @@ class SettingsPage extends StatefulWidget {
 
   /// 关于页「重置所有设置」（宿主注入：重置偏好后重启应用）；缺省不显示该行。
   final Future<void> Function()? onResetAll;
-  final Future<void> Function()? onRestart;
   final MdblistApiKeyAccount? mdblistApiKeyAccount;
   final Future<bool> Function()? checkMdblistAuthorization;
   final Future<void> Function()? onMdblistAuthorize;
@@ -225,7 +222,6 @@ class SettingsPage extends StatefulWidget {
     this.pickWallpaperPath,
     this.updateSection,
     this.onResetAll,
-    this.onRestart,
     this.mdblistApiKeyAccount,
     this.checkMdblistAuthorization,
     this.onMdblistAuthorize,
@@ -269,6 +265,7 @@ class _SettingsPageState extends State<SettingsPage> {
       : widget.initialSection;
 
   SettingsSection _availableSection(SettingsSection section) =>
+      (section == SettingsSection.shortcuts && !Platform.isWindows) ||
       (section == SettingsSection.liveSources && widget.liveRepository == null) ||
           (section == SettingsSection.emby && widget.embyPanel == null) ||
           (section == SettingsSection.cloudAccounts &&
@@ -279,6 +276,7 @@ class _SettingsPageState extends State<SettingsPage> {
   List<SettingsSection> get _sections => [
     for (final section in SettingsSection.values)
       if (section != SettingsSection.about &&
+          (section != SettingsSection.shortcuts || Platform.isWindows) &&
           (section != SettingsSection.emby || widget.embyPanel != null) &&
           (section != SettingsSection.cloudAccounts ||
               widget.cloudDriveRepository != null) &&
@@ -518,7 +516,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   _compactDetailOpen = false;
                                 });
                               },
-                              icon: const Icon(CupertinoIcons.back, size: 18),
+                              icon: const Icon(XtvIcons.chevronLeft, size: 18),
                               label: const Text('设置'),
                               style: TextButton.styleFrom(
                                 foregroundColor: context.palette.ink,
@@ -712,7 +710,6 @@ class _SettingsPageState extends State<SettingsPage> {
               widget.wallpaperStore ??
               WallpaperStore(probeSize: probeWallpaperImageSize),
           pickWallpaperPath: widget.pickWallpaperPath,
-          onRestart: widget.onRestart,
           mdblistApiKeyAccount: widget.mdblistApiKeyAccount,
           activeSection: _active,
           checkMdblistAuthorization: widget.checkMdblistAuthorization,
@@ -821,7 +818,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ? const EdgeInsets.symmetric(horizontal: 6, vertical: 6)
           : null,
       isDense: true,
-      prefixIcon: const Icon(Icons.search_rounded, size: 18),
+      prefixIcon: const Icon(XtvIcons.search, size: 18),
       prefixIconConstraints: BoxConstraints(
         minWidth: context.isGlass ? 38 : 34,
         minHeight: context.isGlass ? (compact ? 34 : 39) : 48,
@@ -833,7 +830,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ? null
           : IconButton(
               tooltip: '清除搜索',
-              icon: const Icon(Icons.close_rounded, size: 18),
+              icon: const Icon(XtvIcons.x, size: 18),
               padding: context.isGlass ? EdgeInsets.zero : null,
               onPressed: () {
                 _searchController.clear();
@@ -933,15 +930,15 @@ class _SettingsPageState extends State<SettingsPage> {
   };
 
   Map<SettingsSection, IconData> get _sectionIcons => const {
-    SettingsSection.configSources: CupertinoIcons.square_stack_3d_up_fill,
-    SettingsSection.liveSources: CupertinoIcons.tv_fill,
-    SettingsSection.emby: CupertinoIcons.film_fill,
-    SettingsSection.cloudAccounts: CupertinoIcons.cloud_fill,
-    SettingsSection.general: CupertinoIcons.slider_horizontal_3,
-    SettingsSection.appearance: CupertinoIcons.paintbrush_fill,
-    SettingsSection.player: CupertinoIcons.play_circle_fill,
-    SettingsSection.shortcuts: CupertinoIcons.keyboard,
-    SettingsSection.about: CupertinoIcons.info_circle_fill,
+    SettingsSection.configSources: XtvIcons.layers,
+    SettingsSection.liveSources: XtvIcons.tv,
+    SettingsSection.emby: XtvIcons.film,
+    SettingsSection.cloudAccounts: XtvIcons.cloud,
+    SettingsSection.general: XtvIcons.slidersHorizontal,
+    SettingsSection.appearance: XtvIcons.paintbrush,
+    SettingsSection.player: XtvIcons.circlePlay,
+    SettingsSection.shortcuts: XtvIcons.keyboard,
+    SettingsSection.about: XtvIcons.info,
   };
 
   Widget _buildCompactIosMenu(List<SettingsSection> sections) {
@@ -1030,7 +1027,7 @@ class _SettingsPageState extends State<SettingsPage> {
       color: context.palette.focus,
       child: TextButton.icon(
         onPressed: widget.onClose,
-        icon: const Icon(Icons.arrow_back_rounded, size: 18),
+        icon: const Icon(XtvIcons.arrowLeft, size: 18),
         label: const Text('返回'),
       ),
     );
@@ -1067,7 +1064,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     focusNode: _aboutEntry,
                     onPressed: () =>
                         _selectCompactSection(SettingsSection.about),
-                    icon: Icons.info_outline_rounded,
+                    icon: XtvIcons.info,
                     label: '关于',
                     variant: CurtainButtonVariant.text,
                   ),
@@ -1335,7 +1332,7 @@ class _IosMenuListTile extends StatelessWidget {
                   ),
                 ),
               ),
-              Icon(CupertinoIcons.chevron_right, size: 15, color: p.t3),
+              Icon(XtvIcons.chevronRight, size: 15, color: p.t3),
             ],
           ),
         ),

@@ -49,10 +49,9 @@ class WallpaperStore {
 
   WallpaperStore({
     Future<Directory> Function()? directory,
-    WallpaperSizeProbe? probeSize,
+    this._probeSize,
   })  : _dataDirectory =
-            directory ?? WindowsConfigStorage().getStorageDirectory,
-        _probeSize = probeSize;
+            directory ?? WindowsConfigStorage().getStorageDirectory;
 
   Future<Directory> _wallpaperDirectory() async =>
       Directory(p.join((await _dataDirectory()).path, directoryName));

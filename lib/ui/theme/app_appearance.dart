@@ -1,38 +1,23 @@
 import 'package:flutter/material.dart';
 
-import '../../core/settings/models/appearance_preferences.dart';
-
-/// 本次运行的布局与材质策略；由启动时冻结的 profile 构建主题。
-@immutable
+/// Only the playback overlay uses a separate surface treatment.
 class AppAppearance extends ThemeExtension<AppAppearance> {
-  const AppAppearance(this.profile);
-
-  final AppearanceProfile profile;
-  bool get isClassic => profile == AppearanceProfile.classic;
-  bool get isLiquidGlass => profile == AppearanceProfile.liquidGlass;
-  bool get usesCurtain => !isClassic;
-  bool get usesCinematicDetails => !isClassic;
+  const AppAppearance({this.playerOverlay = false});
+  final bool playerOverlay;
+  bool get isClassic => false;
 
   static AppAppearance of(BuildContext context) =>
-      Theme.of(context).extension<AppAppearance>() ??
-      const AppAppearance(AppearanceProfile.popular);
+      Theme.of(context).extension<AppAppearance>() ?? const AppAppearance();
 
   @override
-  AppAppearance copyWith({AppearanceProfile? profile}) =>
-      AppAppearance(profile ?? this.profile);
+  AppAppearance copyWith({bool? playerOverlay}) =>
+      AppAppearance(playerOverlay: playerOverlay ?? this.playerOverlay);
 
   @override
   AppAppearance lerp(covariant AppAppearance? other, double t) =>
       other == null || t < .5 ? this : other;
-  @override
-  bool operator ==(Object other) =>
-      other is AppAppearance && profile == other.profile;
-
-  @override
-  int get hashCode => profile.hashCode;
 }
 
-/// v1.2.0 的几何与字级；不改动流行版使用的全局令牌。
 abstract final class ClassicTokens {
   static const double xsRadius = 4;
   static const double smallRadius = 8;

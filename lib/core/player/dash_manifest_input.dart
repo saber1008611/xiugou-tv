@@ -55,53 +55,61 @@ class DashManifestInput {
             'range',
             'content-length',
             'connection',
-          ].contains(key))
+          ].contains(key)) {
             continue;
+          }
           if (sameOrigin ||
               const [
                 'referer',
                 'user-agent',
                 'accept',
                 'accept-language',
-              ].contains(key))
+              ].contains(key)) {
             request.headers.set(h.key, h.value);
+          }
         }
-        if (start != null)
+        if (start != null) {
           request.headers.set(HttpHeaders.rangeHeader, 'bytes=$start-$end');
+        }
         final response = await request.close().timeout(
           const Duration(seconds: 8),
         );
         if (response.isRedirect) {
           final location = response.headers.value(HttpHeaders.locationHeader);
-          if (location == null)
+          if (location == null) {
             throw const FormatException('DASH redirect has no location');
+          }
           final next = current.resolve(location);
           if (!const ['http', 'https'].contains(next.scheme) ||
-              next.userInfo.isNotEmpty)
+              next.userInfo.isNotEmpty) {
             throw const FormatException('Unsupported DASH redirect');
+          }
           current = next;
           await response.drain<void>().timeout(const Duration(seconds: 8));
           continue;
         }
         if (start == null
             ? response.statusCode != 200
-            : response.statusCode != 206)
+            : response.statusCode != 206) {
           throw const FormatException('DASH request failed');
+        }
         if (start != null) {
           final match = RegExp(r'^bytes (\d+)-(\d+)/(?:\d+|\*)$').firstMatch(
             response.headers.value(HttpHeaders.contentRangeHeader) ?? '',
           );
           if (match == null ||
               int.parse(match[1]!) != start ||
-              int.parse(match[2]!) != end)
+              int.parse(match[2]!) != end) {
             throw const FormatException('DASH range mismatch');
+          }
         }
         final bytes = BytesBuilder(copy: false);
         await for (final chunk in response.timeout(
           const Duration(seconds: 8),
         )) {
-          if (bytes.length + chunk.length > limit)
+          if (bytes.length + chunk.length > limit) {
             throw const FormatException('DASH response exceeds limit');
+          }
           bytes.add(chunk);
         }
         return (bytes.takeBytes(), current);

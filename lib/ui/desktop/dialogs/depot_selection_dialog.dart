@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 import '../../../core/config/config_repository.dart';
 import '../../theme/app_palette.dart';
@@ -37,7 +38,7 @@ class DepotSelectionDialog extends StatelessWidget {
                     color: palette.raised,
                     borderRadius: BorderRadius.circular(AppRadii.md),
                   ),
-                  child: Icon(Icons.account_tree_rounded,
+                  child: Icon(XtvIcons.workflow,
                       color: palette.accentInk, size: 20),
                 ),
                 const SizedBox(width: 12),
@@ -62,7 +63,7 @@ class DepotSelectionDialog extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  icon: Icon(Icons.close_rounded,
+                  icon: Icon(XtvIcons.x,
                       color: palette.textSub, size: 22),
                   onPressed: () => Navigator.of(context).pop(),
                   tooltip: '取消',
@@ -136,7 +137,7 @@ class _DepotEntryTileState extends State<_DepotEntryTile> {
           child: Row(
             children: [
               Icon(
-                Icons.folder_rounded,
+                XtvIcons.folder,
                 size: 18,
                 color: _hovered ? palette.accentInk : palette.textSub,
               ),
@@ -165,7 +166,7 @@ class _DepotEntryTileState extends State<_DepotEntryTile> {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded,
+              Icon(XtvIcons.chevronRight,
                   size: 18, color: palette.textDim),
             ],
           ),

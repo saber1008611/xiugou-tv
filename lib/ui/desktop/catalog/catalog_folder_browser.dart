@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -185,7 +186,7 @@ class CatalogFolderBrowserState extends State<CatalogFolderBrowser> {
               IconButton(
                   tooltip: '返回上一级',
                   onPressed: _back,
-                  icon: const Icon(Icons.arrow_back_rounded)),
+                  icon: const Icon(XtvIcons.arrowLeft)),
               Expanded(
                   child: Tooltip(
                 message: _pages.map((entry) => entry.folder.name).join(' / '),
@@ -201,7 +202,7 @@ class CatalogFolderBrowserState extends State<CatalogFolderBrowser> {
               IconButton(
                   tooltip: '刷新目录',
                   onPressed: page.loading ? null : () => _load(refresh: true),
-                  icon: const Icon(Icons.refresh_rounded)),
+                  icon: const Icon(XtvIcons.refreshCw)),
             ]),
             const SizedBox(height: 8),
             Expanded(

@@ -8,6 +8,11 @@
 - Java 组件以 `companion/deps.manifest.json` 为准：原核对的 43 个 JAR 加上 PG 分享数据库使用的 SQLite JDBC。v1.2.0 的 MDK／FFmpeg 分发边界见 §2.1。
 - 上游许可原文以各项目仓库为准；本文件只做转载与指向。
 
+## 界面字体和图标
+
+- MiSans Regular 与 Demibold 用于界面正文和强调文字，版权归小米所有，沿用 [MiSans 字体许可](https://hyperos.mi.com/font/)。
+- XTV-Lucide 由 Lucide 图标加粗轮廓生成，署名和许可见 [Lucide-LICENSE.txt](licenses/Lucide-LICENSE.txt)。
+
 ## 1. 构建与分发使用的 Java 二进制（`companion/`，44 个 JAR）
 
 ### 1.1 `companion/lib-unidbg/`（15 个 · unidbg 运行时）

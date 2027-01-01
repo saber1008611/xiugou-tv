@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_palette.dart';
@@ -50,37 +51,39 @@ class GlassSettingsGroup extends StatelessWidget {
   final bool source;
 
   static const _icons = {
-    '启动': Icons.power_settings_new_rounded,
-    '桌面控制': Icons.desktop_windows_outlined,
-    '搜索与筛选': Icons.search_rounded,
-    '播放历史': Icons.history_rounded,
-    '站点服务': Icons.dns_outlined,
-    '网络': Icons.language_rounded,
-    '存储与缓存': Icons.storage_rounded,
-    '影片详情': Icons.movie_outlined,
-    'MDBList 多平台评分': Icons.star_outline_rounded,
-    '界面样式': Icons.dashboard_outlined,
-    '主题': Icons.brightness_6_outlined,
-    '主题样式': Icons.palette_outlined,
-    '壁纸': Icons.wallpaper_rounded,
-    '首页': Icons.home_outlined,
-    '多仓全量导入': Icons.library_add_outlined,
-    '当前配置': Icons.folder_open_outlined,
-    '当前直播源': Icons.live_tv_rounded,
-    '直播脚本服务': Icons.code_rounded,
-    '解码': Icons.memory_rounded,
-    '音频': Icons.volume_up_outlined,
-    '屏显': Icons.subtitles_outlined,
-    '播放页': Icons.play_circle_outline_rounded,
-    '弹幕': Icons.chat_bubble_outline_rounded,
-    '画面': Icons.tune_rounded,
-    'HLS 广告': Icons.block_outlined,
-    '片头片尾': Icons.skip_next_outlined,
-    '全局快捷键': Icons.keyboard_outlined,
-    '播放操作': Icons.keyboard_outlined,
-    '版本与更新': Icons.update_rounded,
-    '支持与维护': Icons.help_outline_rounded,
-    '重置': Icons.restore_rounded,
+    '启动': XtvIcons.power,
+    '桌面控制': XtvIcons.monitor,
+    '搜索与筛选': XtvIcons.search,
+    '播放历史': XtvIcons.history,
+    '站点服务': XtvIcons.server,
+    '网络': XtvIcons.globe,
+    '存储与缓存': XtvIcons.hardDrive,
+    '影片详情': XtvIcons.clapperboard,
+    'MDBList 多平台评分': XtvIcons.star,
+    '界面样式': XtvIcons.layoutDashboard,
+    '主题': XtvIcons.sunMedium,
+    '主题样式': XtvIcons.palette,
+    '壁纸': XtvIcons.wallpaper,
+    '首页': XtvIcons.house,
+    '多仓全量导入': XtvIcons.listPlus,
+    '当前配置': XtvIcons.folderOpen,
+    '当前直播源': XtvIcons.tvMinimalPlay,
+    '直播脚本服务': XtvIcons.codeXml,
+    '解码': XtvIcons.cpu,
+    '音频': XtvIcons.volume2,
+    '屏显': XtvIcons.captions,
+    '播放页': XtvIcons.circlePlay,
+    '弹幕': XtvIcons.messageCircle,
+    '超分与画质增强': XtvIcons.sparkles,
+    '字幕样式': XtvIcons.captions,
+    '画面': XtvIcons.slidersHorizontal,
+    'HLS 广告': XtvIcons.ban,
+    '片头片尾': XtvIcons.skipForward,
+    '全局快捷键': XtvIcons.keyboard,
+    '播放操作': XtvIcons.keyboard,
+    '版本与更新': XtvIcons.history,
+    '支持与维护': XtvIcons.circleHelp,
+    '重置': XtvIcons.history,
   };
 
   @override
@@ -122,7 +125,7 @@ class GlassSettingsGroup extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(_icons[title] ?? Icons.settings_outlined,
+                            Icon(_icons[title] ?? XtvIcons.settings,
                                 size: 17, color: p.ink),
                             const SizedBox(width: 9),
                             Flexible(
@@ -150,7 +153,7 @@ class GlassSettingsGroup extends StatelessWidget {
                   child
                 else
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: inset, vertical: 11),
+                    padding: EdgeInsets.symmetric(horizontal: inset, vertical: 8),
                     child: child,
                   ),
               ],

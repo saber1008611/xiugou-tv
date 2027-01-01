@@ -52,20 +52,18 @@ typedef _CandidateBinding = ({DanmakuSource source, DanmakuCandidate candidate})
 /// 同片同集换线不重拉；匹配、缓存和取消均按真实接口隔离。
 class DanmakuController extends ValueNotifier<DanmakuState> {
   /// [source] 是用户偏好；[automaticSources] 缺省时使用当前构建配置的接口 + 自定义接口。
-  /// [customApiUrl] / [customProtocol] 是用户在设置里填的自定义接口地址与协议方言。
+  /// [customApiUrl] / [_customProtocol] 是用户在设置里填的自定义接口地址与协议方言。
   /// 已提供的 [api] 只用于固定接口；自动模式按实际接口分别创建客户端。
   DanmakuController({
     DanmakuApi? api,
-    DanmakuCache? cache,
+    this._cache,
     DanmakuSource source = DanmakuSource.primary,
     String customApiUrl = '',
-    DanmakuProtocol customProtocol = DanmakuProtocol.auto,
+    this._customProtocol = DanmakuProtocol.auto,
     Iterable<DanmakuSource>? automaticSources,
     DanmakuApi Function(DanmakuSource)? apiFactory,
-  })  : _cache = cache,
-        _source = source,
+  })  : _source = source,
         _customApiUrl = normalizeDanmakuBase(customApiUrl),
-        _customProtocol = customProtocol,
         _automaticSourceOverride = automaticSources == null
             ? null
             : {
@@ -166,6 +164,15 @@ class DanmakuController extends ValueNotifier<DanmakuState> {
   DanmakuQuery? _query;
   String _key = '';
   String _scope = '';
+
+  /// Direct files need a binding scope for previews, but their names and
+  /// addresses must never be used as implicit search terms.
+  void beginManualSession() {
+    if (_disposed) return;
+    clear();
+    _key = 'manual:$_contextRevision';
+    _set(DanmakuState(requestKey: _key));
+  }
 
   /// 同一请求键沿用手选，候选始终绑定到产出它的服务。
   String? _manualKey;
@@ -313,7 +320,9 @@ class DanmakuController extends ValueNotifier<DanmakuState> {
     _manualBinding = null;
     // 弹窗可在通知中发起新接口的搜索；本集重载不应再取消这次新搜索。
     final query = _query;
-    final key = query == null ? null : keyOf(query, scope: _scope, source: source);
+    final key = query == null
+        ? (_key.isEmpty ? null : 'manual:$revision')
+        : keyOf(query, scope: _scope, source: source);
     _key = key ?? '';
     _set(DanmakuState(requestKey: key));
     if (query == null || revision != _contextRevision || !identical(query, _query)) return;
@@ -352,6 +361,10 @@ class DanmakuController extends ValueNotifier<DanmakuState> {
     _cancelPreview();
     _cancelSearch();
     if (query == null) {
+      if (_key.isNotEmpty) {
+        beginManualSession();
+        return;
+      }
       _contextRevision++;
       _set(const DanmakuState());
       return;
@@ -521,7 +534,9 @@ class DanmakuController extends ValueNotifier<DanmakuState> {
     if (_disposed || _previewToken?.isCancelled != false ||
         !identical(_preview, result) || result.phase != DanmakuLoadPhase.ready ||
         _key != result.requestKey || candidate == null ||
-        _candidateOrigins[candidate]?.revision != _contextRevision) return false;
+        _candidateOrigins[candidate]?.revision != _contextRevision) {
+      return false;
+    }
     _token?.cancel();
     _token = null;
     _manualKey = _key;

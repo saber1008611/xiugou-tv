@@ -139,7 +139,7 @@ extension on _LiveChannelsDialogState {
                           child: TextButton.icon(
                             key: const ValueKey('live-workspace-scripts'),
                             onPressed: _busy ? null : _localScripts,
-                            icon: const Icon(Icons.code_rounded, size: 18),
+                            icon: const Icon(XtvIcons.codeXml, size: 18),
                             label: const Text('部署 JS / Python / PHP'),
                           ),
                         ),
@@ -240,7 +240,7 @@ extension on _LiveChannelsDialogState {
         position: PopupMenuPosition.under,
         padding: EdgeInsets.zero,
         splashRadius: 18,
-        icon: Icon(Icons.more_horiz_rounded, color: p.t2, size: 20),
+        icon: Icon(XtvIcons.ellipsis, color: p.t2, size: 20),
         iconSize: 20,
         style: _LiveIconButton.style(p, 36, glass: context.isGlass),
         color: p.pop,
@@ -322,7 +322,7 @@ class _LiveWorkspaceHeader extends StatelessWidget {
         : CurtainButton(
             key: const ValueKey('live-workspace-manage'),
             label: '管理直播源',
-            icon: Icons.tune_rounded,
+            icon: XtvIcons.slidersHorizontal,
             variant: CurtainButtonVariant.secondary,
             onPressed: onManage,
           );
@@ -456,7 +456,7 @@ class _LivePreview extends StatelessWidget {
                               decoration: BoxDecoration(color: glass ? const Color(0xD0D12D46) : p.live, borderRadius: BorderRadius.circular(glass ? AppRadii.pill : AppRadii.xs)),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                child: Row(children: [const Icon(Icons.circle, size: 6, color: AppOverlay.foreground), const SizedBox(width: 5), Text('LIVE', style: light.copyWith(fontWeight: FontWeight.w600))]),
+                                child: Row(children: [const Icon(XtvIcons.circle, size: 6, color: AppOverlay.foreground), const SizedBox(width: 5), Text('LIVE', style: light.copyWith(fontWeight: FontWeight.w600))]),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -487,7 +487,7 @@ class _LivePreview extends StatelessWidget {
                       child: CurtainButton(
                         key: const ValueKey('live-workspace-start-preview'),
                         label: '开始预览',
-                        icon: Icons.play_arrow_rounded,
+                        icon: XtvIcons.play,
                         variant: glass ? CurtainButtonVariant.primary : CurtainButtonVariant.secondary,
                         size: CurtainButtonSize.small,
                         onPressed: onPreview,
@@ -511,9 +511,9 @@ class _LivePreview extends StatelessWidget {
                           Row(
                             children: [
                               if (media?.onTogglePlayback != null)
-                                _LiveIconButton(tooltip: media!.playing ? '暂停' : '继续播放', icon: media.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, onPressed: media.onTogglePlayback, overlay: true),
+                                _LiveIconButton(tooltip: media!.playing ? '暂停' : '继续播放', icon: media.playing ? XtvIcons.pause : XtvIcons.play, onPressed: media.onTogglePlayback, overlay: true),
                               if (media?.onToggleMute != null)
-                                _LiveIconButton(tooltip: media!.muted ? '取消静音' : '静音', icon: media.muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, onPressed: media.onToggleMute, overlay: true),
+                                _LiveIconButton(tooltip: media!.muted ? '取消静音' : '静音', icon: media.muted ? XtvIcons.volumeX : XtvIcons.volume2, onPressed: media.onToggleMute, overlay: true),
                               const Expanded(
                                 child: SizedBox.shrink(),
                               ),
@@ -523,11 +523,11 @@ class _LivePreview extends StatelessWidget {
                                   child: Text('直播不支持拖动进度', style: light, maxLines: 1, overflow: TextOverflow.ellipsis),
                                 ),
                               if (media?.onPictureInPicture != null)
-                                _LiveIconButton(tooltip: '画中画', icon: Icons.picture_in_picture_alt_outlined, onPressed: media!.onPictureInPicture, overlay: true),
+                                _LiveIconButton(tooltip: '画中画', icon: XtvIcons.pictureInPicture2, onPressed: media!.onPictureInPicture, overlay: true),
                               if (onWatch != null)
-                                _LiveIconButton(key: const ValueKey('live-workspace-watch'), tooltip: '观看直播', icon: Icons.ondemand_video_rounded, onPressed: onWatch, overlay: true),
+                                _LiveIconButton(key: const ValueKey('live-workspace-watch'), tooltip: '观看直播', icon: XtvIcons.monitorPlay, onPressed: onWatch, overlay: true),
                               if (onFullscreen != null)
-                                _LiveIconButton(tooltip: '全屏播放', icon: Icons.fullscreen_rounded, onPressed: onFullscreen, overlay: true),
+                                _LiveIconButton(tooltip: '全屏播放', icon: XtvIcons.maximize, onPressed: onFullscreen, overlay: true),
                             ],
                           ),
                         ],
@@ -605,7 +605,7 @@ class _LiveProgramInfo extends StatelessWidget {
           CurtainButton(
             key: ValueKey(fullscreen ? 'live-workspace-fullscreen' : 'live-workspace-watch'),
             label: fullscreen ? '全屏观看' : '观看直播',
-            icon: fullscreen ? Icons.fullscreen_rounded : Icons.play_arrow_rounded,
+            icon: fullscreen ? XtvIcons.maximize : XtvIcons.play,
             onPressed: onWatch,
           ),
         if (onFavorite != null)
@@ -616,7 +616,7 @@ class _LiveProgramInfo extends StatelessWidget {
               child: CurtainButton(
                 key: const ValueKey('live-workspace-detail-favorite'),
                 label: favorited ? '已收藏频道' : '收藏频道',
-                icon: favorited ? Icons.star_rounded : Icons.star_border_rounded,
+                icon: favorited ? XtvIcons.star : XtvIcons.star,
                 variant: CurtainButtonVariant.secondary,
                 onPressed: onFavorite,
               ),

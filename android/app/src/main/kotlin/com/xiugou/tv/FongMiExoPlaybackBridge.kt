@@ -64,7 +64,7 @@ class FongMiExoPlaybackBridge(
         when (call.method) {
             "availability" -> result.success(mapOf("exo" to true))
             "open" -> handleOpen(call, result)
-            "state" -> withSession(call, result) { it.toStateMap() }
+            "state" -> withSession(call, result) { it.toStateMap(call.argument<Int>("tracksRevision")) }
             "setPaused", "pause" -> withSession(call, result) {
                 val paused = call.argument<Boolean>("paused") ?: true
                 it.setPaused(paused)
@@ -455,16 +455,15 @@ class FongMiExoPlaybackBridge(
             subtitleText = ""
         }
 
-        fun toStateMap(): Map<String, Any?> {
-            val phase = when {
-                errorMessage != null -> "failed"
-                player.playbackState == Player.STATE_ENDED -> "ended"
-                player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_BUFFERING -> "loading"
-                player.playWhenReady -> "playing"
-                else -> "paused"
-            }
-            val duration = player.duration.let { if (it == C.TIME_UNSET || it < 0L) 0L else it }
-            val buffer = player.bufferedPosition.coerceAtLeast(0L)
+        private var tracksRevision = 0
+        private var trackFields: Map<String, Any?>? = null
+
+        override fun onTracksChanged(tracks: Tracks) {
+            tracksRevision++
+            trackFields = null
+        }
+
+        private fun buildTrackFields(): Map<String, Any?> {
             val audioTracks = ArrayList<Map<String, Any?>>()
             val subtitleTracks = ArrayList<Map<String, Any?>>()
             var activeAudioId: String? = null
@@ -498,6 +497,24 @@ class FongMiExoPlaybackBridge(
             }
 
             return mapOf(
+                "audioTracks" to audioTracks,
+                "subtitleTracks" to subtitleTracks,
+                "activeAudioTrackId" to activeAudioId,
+                "activeSubtitleTrackId" to activeSubtitleId,
+            )
+        }
+
+        fun toStateMap(knownRevision: Int?): Map<String, Any?> {
+            val phase = when {
+                errorMessage != null -> "failed"
+                player.playbackState == Player.STATE_ENDED -> "ended"
+                player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_BUFFERING -> "loading"
+                player.playWhenReady -> "playing"
+                else -> "paused"
+            }
+            val duration = player.duration.let { if (it == C.TIME_UNSET || it < 0L) 0L else it }
+            val buffer = player.bufferedPosition.coerceAtLeast(0L)
+            val state = mutableMapOf<String, Any?>(
                 "phase" to phase,
                 "positionMs" to currentPositionMs(),
                 "durationMs" to duration,
@@ -506,12 +523,13 @@ class FongMiExoPlaybackBridge(
                 "height" to height,
                 "rate" to player.playbackParameters.speed.toDouble(),
                 "error" to errorMessage,
-                "audioTracks" to audioTracks,
-                "subtitleTracks" to subtitleTracks,
-                "activeAudioTrackId" to activeAudioId,
-                "activeSubtitleTrackId" to activeSubtitleId,
+                "tracksRevision" to tracksRevision,
                 "subtitleText" to subtitleText,
             )
+            if (knownRevision != tracksRevision) {
+                state.putAll(trackFields ?: buildTrackFields().also { trackFields = it })
+            }
+            return state
         }
 
         private fun formatLabel(fmt: Format, index: Int): String {

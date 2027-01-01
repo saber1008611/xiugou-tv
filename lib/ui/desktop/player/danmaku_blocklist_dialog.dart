@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/danmaku/danmaku_blocklist.dart';
@@ -116,7 +117,7 @@ class _BlocklistEditorState extends State<_BlocklistEditor> {
                     IconButton(
                       tooltip: '关闭个人屏蔽词',
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(XtvIcons.x),
                     ),
                   ],
                 ),
@@ -176,7 +177,7 @@ class _BlocklistEditorState extends State<_BlocklistEditor> {
                                           ? null
                                           : () =>
                                                 _select(entry.key, entry.value),
-                                      icon: const Icon(Icons.edit_outlined),
+                                      icon: const Icon(XtvIcons.pencil),
                                     ),
                                     IconButton(
                                       tooltip: '删除',
@@ -186,7 +187,7 @@ class _BlocklistEditorState extends State<_BlocklistEditor> {
                                               previous: entry.key,
                                               wasEnabled: entry.value,
                                             ),
-                                      icon: const Icon(Icons.delete_outline),
+                                      icon: const Icon(XtvIcons.trash2),
                                     ),
                                   ],
                                 ),

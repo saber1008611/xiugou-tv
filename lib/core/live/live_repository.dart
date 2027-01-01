@@ -150,14 +150,13 @@ class LiveRepository {
   LiveRepository({
     WindowsConfigStorage? storage,
     Dio? dio,
-    LiveScriptLoader? loadScript,
+    this._loadScript,
     LocalLiveServices? serviceHost,
     DateTime Function()? serviceClock,
     this.servicePollInterval = const Duration(minutes: 1),
     this.serviceRestartDelay = const Duration(seconds: 2),
   }) : _storage = storage ?? WindowsConfigStorage(),
        _serviceClock = serviceClock ?? DateTime.now,
-       _loadScript = loadScript,
        _ownsDio = dio == null,
        _dio =
            dio ??
@@ -299,13 +298,15 @@ class LiveRepository {
       await _initialize();
       for (final source in List<LiveSource>.of(_sources)) {
         final config = source.service?.config;
-        if (config == null || !config.canUpdate || !_serviceWanted(source))
+        if (config == null || !config.canUpdate || !_serviceWanted(source)) {
           continue;
+        }
         final last = _lastServiceChecks[source.id];
         if (last != null &&
             _serviceClock().difference(last) <
-                Duration(hours: config.updateHours))
+                Duration(hours: config.updateHours)) {
           continue;
+        }
         try {
           await updateService(source);
         } catch (_) {
@@ -593,8 +594,9 @@ class LiveRepository {
         warnings,
       );
     }
-    if (revision != _activeSourceRevision)
+    if (revision != _activeSourceRevision) {
       return load(configured, baseUri: baseUri);
+    }
 
     // 空列表不进 async 辅助方法：保留直播起播的微任务时序。
     final resolved =
@@ -617,8 +619,9 @@ class LiveRepository {
       }
     }
     if (refresh) await _refreshImported(_sources, warnings);
-    if (revision != _activeSourceRevision)
+    if (revision != _activeSourceRevision) {
       return load(configured, baseUri: baseUri);
+    }
     return _catalog(configured, baseUri, livesBase, resolved, warnings);
   }
 

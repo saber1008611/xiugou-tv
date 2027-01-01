@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/update/update_controller.dart';
@@ -87,7 +88,7 @@ class UpdateDialog extends StatelessWidget {
     };
     return Row(
       children: [
-        Icon(Icons.system_update_rounded, color: palette.accentInk, size: 26),
+        Icon(XtvIcons.download, color: palette.accentInk, size: 26),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -108,7 +109,7 @@ class UpdateDialog extends StatelessWidget {
         IconButton(
           tooltip: state.busy ? '下载中无法关闭，请先取消' : '关闭',
           onPressed: state.busy ? null : onClose,
-          icon: Icon(Icons.close_rounded, color: palette.textSub),
+          icon: Icon(XtvIcons.x, color: palette.textSub),
         ),
       ],
     );
@@ -221,7 +222,7 @@ class UpdateDialog extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Row(children: [
-              Icon(Icons.science_rounded, size: 15, color: palette.textDim),
+              Icon(XtvIcons.flaskConical, size: 15, color: palette.textDim),
               const SizedBox(width: 6),
               Text('这是预发布版本，可能不稳定',
                   style: TextStyle(
@@ -232,7 +233,7 @@ class UpdateDialog extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Row(children: [
-              Icon(Icons.visibility_off_rounded,
+              Icon(XtvIcons.eyeOff,
                   size: 15, color: palette.textDim),
               const SizedBox(width: 6),
               Text('已跳过此版本（自动检查不再提示）',
@@ -336,7 +337,7 @@ class UpdateDialog extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Icon(Icons.verified_rounded, size: 16, color: palette.success),
+            Icon(XtvIcons.badgeCheck, size: 16, color: palette.success),
             const SizedBox(width: 6),
             Text('校验通过（SHA-256），可安装',
                 style:

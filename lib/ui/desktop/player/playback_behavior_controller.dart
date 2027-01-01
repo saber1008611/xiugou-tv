@@ -22,16 +22,11 @@ class PlaybackBehaviorController {
     required this.resume,
     required this.enterFullScreen,
     required this.enterPip,
-    bool autoFullScreenOnPlay = false,
-    bool backgroundPlayback = false,
-    AutoPipMode autoPipMode = AutoPipMode.off,
+    this._autoFullScreenOnPlay = false,
+    this._backgroundPlayback = false,
+    this._autoPipMode = AutoPipMode.off,
     this.blurDebounce = const Duration(milliseconds: 180),
-  })  // ignore: prefer_initializing_formals
-      : _autoFullScreenOnPlay = autoFullScreenOnPlay,
-        // ignore: prefer_initializing_formals
-        _backgroundPlayback = backgroundPlayback,
-        // ignore: prefer_initializing_formals
-        _autoPipMode = autoPipMode;
+  });
   final bool Function() isPlaying;
   final bool Function() isPaused;
   final bool Function() isPip;

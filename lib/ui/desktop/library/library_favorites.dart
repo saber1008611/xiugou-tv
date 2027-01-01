@@ -158,13 +158,13 @@ class _LibraryFavoritesState extends State<_LibraryFavorites> {
               if (vod && count > 0) ...[
                 _IconAction(
                   label: '上一页收藏',
-                  icon: Icons.chevron_left_rounded,
+                  icon: XtvIcons.chevronLeft,
                   onTap: !hasMore || _atStart ? null : () => _page(-1),
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 _IconAction(
                   label: '下一页收藏',
-                  icon: Icons.chevron_right_rounded,
+                  icon: XtvIcons.chevronRight,
                   onTap: !hasMore || _atEnd ? null : () => _page(1),
                 ),
               ],
@@ -175,7 +175,7 @@ class _LibraryFavoritesState extends State<_LibraryFavorites> {
             CurtainStatusPanel(
               title: vod ? '暂无点播收藏' : '暂无直播收藏',
               message: vod ? '收藏的影片会保存在这里。' : '收藏的直播频道会保存在这里。',
-              icon: vod ? Icons.bookmark_border_rounded : Icons.live_tv_rounded,
+              icon: vod ? XtvIcons.bookmark : XtvIcons.tvMinimalPlay,
               actionLabel: vod && widget.live.isNotEmpty
                   ? '查看直播收藏'
                   : !vod && widget.vod.isNotEmpty
@@ -232,14 +232,14 @@ class _LibraryFavoritesState extends State<_LibraryFavorites> {
                           actionLabel: emby
                               ? '查看 Emby 详情：${item.name}'
                               : '查看详情：${item.name}',
-                          actionIcon: Icons.play_arrow_rounded,
+                          actionIcon: XtvIcons.play,
                           onOpen: () => widget.onOpen(item),
                           removeLabel: emby
                               ? '取消 Emby 收藏：${item.name}'
                               : '取消收藏：${item.name}',
                           removeIcon: glass == null
-                              ? Icons.bookmark_remove_outlined
-                              : Icons.close_rounded,
+                              ? XtvIcons.bookmarkMinus
+                              : XtvIcons.x,
                           onRemove: widget.removeVodFor(item),
                         ),
                       );
@@ -411,7 +411,7 @@ class _LiveTile extends StatelessWidget {
             ),
             _IconAction(
               label: '取消收藏：${channel.name}',
-              icon: Icons.star_rounded,
+              icon: XtvIcons.star,
               onTap: onRemove,
             ),
           ],

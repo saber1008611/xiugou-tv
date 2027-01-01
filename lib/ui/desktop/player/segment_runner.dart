@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -100,7 +101,7 @@ class _SegmentPlaybackRunnerState extends State<SegmentPlaybackRunner> {
         auto && widget.engine.duration.inMilliseconds - s.endMs < 5000 * widget.engine.rate;
     _handledIntro.add(s.id);
     if (!deferEnd) unawaited(widget.engine.seek(Duration(milliseconds: s.endMs)));
-    if (!auto) widget.onNotice(Icons.fast_forward_rounded, '已跳过${s.category.label}');
+    if (!auto) widget.onNotice(XtvIcons.fastForward, '已跳过${s.category.label}');
     _prompt = null;
     if (auto) {
       _settleUndo();
@@ -132,7 +133,7 @@ class _SegmentPlaybackRunnerState extends State<SegmentPlaybackRunner> {
       return;
     }
     unawaited(widget.engine.seek(Duration(milliseconds: s.startMs)));
-    widget.onNotice(Icons.undo_rounded, '已撤销跳过');
+    widget.onNotice(XtvIcons.undo2, '已撤销跳过');
     _settleUndo();
   }
 
@@ -170,7 +171,7 @@ class _SegmentPlaybackRunnerState extends State<SegmentPlaybackRunner> {
         onTap: _undo,
         padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.lg, AppSpacing.sm),
         children: [
-          const Icon(Icons.fast_forward_rounded, size: 16, color: _ink),
+          const Icon(XtvIcons.fastForward, size: 16, color: _ink),
           const SizedBox(width: 6),
           Text('$done${undoable.category.label}', style: _strong),
           const SizedBox(width: 6),
@@ -198,7 +199,7 @@ class _SegmentPlaybackRunnerState extends State<SegmentPlaybackRunner> {
         const SizedBox(width: 6),
         const Text('· TheIntroDB', style: _weak),
         const SizedBox(width: 6),
-        const Icon(Icons.fast_forward_rounded, size: 16, color: _ink),
+        const Icon(XtvIcons.fastForward, size: 16, color: _ink),
       ],
     );
   }

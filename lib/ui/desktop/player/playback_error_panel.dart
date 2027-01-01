@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/player/models/player_state.dart';
@@ -94,7 +95,7 @@ class _PlaybackErrorPanelState extends State<PlaybackErrorPanel> {
             children: [
               SizedBox.square(
                 dimension: 30,
-                child: Icon(Icons.error_outline_rounded, size: 24, color: palette.danger),
+                child: Icon(XtvIcons.circleAlert, size: 24, color: palette.danger),
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
@@ -136,7 +137,7 @@ class _PlaybackErrorPanelState extends State<PlaybackErrorPanel> {
                               dimension: 14,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.refresh_rounded, size: 14),
+                          : const Icon(XtvIcons.refreshCw, size: 14),
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                         minimumSize: const Size(0, 36),
@@ -166,7 +167,7 @@ class _PlaybackErrorPanelState extends State<PlaybackErrorPanel> {
                     if (sourceNav.busy && sourceNav.onCancel != null)
                       _PanelTextButton(
                         key: const ValueKey('player-source-cancel'),
-                        icon: Icons.close_rounded,
+                        icon: XtvIcons.x,
                         label: '取消查找',
                         onPressed: sourceNav.onCancel,
                       ),
@@ -174,7 +175,7 @@ class _PlaybackErrorPanelState extends State<PlaybackErrorPanel> {
                   if (widget.onOpenChannelList != null)
                     _PanelTextButton(
                       key: const ValueKey('playback-error-channels'),
-                      icon: Icons.playlist_play_rounded,
+                      icon: XtvIcons.listVideo,
                       label: '选台',
                       onPressed: widget.onOpenChannelList!,
                     ),
@@ -188,14 +189,14 @@ class _PlaybackErrorPanelState extends State<PlaybackErrorPanel> {
                   _PanelTextButton(
                     secondary: false,
                     icon: _expanded
-                        ? Icons.expand_less_rounded
-                        : Icons.expand_more_rounded,
+                        ? XtvIcons.chevronUp
+                        : XtvIcons.chevronDown,
                     label: '详情',
                     onPressed: _toggleExpanded,
                   ),
                   _PanelTextButton(
                     secondary: false,
-                    icon: Icons.copy_rounded,
+                    icon: XtvIcons.copy,
                     label: '复制诊断信息',
                     onPressed: _copyDiagnostics,
                   ),

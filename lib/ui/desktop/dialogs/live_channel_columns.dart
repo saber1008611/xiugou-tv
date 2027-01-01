@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/config/models/vod_config.dart';
@@ -481,8 +482,8 @@ class _ChannelRowState extends State<_ChannelRow> {
                             onPressed: widget.onToggleFavorite,
                             icon: Icon(
                               widget.favorited
-                                  ? Icons.star_rounded
-                                  : Icons.star_border_rounded,
+                                  ? XtvIcons.star
+                                  : XtvIcons.star,
                               size: 20,
                             ),
                             color: widget.favorited
@@ -506,7 +507,7 @@ class _ChannelRowState extends State<_ChannelRow> {
                             ),
                             onPressed: widget.onEpg,
                             icon: Icon(
-                              Icons.event_note_rounded,
+                              XtvIcons.calendarDays,
                               color: palette.t2,
                               size: 18,
                             ),
@@ -521,7 +522,7 @@ class _ChannelRowState extends State<_ChannelRow> {
                       else if (widget.onEpg != null)
                         TextButton.icon(
                           onPressed: widget.onEpg,
-                          icon: const Icon(Icons.event_note_rounded, size: 16),
+                          icon: const Icon(XtvIcons.calendarDays, size: 16),
                           label: const Text(
                             '节目单',
                             style: TextStyle(fontSize: AppType.body),
@@ -538,7 +539,7 @@ class _ChannelRowState extends State<_ChannelRow> {
                       if (!widget.workspace) ...[
                         const SizedBox(width: 4),
                         Icon(
-                          Icons.play_circle_outline_rounded,
+                          XtvIcons.circlePlay,
                           size: 20,
                           color: palette.accentInk,
                         ),
@@ -773,7 +774,7 @@ class _PrototypeChannelRowState extends State<_PrototypeChannelRow> {
               action(
                 ValueKey('live-fav-${channel.key}'),
                 widget.favorited ? '取消收藏' : '收藏频道',
-                widget.favorited ? Icons.star_rounded : Icons.star_border_rounded,
+                widget.favorited ? XtvIcons.star : XtvIcons.star,
                 widget.onToggleFavorite,
                 color: widget.favorited ? p.ink : p.t2,
               ),
@@ -781,7 +782,7 @@ class _PrototypeChannelRowState extends State<_PrototypeChannelRow> {
               action(
                 ValueKey('live-channel-details-${channel.key}'),
                 '查看 ${channel.name} 的预览与节目单',
-                Icons.event_note_rounded,
+                XtvIcons.calendarDays,
                 widget.onDetails,
               ),
             const SizedBox(width: AppSpacing.xs),

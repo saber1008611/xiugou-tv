@@ -12,7 +12,6 @@ class _HomeSlide extends StatelessWidget {
     required this.preferred,
     required this.size,
     this.masks = const [],
-    this.classic = false,
   });
 
   final Future<List<String>>? lookup;
@@ -20,7 +19,6 @@ class _HomeSlide extends StatelessWidget {
   final List<_HeroCandidate> Function() preferred;
   final Size size;
   final List<Gradient> masks;
-  final bool classic;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +26,6 @@ class _HomeSlide extends StatelessWidget {
       frame: frame,
       size: size,
       masks: masks,
-      classic: classic,
       blurred: blurred,
     );
     Widget fallback() => _HeroFirstFrame(
@@ -72,72 +69,16 @@ Widget _heroFade(Widget child) => IgnorePointer(
   child: RepaintBoundary(child: child),
 );
 
-Size _imageSize(ui.Image image) =>
-    Size(image.width.toDouble(), image.height.toDouble());
-
-/// No readback of the page and no additional ImageProvider. The texture is
-/// tiny even for a large desktop. Clamp prevents a dark halo at the edges.
-ui.Image _raster(Size size, int edge, void Function(Canvas, Rect) paint) {
-  final factor = edge / size.longestSide;
-  final w = math.max(1, (size.width * factor).round());
-  final h = math.max(1, (size.height * factor).round());
-  final recorder = ui.PictureRecorder();
-  final canvas = Canvas(recorder)..scale(w / size.width, h / size.height);
-  paint(canvas, Offset.zero & size);
-  final picture = recorder.endRecording();
-  try {
-    return picture.toImageSync(w, h);
-  } finally {
-    picture.dispose();
-  }
-}
-
-void _paintCover(
-  Canvas canvas,
-  Rect rect,
-  ui.Image image, {
-  Alignment alignment = Alignment.center,
-}) {
-  final size = _imageSize(image);
-  final crop = applyBoxFit(BoxFit.cover, size, rect.size).source;
-  canvas.drawImageRect(
-    image,
-    alignment.inscribe(crop, Offset.zero & size),
-    rect,
-    Paint()..filterQuality = FilterQuality.low,
-  );
-}
-
-ui.Image _blurPoster(ui.Image image) {
-  final size = _imageSize(image);
-  final sigma = size.shortestSide * .09;
-  return _raster(size, 144, (canvas, rect) {
-    canvas.saveLayer(
-      rect,
-      Paint()
-        ..imageFilter = ui.ImageFilter.blur(
-          sigmaX: sigma,
-          sigmaY: sigma,
-          tileMode: TileMode.clamp,
-        ),
-    );
-    _paintCover(canvas, rect, image);
-    canvas.restore();
-  });
-}
-
 class _HeroPlate extends StatefulWidget {
   const _HeroPlate({
     required this.frame,
     required this.size,
     required this.masks,
-    required this.classic,
     this.blurred = false,
   });
   final ImageInfo? frame;
   final Size size;
   final List<Gradient> masks;
-  final bool classic;
   final bool blurred;
 
   @override
@@ -264,7 +205,7 @@ class _HeroPlateState extends State<_HeroPlate>
     final Widget picture;
     if (image == null || widget.size.isEmpty) {
       picture = ColoredBox(
-        color: (widget.classic ? context.palette.bg : AppPalette.dark.bg)
+        color: AppPalette.dark.bg
             .withValues(alpha: .62),
       );
     } else if (widget.blurred) {
@@ -293,7 +234,6 @@ class _HeroPlateState extends State<_HeroPlate>
             : clear,
       );
     }
-    if (widget.classic) return picture;
     return AnimatedSwitcher(
       duration: AppMotion.durationOf(context, AppMotion.enter),
       switchInCurve: AppMotion.ease,

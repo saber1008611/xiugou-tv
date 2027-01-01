@@ -5,6 +5,8 @@
 
     <application
         android:label="XTV"
+        android:appCategory="video"
+        android:isGame="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true"

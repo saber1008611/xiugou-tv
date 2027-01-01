@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -23,7 +24,7 @@ class LiveChannelLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
-    final fallback = Icon(Icons.live_tv_rounded,
+    final fallback = Icon(XtvIcons.tvMinimalPlay,
         color: palette.textSub, size: fallbackSize);
     final logo = channel.logoUrl;
     if (logo == null || logo.isEmpty) return fallback;

@@ -9,7 +9,9 @@ import 'package:path/path.dart' as p;
 /// filename, a wildcard application rule, or another installation of Java.
 String? normalizedJavaFirewallPath(String? value) {
   if (value == null || value.isEmpty || value.contains('\u0000') ||
-      value.contains('\r') || value.contains('\n')) return null;
+      value.contains('\r') || value.contains('\n')) {
+    return null;
+  }
   var path = value.replaceAll('/', r'\');
   if (path.startsWith('\\\\?\\')) path = path.substring(4);
   final windows = p.Context(style: p.Style.windows);

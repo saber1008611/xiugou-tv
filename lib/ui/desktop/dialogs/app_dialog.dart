@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 
@@ -187,7 +188,7 @@ class CurtainDialog extends StatelessWidget {
                           tooltip: '关闭',
                           onPressed: onClose,
                           padding: EdgeInsets.zero,
-                          icon: const Icon(Icons.close_rounded, size: 18),
+                          icon: const Icon(XtvIcons.x, size: 18),
                           color: p.t3,
                         ),
                       ),

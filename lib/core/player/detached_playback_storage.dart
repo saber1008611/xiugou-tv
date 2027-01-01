@@ -188,7 +188,6 @@ PlayerSettings applyDetachedPlayerPatch(PlayerSettings current, Map<String, dyna
 class DetachedSettingsStorage implements SettingsStorage {
   static Map<String, dynamic> appearanceSnapshot(SettingsRepository owner) =>
       owner.appearancePreferences
-          .withProfile(owner.activeAppearanceProfile)
           .withThemeFrom(owner.activeThemePreferences)
           .toJson();
 

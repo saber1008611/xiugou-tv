@@ -3,10 +3,10 @@ part of 'netflix_home_view.dart';
 class _HeroBillboard extends StatefulWidget {
   const _HeroBillboard({
     super.key,
+    this.showCover = true,
     required this.items,
     required this.extent,
     required this.gutter,
-    required this.footerInset,
     required this.siteName,
     required this.homeScope,
     required this.stillScope,
@@ -19,8 +19,9 @@ class _HeroBillboard extends StatefulWidget {
     required this.synopsisFor,
   });
 
+  final bool showCover;
   final List<VodItem> items;
-  final double extent, gutter, footerInset;
+  final double extent, gutter;
   final String? siteName;
   final Key? homeScope;
 
@@ -147,6 +148,7 @@ class _HeroBillboardState extends State<_HeroBillboard>
       return;
     }
     _timer ??= Timer.periodic(_tick, (_) {
+      if (_position?.isScrollingNotifier.value == true) return;
       if (_ticks.value + 1 >= _period) {
         _go(_index + 1);
       } else {
@@ -232,6 +234,7 @@ class _HeroBillboardState extends State<_HeroBillboard>
         stream.removeListener(listener);
         _prewarmStreams.removeWhere((pair) => identical(pair.$2, listener));
       }
+
       listener = ImageStreamListener(
         (_, _) => detach(),
         onError: (_, _) => detach(),
@@ -323,12 +326,14 @@ class _HeroBillboardState extends State<_HeroBillboard>
               final score = item.score?.trim() ?? '';
               final meta = _itemMeta(item);
               final synopsis = _synopsis(item);
-              final coverProvider = _homePoster(
-                item,
-                _homeDecodeFor(context, Size(posterW, posterH)),
-                widget.imageProviderFor,
-                highRes: false,
-              );
+              final coverProvider = !widget.showCover
+                  ? null
+                  : _homePoster(
+                      item,
+                      _homeDecodeFor(context, Size(posterW, posterH)),
+                      widget.imageProviderFor,
+                      highRes: false,
+                    );
 
               Widget roundCtrlBtn({
                 required String tooltip,
@@ -428,42 +433,46 @@ class _HeroBillboardState extends State<_HeroBillboard>
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          GestureDetector(
-                            onTap: () => widget.onItemTap(item),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(14),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.36),
-                                    blurRadius: 18,
-                                    offset: const Offset(0, 8),
-                                  ),
-                                ],
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(14),
-                                child: Container(
-                                  width: posterW,
-                                  height: posterH,
-                                  foregroundDecoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.35,
+                          if (widget.showCover) ...[
+                            GestureDetector(
+                              onTap: () => widget.onItemTap(item),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.36,
                                       ),
-                                      width: 1,
+                                      blurRadius: 18,
+                                      offset: const Offset(0, 8),
                                     ),
-                                  ),
-                                  child: _Artwork(
-                                    title: item.name,
-                                    image: coverProvider,
+                                  ],
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: Container(
+                                    width: posterW,
+                                    height: posterH,
+                                    foregroundDecoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.35,
+                                        ),
+                                        width: 1,
+                                      ),
+                                    ),
+                                    child: _Artwork(
+                                      title: item.name,
+                                      image: coverProvider,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                          SizedBox(width: compact ? 14 : 20),
+                            SizedBox(width: compact ? 14 : 20),
+                          ],
                           Expanded(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -496,7 +505,7 @@ class _HeroBillboardState extends State<_HeroBillboard>
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Icon(
-                                            Icons.auto_awesome_outlined,
+                                            XtvIcons.sparkles,
                                             size: 13,
                                             color: Color(0xFFFFD573),
                                           ),
@@ -552,7 +561,7 @@ class _HeroBillboardState extends State<_HeroBillboard>
                                     children: [
                                       if (score.isNotEmpty) ...[
                                         const Icon(
-                                          Icons.star_rounded,
+                                          XtvIcons.star,
                                           size: 15,
                                           color: Color(0xFFFFCF69),
                                         ),
@@ -619,14 +628,13 @@ class _HeroBillboardState extends State<_HeroBillboard>
                                           ? () => widget.onResume!(resume)
                                           : () => widget.onItemTap(item),
                                       icon: Icon(
-                                        resume != null
-                                            ? Icons.play_arrow_rounded
-                                            : icon,
+                                        resume != null ? XtvIcons.play : icon,
                                         size: 18,
                                       ),
                                       label: Text(
                                         resume != null
-                                            ? '继续播放 ${resume.episodeName}'.trim()
+                                            ? '继续播放 ${resume.episodeName}'
+                                                  .trim()
                                             : action,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -666,8 +674,8 @@ class _HeroBillboardState extends State<_HeroBillboard>
                                                 ? '继续轮播'
                                                 : '暂停轮播',
                                             iconData: _paused || _reduced
-                                                ? Icons.play_arrow_rounded
-                                                : Icons.pause_rounded,
+                                                ? XtvIcons.play
+                                                : XtvIcons.pause,
                                             onTap: _reduced
                                                 ? null
                                                 : () {
@@ -680,14 +688,13 @@ class _HeroBillboardState extends State<_HeroBillboard>
                                           const SizedBox(width: 6),
                                           roundCtrlBtn(
                                             tooltip: '上一张',
-                                            iconData: Icons.chevron_left_rounded,
+                                            iconData: XtvIcons.chevronLeft,
                                             onTap: () => _go(_index - 1),
                                           ),
                                           const SizedBox(width: 6),
                                           roundCtrlBtn(
                                             tooltip: '下一张',
-                                            iconData:
-                                                Icons.chevron_right_rounded,
+                                            iconData: XtvIcons.chevronRight,
                                             onTap: () => _go(_index + 1),
                                           ),
                                         ],
@@ -747,10 +754,7 @@ class _HeroBillboardState extends State<_HeroBillboard>
         if (singleLookup != null || multiLookup != null)
           for (final url in entry.stills ?? const <String>[])
             if (entry.provider(item, decode, url, create) case final full?)
-              (
-                full: full,
-                preview: entry.previewProvider(item, url, create),
-              ),
+              (full: full, preview: entry.previewProvider(item, url, create)),
       ],
       size: size,
       masks: const [],
@@ -761,16 +765,16 @@ class _HeroBillboardState extends State<_HeroBillboard>
   }
 
   HistoryRecord? _resumeFor(VodItem item) =>
-        (item.siteKey ?? '').isEmpty ||
-            item.id.isEmpty ||
-            item.isFolder ||
-            item.action != null ||
-            item.siteKey == builtinDoubanSite.key ||
-            item.id.startsWith('msearch:')
-        ? null
-        : widget.resumes
-              .where((r) => r.siteKey == item.siteKey && r.vodId == item.id)
-              .firstOrNull;
+      (item.siteKey ?? '').isEmpty ||
+          item.id.isEmpty ||
+          item.isFolder ||
+          item.action != null ||
+          item.siteKey == builtinDoubanSite.key ||
+          item.id.startsWith('msearch:')
+      ? null
+      : widget.resumes
+            .where((r) => r.siteKey == item.siteKey && r.vodId == item.id)
+            .firstOrNull;
 
   String _synopsis(VodItem item) {
     final own = _plain(item.content), fetched = _synopses[_identity(item)];
@@ -783,349 +787,4 @@ class _HeroBillboardState extends State<_HeroBillboard>
     Shadow(color: Color(0xCC0B0C0F), blurRadius: 6, offset: Offset(0, 1)),
     Shadow(color: Color(0x990B0C0F), blurRadius: 16, offset: Offset(0, 2)),
   ];
-
-  Widget _copy(VodItem item, {required bool compact}) {
-    const p = AppPalette.dark;
-    final (action, icon) = _itemAction(item, widget.siteName);
-    final resume = _resumeFor(item);
-    final site = (widget.siteName ?? item.siteName ?? '').trim();
-    final score = item.score?.trim() ?? '';
-    final meta = _itemMeta(item);
-    final copyStyle = TextStyle(
-      fontSize: AppType.body,
-      height: 1.6,
-      color: p.t1,
-      shadows: _heroCopyShadows,
-    );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Text(
-              '今日焦点',
-              style: TextStyle(
-                color: AppPalette.dark.ink,
-                fontWeight: FontWeight.w600,
-                fontSize: AppType.caption,
-                letterSpacing: AppType.caption * .14,
-                shadows: _heroCopyShadows,
-              ),
-            ),
-            if (item.sourceType == VodSourceType.site && site.isNotEmpty) ...[
-              const SizedBox(width: AppSpacing.sm),
-              Flexible(
-                child: Text(
-                  '来自 $site',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: p.t1,
-                    fontSize: AppType.caption,
-                    shadows: _heroCopyShadows,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-        SizedBox(height: compact ? AppSpacing.xs : AppSpacing.sm),
-        Semantics(
-          header: true,
-          child: Text(
-            item.name,
-            key: const ValueKey('hero-title'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: AppType.display,
-              fontWeight: FontWeight.w700,
-              height: 1.15,
-              letterSpacing: 0,
-              color: AppOverlay.foreground,
-              shadows: _heroCopyShadows,
-            ),
-          ),
-        ),
-        if (score.isNotEmpty || meta.isNotEmpty) ...[
-          SizedBox(height: compact ? AppSpacing.xs : AppSpacing.sm),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 24),
-            child: Row(
-              children: [
-                if (score.isNotEmpty) ...[
-                  const Icon(
-                    Icons.star_rounded,
-                    semanticLabel: '评分',
-                    size: 14,
-                    color: AppOverlay.star,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                ],
-                Flexible(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        if (score.isNotEmpty)
-                          TextSpan(
-                            text: score,
-                            style: TextStyle(
-                              color: p.t1,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        TextSpan(
-                          text: score.isNotEmpty && meta.isNotEmpty
-                              ? ' · $meta'
-                              : meta,
-                        ),
-                      ],
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: AppType.label,
-                      color: p.t1,
-                      fontWeight: FontWeight.w500,
-                      fontFeatures: AppType.numbers,
-                      shadows: _heroCopyShadows,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-        const SizedBox(height: 8),
-        SizedBox(
-          width: 500,
-          height:
-              (MediaQuery.textScalerOf(context).scale(AppType.body) * 1.6)
-                  .ceilToDouble() *
-              (compact ? 1 : 2),
-          child: Text(
-            _synopsis(item),
-            key: const ValueKey('hero-synopsis'),
-            maxLines: compact ? 1 : 2,
-            style: copyStyle,
-            strutStyle: _homeCardStrut(AppType.body, 1.6),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        SizedBox(height: compact ? AppSpacing.md : 20),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (resume != null) ...[
-              Flexible(
-                child: _HeroAction(
-                  label: '继续播放 ${resume.episodeName}'.trim(),
-                  icon: Icons.play_arrow_rounded,
-                  onTap: () => widget.onResume!(resume),
-                ),
-              ),
-              const SizedBox(width: 8),
-            ],
-            Flexible(
-              child: _HeroAction(
-                label: resume == null ? action : '详细信息',
-                icon: resume == null ? icon : Icons.info_outline_rounded,
-                secondary: resume != null,
-                onTap: () => widget.onItemTap(item),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _controls() => Wrap(
-    key: const ValueKey('hero-controls'),
-    alignment: WrapAlignment.end,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    spacing: AppSpacing.sm,
-    runSpacing: AppSpacing.xs,
-    children: [
-      Wrap(
-        key: const ValueKey('hero-thumb-strip'),
-        alignment: WrapAlignment.end,
-        spacing: AppSpacing.xs,
-        children: [for (var i = 0; i < widget.items.length; i++) _pip(i)],
-      ),
-      Wrap(
-        alignment: WrapAlignment.end,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: AppSpacing.sm,
-        runSpacing: AppSpacing.xs,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(right: AppSpacing.xs),
-            child: Text(
-              '${_index + 1} / ${widget.items.length}',
-              style: TextStyle(
-                color: AppPalette.dark.t2,
-                fontSize: AppType.caption,
-                fontFeatures: AppType.numbers,
-              ),
-            ),
-          ),
-          ..._buttons(),
-        ],
-      ),
-    ],
-  );
-
-  List<Widget> _buttons([double size = 36]) => [
-          _HomeIcon(
-            size: size,
-            tooltip: _reduced ? '系统已减少动态效果' : (_paused ? '继续轮播' : '暂停轮播'),
-            icon: _paused || _reduced
-                ? Icons.play_arrow_rounded
-                : Icons.pause_rounded,
-            over: true,
-            onTap: _reduced
-                ? null
-                : () {
-                    setState(() => _paused = !_paused);
-                    _syncTimer();
-                  },
-          ),
-          _HomeIcon(
-            size: size,
-            tooltip: '上一张',
-            icon: Icons.chevron_left_rounded,
-            over: true,
-            onTap: () => _go(_index - 1),
-          ),
-          _HomeIcon(
-            size: size,
-            tooltip: '下一张',
-            icon: Icons.chevron_right_rounded,
-            over: true,
-            onTap: () => _go(_index + 1),
-          ),
-  ];
-
-  Widget _pip(int i, {double? glassWidth}) {
-    final active = i == _index;
-    final label = '切换到 ${widget.items[i].name}';
-    return Semantics(
-      key: ValueKey(_identity(widget.items[i])),
-      button: true,
-      selected: active,
-      label: label,
-      onTap: () => _go(i),
-      excludeSemantics: true,
-      child: glassWidth != null
-          ? _GlassPip(width: glassWidth, active: active, label: label, onTap: () => _go(i))
-          : SizedBox(
-        width: active ? 56 : 32,
-        height: 32,
-        child: Overlay.wrap(
-          clipBehavior: Clip.none,
-          child: Tooltip(
-            message: label,
-            excludeFromSemantics: true,
-            child: FocusOutline(
-              color: AppPalette.dark.focus,
-              radius: AppRadii.xs,
-              child: InkWell(
-                onTap: () => _go(i),
-                borderRadius: BorderRadius.circular(AppRadii.xs),
-                child: SizedBox(
-                  width: active ? 56 : 32,
-                  height: 32,
-                  child: Center(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
-                      child: SizedBox(
-                        height: 3,
-                        width: double.infinity,
-                        child: !active
-                            ? const ColoredBox(color: AppOverlay.track)
-                            : ValueListenableBuilder<int>(
-                                valueListenable: _ticks,
-                                builder: (_, value, _) =>
-                                    LinearProgressIndicator(
-                                      value: _reduced ? 1 : value / _period,
-                                      backgroundColor: AppOverlay.track,
-                                      color: AppOverlay.foreground,
-                                      stopIndicatorRadius: 0,
-                                    ),
-                              ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HeroAction extends StatelessWidget {
-  const _HeroAction({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-    this.secondary = false,
-  });
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-  final bool secondary;
-
-  @override
-  Widget build(BuildContext context) => FocusOutline(
-    radius: AppRadii.pill,
-    color: AppPalette.dark.focus,
-    child: TextButton(
-      onPressed: onTap,
-      style: ButtonStyle(
-        animationDuration: Duration.zero,
-        minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 24),
-        ),
-        shape: const WidgetStatePropertyAll(StadiumBorder()),
-        side: secondary
-            ? const WidgetStatePropertyAll(BorderSide(color: AppOverlay.line))
-            : null,
-        foregroundColor: WidgetStatePropertyAll(
-          secondary ? AppOverlay.foreground : AppOverlay.ink,
-        ),
-        backgroundColor: WidgetStateProperty.fromMap({
-          WidgetState.hovered: secondary
-              ? AppOverlay.fillHover
-              : AppPalette.dark.accentHover,
-          WidgetState.any: secondary ? AppOverlay.fill : AppOverlay.foreground,
-        }),
-        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 20),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: AppType.title,
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 }

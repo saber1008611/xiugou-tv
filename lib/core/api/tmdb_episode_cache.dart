@@ -12,8 +12,7 @@ typedef CachedTmdbEpisode = ({String name, String? stillPath});
 
 /// Disposable TMDB episode data. The caller supplies a dedicated cache folder.
 class TmdbEpisodeCache {
-  TmdbEpisodeCache({required Future<Directory> Function() directory})
-    : _directory = directory;
+  TmdbEpisodeCache({required this._directory});
 
   static const _version = 1;
   static const _metadataTtl = Duration(days: 7);
@@ -111,8 +110,9 @@ class TmdbEpisodeCache {
           (episode.stillPath != null && stillPath == null)) {
         return;
       }
-      if (stillPath != null || episode.name.trim().isNotEmpty)
+      if (stillPath != null || episode.name.trim().isNotEmpty) {
         hasContent = true;
+      }
       rows.add({
         'number': entry.key,
         'name': episode.name,

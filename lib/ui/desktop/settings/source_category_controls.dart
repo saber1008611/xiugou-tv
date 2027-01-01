@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -89,7 +90,7 @@ class _SourceCategoryRailState extends State<SourceCategoryRail> {
               : 'source-category-rail-collapse',
         ),
         tooltip: _collapsed ? '展开分类栏' : '收起分类栏',
-        icon: Icons.view_sidebar_outlined,
+        icon: XtvIcons.panelLeft,
         focusNode: _toggleFocus,
         onPressed: () {
           setState(() => _collapsed = !_collapsed);
@@ -115,7 +116,7 @@ class _SourceCategoryRailState extends State<SourceCategoryRail> {
             ? null
             : () => widget.controller.edit(context, create: true),
         style: sourceTextActionStyle(context),
-        icon: const Icon(Icons.add_rounded, size: 14),
+        icon: const Icon(XtvIcons.plus, size: 14),
         label: const Text('新建分类'),
       ),
     );
@@ -349,7 +350,7 @@ class _CategoryRailRow extends StatelessWidget {
                               const SizedBox(width: 6),
                               if (selected && !glass) ...[
                                 Icon(
-                                  Icons.check_rounded,
+                                  XtvIcons.check,
                                   size: 15,
                                   color: p.ink,
                                 ),
@@ -381,7 +382,7 @@ class _CategoryRailRow extends StatelessWidget {
                     key: ValueKey('source-category-menu:$name'),
                     tooltip: '$label：分类操作',
                     enabled: !controller.busy,
-                    icon: const Icon(Icons.more_horiz_rounded),
+                    icon: const Icon(XtvIcons.ellipsis),
                     style: sourceIconStyle(context),
                     color: p.pop,
                     onSelected: (action) => action == 'rename'
@@ -393,14 +394,14 @@ class _CategoryRailRow extends StatelessWidget {
                           context,
                           'rename',
                           '重命名',
-                          icon: Icons.edit_outlined,
+                          icon: XtvIcons.pencil,
                         ),
                       if (onDelete != null)
                         sourceMenuItem(
                           context,
                           'delete',
                           '删除分类',
-                          icon: Icons.delete_outline,
+                          icon: XtvIcons.trash2,
                           danger: true,
                         ),
                     ],
@@ -846,7 +847,7 @@ class SourceCategoryToolbar extends StatelessWidget {
             context,
             _newCategory,
             '新建并移入…',
-            icon: Icons.add_rounded,
+            icon: XtvIcons.plus,
             key: const ValueKey('source-category-create-and-move'),
           ),
         ],
@@ -863,7 +864,7 @@ class SourceCategoryToolbar extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.folder_outlined),
+                const Icon(XtvIcons.folder),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
@@ -875,7 +876,7 @@ class SourceCategoryToolbar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 4),
-                const Icon(Icons.expand_more_rounded),
+                const Icon(XtvIcons.chevronDown),
               ],
             ),
           ),
@@ -1016,7 +1017,7 @@ class _SourceCategoryRowState extends State<SourceCategoryRow> {
           height: 32,
           child: Tooltip(
             message: '拖动 ${ids.length} 项到分类',
-            child: Icon(Icons.drag_indicator_rounded, size: 16, color: p.t3),
+            child: Icon(XtvIcons.gripVertical, size: 16, color: p.t3),
           ),
         ),
       ),

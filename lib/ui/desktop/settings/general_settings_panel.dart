@@ -134,17 +134,20 @@ class GeneralSettingsPanel extends StatelessWidget {
           title: '桌面控制',
           children: [
             SettingsRow(
+              icon: XtvIcons.x,
               title: '关闭窗口时',
-              description: '选择直接退出、缩小到托盘，或恢复每次询问。托盘不可用时保留窗口。',
-              controlWidth: 240,
-              trailing: SettingsSelect<DesktopCloseBehavior>(
-                controlKey: const ValueKey('desktop-close-behavior'),
-                label: '关闭窗口时',
+              description:
+                  preferences.closeBehavior == DesktopCloseBehavior.tray &&
+                      !status.available
+                  ? '托盘不可用，关闭时将保留窗口。'
+                  : '',
+              trailing: SettingsSegments<DesktopCloseBehavior>(
+                key: const ValueKey('desktop-close-behavior'),
                 value: preferences.closeBehavior,
                 options: const {
                   DesktopCloseBehavior.ask: '每次询问',
                   DesktopCloseBehavior.exit: '直接关闭',
-                  DesktopCloseBehavior.tray: '缩小到托盘',
+                  DesktopCloseBehavior.tray: '收至托盘',
                 },
                 onChanged: readFailed
                     ? null
@@ -159,11 +162,10 @@ class GeneralSettingsPanel extends StatelessWidget {
               ),
             ),
             SettingsRow(
+              icon: XtvIcons.panelTop,
               title: '最小化到托盘',
-              description: !preferences.minimizeToTray
-                  ? '最小化时保留在任务栏。'
-                  : status.available
-                  ? '托盘可用，最小化时隐藏窗口。'
+              description: !preferences.minimizeToTray || status.available
+                  ? ''
                   : '托盘不可用，最小化时回退到任务栏。${details.isEmpty ? '' : '\n$details'}',
               searchDescription: '最小化到托盘，托盘不可用时回退到任务栏',
               descriptionColor: preferences.minimizeToTray && !status.available
@@ -200,7 +202,7 @@ class GeneralSettingsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return _PanelScaffold(
       title: '通用',
-      subtitle: '启动与页面行为偏好。',
+      subtitle: '',
       children: [
         if (Platform.isWindows) _traySettings(),
         SettingsGroup(
@@ -213,15 +215,14 @@ class GeneralSettingsPanel extends StatelessWidget {
                 final preferences = repository.startupPreferences;
                 final readFailed = repository.startupReadFailed;
                 return SettingsRow(
+                  icon: XtvIcons.power,
                   title: '下次进入页面',
                   description: readFailed
                       ? '启动偏好读取失败，原文件已保留；当前按默认（点播首页）运行。修复文件后可重新读取。'
-                      : '下次启动应用时生效；「上次入口」恢复上次使用的主入口。',
+                      : '',
                   descriptionColor: readFailed ? context.palette.warning : null,
-                  controlWidth: 240,
-                  trailing: SettingsSelect<StartupEntry>(
-                    controlKey: const ValueKey('startup-entry'),
-                    label: '下次进入页面',
+                  trailing: SettingsSegments<StartupEntry>(
+                    key: const ValueKey('startup-entry'),
                     value: preferences.nextEntry,
                     options: const {
                       StartupEntry.vod: '点播首页',
@@ -254,6 +255,7 @@ class GeneralSettingsPanel extends StatelessWidget {
                 final repository = settingsRepository;
                 final readFailed = repository.startupReadFailed;
                 return SettingsRow(
+                  icon: XtvIcons.tv,
                   title: '进入直播时自动预览',
                   description: readFailed ? '启动偏好读取失败，暂不可修改。' : '',
                   descriptionColor: readFailed ? context.palette.warning : null,
@@ -288,23 +290,25 @@ class GeneralSettingsPanel extends StatelessWidget {
                 final preferences = repository.searchPreferences;
                 final readFailed = repository.searchReadFailed;
                 return SettingsRow(
+                  icon: XtvIcons.search,
                   title: '搜索显示',
                   description: readFailed
                       ? '搜索偏好读取失败，原文件已保留；当前按默认（海报模式 / 聚合开）运行。修复文件后可重新读取。'
-                      : '仅作用于搜索结果展示；切换即时生效。',
+                      : '',
                   descriptionColor: readFailed ? context.palette.warning : null,
                   trailing: Semantics(
                     label: '搜索显示',
-                    child: CurtainSegmented<SearchDisplay>(
+                    child: SettingsSegments<SearchDisplay>(
                       key: const ValueKey('search-display'),
                       value: preferences.display,
-                      options: const [
-                        CurtainOption(
-                          value: SearchDisplay.poster,
-                          label: '海报模式',
-                        ),
-                        CurtainOption(value: SearchDisplay.list, label: '文字列表'),
-                      ],
+                      icons: const {
+                        SearchDisplay.poster: XtvIcons.layoutGrid,
+                        SearchDisplay.list: XtvIcons.list,
+                      },
+                      options: const {
+                        SearchDisplay.poster: '海报模式',
+                        SearchDisplay.list: '文字列表',
+                      },
                       onChanged: readFailed
                           ? null
                           : (display) => unawaited(_setSearchDisplay(display)),
@@ -333,10 +337,11 @@ class GeneralSettingsPanel extends StatelessWidget {
                 final preferences = repository.searchPreferences;
                 final readFailed = repository.searchReadFailed;
                 return SettingsRow(
+                  icon: XtvIcons.layers,
                   title: '聚合搜索',
                   description: readFailed
                       ? '聚合搜索暂不可用（搜索偏好读取失败），修复文件后可重新读取。'
-                      : '开启时并发检索所选站点；关闭后仅检索当前站源。',
+                      : '关闭后只搜索当前站源。',
                   descriptionColor: readFailed ? context.palette.warning : null,
                   trailing: Switch.adaptive(
                     key: const ValueKey('search-aggregate'),
@@ -369,10 +374,13 @@ class GeneralSettingsPanel extends StatelessWidget {
                   );
                   final enabled = unavailable == null;
                   return SettingsRow(
+                    icon: XtvIcons.globe,
                     title: '聚合搜索站点',
-                    description: unavailable ?? (keys == null
-                        ? '默认搜索全部可搜索站点（$selectedCount 个）'
-                        : '已选择 $selectedCount/${sites.length} 个可搜索站点'),
+                    description:
+                        unavailable ??
+                        (keys == null
+                            ? '默认搜索全部可搜索站点（$selectedCount 个）'
+                            : '已选择 $selectedCount/${sites.length} 个可搜索站点'),
                     descriptionColor: enabled ? null : context.palette.textDim,
                     trailing: CurtainButton(
                       key: const ValueKey('aggregate-search-sites'),
@@ -394,10 +402,11 @@ class GeneralSettingsPanel extends StatelessWidget {
                 final preferences = repository.searchPreferences;
                 final readFailed = repository.searchReadFailed;
                 return SettingsRow(
+                  icon: XtvIcons.listFilter,
                   title: '分类页筛选条默认展开',
                   description: readFailed
                       ? '暂不可用（搜索偏好读取失败），当前按默认展开；修复文件后可重新读取。'
-                      : '站源提供筛选条件时，进入分类页是否直接展开筛选行；关闭时只显示「筛选」按钮，点击可临时展开。',
+                      : '',
                   descriptionColor: readFailed ? context.palette.warning : null,
                   trailing: Switch.adaptive(
                     key: const ValueKey('filter-bar-expanded'),
@@ -430,10 +439,11 @@ class GeneralSettingsPanel extends StatelessWidget {
                 return Column(
                   children: [
                     SettingsRow(
+                      icon: XtvIcons.history,
                       title: '历史记录数量',
                       description: readFailed
                           ? '历史偏好读取失败，原文件已保留；当前按默认（150 条）运行。修复文件后可重新读取。'
-                          : '播放历史最多保留的条数；超出上限时自动删除最早的记录，降低上限会立即删除超出部分（先确认）。',
+                          : '超出上限将删除最早记录，调低上限前会请求确认。',
                       descriptionColor: readFailed
                           ? context.palette.warning
                           : null,
@@ -469,10 +479,9 @@ class GeneralSettingsPanel extends StatelessWidget {
                     ),
                     const _RowDivider(),
                     SettingsRow(
+                      icon: XtvIcons.eyeOff,
                       title: '无痕浏览',
-                      description:
-                          '开启后观看不写入播放历史、也不更新续播进度；'
-                          '已有历史不删除，可照常续播。仅影响本应用',
+                      description: '不记录新历史和进度，仍可从已有记录续播。',
                       trailing: Switch.adaptive(
                         key: const ValueKey('history-incognito'),
                         value: preferences.incognito,
@@ -494,7 +503,8 @@ class GeneralSettingsPanel extends StatelessWidget {
           ],
         ),
         SettingsGroup(
-          title: '站点服务',
+          title: '网络与站点',
+          searchLabels: const ['网络', '站点服务'],
           children: [
             StreamBuilder<SelfCheckPreferences>(
               stream: settingsRepository.selfCheckPreferencesStream,
@@ -503,13 +513,11 @@ class GeneralSettingsPanel extends StatelessWidget {
                 final preferences = repository.selfCheckPreferences;
                 final readFailed = repository.selfCheckReadFailed;
                 return SettingsRow(
+                  icon: XtvIcons.shieldCheck,
                   title: '站点自检',
                   description: readFailed
                       ? '自检偏好读取失败，原文件已保留；当前按默认（关闭）运行。修复文件后可重新读取。'
-                      : preferences.enabled
-                      ? '已开启：加载加固壳 / 载荷时会在日志打印体检结论（架构是否兼容、是否依赖 ARM-only 原生库）；'
-                            '可在「配置源管理」中对当前配置执行「站点体检」。'
-                      : '已关闭：不打印任何体检日志，也不允许发起体检。开启后立即同步给本地站点服务，无需重启应用。',
+                      : '在配置源管理中检查站点兼容性，并记录诊断日志。',
                   descriptionColor: readFailed ? context.palette.warning : null,
                   trailing: Switch.adaptive(
                     key: const ValueKey('site-self-check'),
@@ -534,11 +542,6 @@ class GeneralSettingsPanel extends StatelessWidget {
                 );
               },
             ),
-          ],
-        ),
-        SettingsGroup(
-          title: '网络',
-          children: [
             OutboundProxySettingsCard(
               key: ObjectKey(settingsRepository),
               settingsRepository: settingsRepository,
@@ -645,11 +648,11 @@ class _SecureDnsCardState extends State<_SecureDnsCard> {
             : current.dohProvider;
         final showCustom = selected == NetworkPreferences.custom;
         return SettingsRow(
+          icon: XtvIcons.lock,
           title: '安全 DNS（DoH）',
           description: readFailed
               ? '网络偏好读取失败，原文件已保留；当前按「关闭」运行。修复文件后可重新读取。'
-              : '用加密的 DNS 查询站源 / 配置 / 图片等应用内请求的域名，绕开被污染的运营商 DNS；'
-                    '查询失败自动回落系统 DNS。视频流（播放器）与 Java 爬虫暂不经过此设置',
+              : '站源、配置和图片请求使用加密查询，失败时回退系统 DNS。视频流和 Java 爬虫除外。',
           descriptionColor: readFailed ? context.palette.warning : null,
           controlWidth: 240,
           trailing: _OptionDropdown(
@@ -681,10 +684,7 @@ class _SecureDnsCardState extends State<_SecureDnsCard> {
                       color: context.palette.t1,
                     ),
                     decoration: InputDecoration(
-                      prefixIcon: const Icon(
-                        Icons.lock_outline_rounded,
-                        size: 16,
-                      ),
+                      prefixIcon: const Icon(XtvIcons.lock, size: 16),
                       prefixIconConstraints: const BoxConstraints(minWidth: 36),
                       isDense: true,
                       hintText: 'https://example.com/dns-query',

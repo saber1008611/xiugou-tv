@@ -192,11 +192,8 @@ Future<void> main(List<String> arguments) async {
       AppThemeMode.system =>
         WidgetsBinding.instance.platformDispatcher.platformBrightness,
     };
-    final activeProfile = settingsRepository.activeAppearanceProfile;
-    final initialPalette = AppPalette.forProfile(
-      activeProfile,
-      initialBrightness,
-    );
+    final initialPalette = initialBrightness == Brightness.dark
+        ? AppPalette.dark : AppPalette.light;
     await windowManager.initialize(
       backgroundColor: initialPalette.background,
       iconPath: appIconFilePath(),

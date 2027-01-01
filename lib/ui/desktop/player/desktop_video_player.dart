@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
@@ -6,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app.dart';
-import 'package:media_kit_video/media_kit_video.dart';
+import 'flow_controls.dart';
 import '../../../core/config/models/vod_config.dart';
 import '../../../core/platform/android_system_bridge.dart';
 import 'player_touch_gestures.dart';
@@ -259,10 +260,10 @@ class PlayerAudioTracksNav {
   final Future<void> Function(TrackInfo track) onSelect;
 
   const PlayerAudioTracksNav({
-    required List<TrackInfo> Function() readTracks,
+    required this._readTracks,
     required this.tracksStream,
     required this.onSelect,
-  }) : _readTracks = readTracks;
+  });
 }
 
 /// 播放器内字幕视图模型（由宿主装配；为空时不显示「字幕」）。
@@ -283,7 +284,7 @@ class PlayerSubtitleTracksNav {
   final SubtitleFilePicker? filePicker;
 
   const PlayerSubtitleTracksNav({
-    required List<TrackInfo> Function() readTracks,
+    required this._readTracks,
     required this.tracksStream,
     required this.onSelect,
     this.onDisable,
@@ -293,7 +294,7 @@ class PlayerSubtitleTracksNav {
     this.onSetScale,
     this.onLoadLocal,
     this.filePicker,
-  }) : _readTracks = readTracks;
+  });
 }
 
 /// 播放器内重置视图模型（由宿主装配；为空时不显示「重置」）。
@@ -382,12 +383,33 @@ buildPlayerTrackNavs(
 
 /// Windows 桌面端高清视频渲染与交互控制播放器组件
 class DesktopVideoPlayer extends ConsumerStatefulWidget {
+  static void requestExit(GlobalKey key) {
+    final state = key.currentState;
+    if (state is _DesktopVideoPlayerState && state.mounted) state._handleExit();
+  }
+
+  /// Let platform Back dismiss a player overlay before leaving playback.
+  static bool dismissOverlay(GlobalKey key) {
+    final state = key.currentState;
+    if (state is! _DesktopVideoPlayerState) return false;
+    if (state._panelOpen) {
+      state._closePanel();
+      return true;
+    }
+    if (state._showPlaybackInfo) {
+      state._setPlaybackInfoVisible(false);
+      return true;
+    }
+    return false;
+  }
+
   final MpvPlayerEngine playerEngine;
   final DesktopWindowManager windowManager;
 
   /// 画面缩放模式（`PlayerSettings.scale`）：决定视频纹理在窗口中的适配方式
   final String scale;
   final VoidCallback? onBack;
+  final bool returnToInline;
   final Future<PlaybackToggleResult?> Function()? onTogglePlayback;
 
   /// 可替换平台视频表面，控制栏与播放状态仍使用同一条真实渲染链路。
@@ -564,6 +586,7 @@ class DesktopVideoPlayer extends ConsumerStatefulWidget {
     this.autoHideCursor = true,
     this.scale = 'fit',
     this.onBack,
+    this.returnToInline = false,
     this.onTogglePlayback,
     this.videoSurface,
     this.embeddedPlayback,
@@ -633,7 +656,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
         if (!mounted || widget.preparing != null) return;
         final seconds = (length.inMilliseconds / 1000).toStringAsFixed(2)
             .replaceFirst(RegExp(r'\.?0+$'), '');
-        _osdController.show(Icons.fast_forward_rounded, '已跳过广告 · $seconds 秒',
+        _osdController.show(XtvIcons.fastForward, '已跳过广告 · $seconds 秒',
             duration: const Duration(seconds: 3));
       });
     } on UnimplementedError {
@@ -703,10 +726,10 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
 
   bool get _hasEditableFocus => playerShortcutHasEditableFocus();
 
-  String _shortcutLabel(PlayerShortcutAction action) => widget.shortcuts
-      .keysFor(action)
-      .map((binding) => binding.label)
-      .join(' / ');
+  String _shortcutLabel(PlayerShortcutAction action) => [
+    ...widget.shortcuts.keysFor(action).map((binding) => binding.label),
+    if (Platform.isWindows && action == PlayerShortcutAction.exitFullscreen) '鼠标侧键',
+  ].join(' / ');
 
   /// 正在识别播放方式 / 按新方式重新起播：顶栏常显。
   bool get _sourceBusy => widget.playbackModeNav?.busy == true;
@@ -827,6 +850,12 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
 
   /// 活跃操作和播放错误期间，控制区必须保持可用。
   bool _touchLocked = false;
+  StreamSubscription<VideoDimensions>? _displaySizeSub;
+
+  void _updateDisplaySize(VideoDimensions size) {
+    widget.windowManager.setVideoSize(size.width, size.height);
+  }
+
   StreamSubscription<AndroidMediaAction>? _androidMediaSub;
   DateTime _lastMediaSessionSync = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -973,15 +1002,9 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       _syncAndroidMediaSession(force: true);
     });
     if (Platform.isAndroid) {
-      unawaited(
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
-      );
-      unawaited(
-        SystemChrome.setPreferredOrientations(const [
-          DeviceOrientation.landscapeLeft,
-          DeviceOrientation.landscapeRight,
-        ]),
-      );
+      _updateDisplaySize(widget.playerEngine.dimensions);
+      _displaySizeSub = widget.playerEngine.dimensionsStream.listen(_updateDisplaySize);
+      unawaited(widget.windowManager.enterFullScreen());
       unawaited(AndroidSystemBridge.instance.setAutoPip(enabled: true));
       _androidMediaSub = AndroidSystemBridge.instance.mediaActionStream.listen((
         event,
@@ -1045,23 +1068,23 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
   void _onSleepTimerTriggered() {
     if (!mounted) return;
     unawaited(widget.playerEngine.pause());
-    _osdController.show(Icons.bedtime_rounded, '定时关闭已暂停播放');
+    _osdController.show(XtvIcons.moon, '定时关闭已暂停播放');
   }
 
   void _handleScreenshot() {
     if (_usingEmbedded) {
-      _osdController.show(Icons.info_outline_rounded, '截图仅支持 mpv 播放器');
+      _osdController.show(XtvIcons.info, '截图仅支持 mpv 播放器');
       return;
     }
     unawaited(
       widget.playerEngine.captureUserScreenshot().then((savedPath) {
         if (!mounted) return;
         if (savedPath == null) {
-          _osdController.show(Icons.error_outline_rounded, '截图失败');
+          _osdController.show(XtvIcons.circleAlert, '截图失败');
         } else {
           final name = savedPath.split(RegExp(r'[\\/]')).last;
           _osdController.show(
-            Icons.camera_alt_rounded,
+            XtvIcons.camera,
             '已保存截图',
             subText: name,
           );
@@ -1076,7 +1099,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       widget.playerEngine.frameStep(back: back).then((ok) {
         if (!mounted || !ok) return;
         _osdController.show(
-          back ? Icons.skip_previous_rounded : Icons.skip_next_rounded,
+          back ? XtvIcons.skipBack : XtvIcons.skipForward,
           back ? '上一帧' : '下一帧',
         );
       }),
@@ -1128,7 +1151,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     final rate = widget.holdRate;
     widget.playerEngine.setRate(rate);
     _osdController.show(
-      Icons.fast_forward_rounded,
+      XtvIcons.fastForward,
       '${_rateLabel(rate)}x ▶▶',
       persistent: true,
     );
@@ -1254,10 +1277,8 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     if (Platform.isAndroid) {
       unawaited(AndroidSystemBridge.instance.setAutoPip(enabled: false));
       unawaited(AndroidSystemBridge.instance.clearMediaSession());
-      unawaited(
-        SystemChrome.setPreferredOrientations(DeviceOrientation.values),
-      );
-      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+      unawaited(_displaySizeSub?.cancel());
+      unawaited(widget.windowManager.restoreForNavigation());
     }
     _cursorIdleTimer?.cancel();
     _channelWheelBurst?.cancel();
@@ -1587,9 +1608,9 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
             togglePlayback(widget.playerEngine));
     if (!mounted || result == null) return;
     if (result == PlaybackToggleResult.paused) {
-      _osdController.show(Icons.pause_rounded, '已暂停');
+      _osdController.show(XtvIcons.pause, '已暂停');
     } else {
-      _osdController.show(Icons.play_arrow_rounded, '播放中');
+      _osdController.show(XtvIcons.play, '播放中');
     }
     _onUserActivity(revision: focusRevision);
   }
@@ -1598,7 +1619,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     // 直播没有可 seek 的时间轴：UI 层先兜底拒绝（引擎侧还有一层，
     // 防止画中画 / 脚本等将来新增的入口把直播推进「seek → 流错误 → 重连」）。
     if (_isLiveMode) {
-      _osdController.show(Icons.live_tv_rounded, '直播不支持拖动');
+      _osdController.show(XtvIcons.tvMinimalPlay, '直播不支持拖动');
       _onUserActivity();
       return;
     }
@@ -1606,7 +1627,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     final dur = widget.playerEngine.duration;
     // 切换广告分片时可能暂报零时长或短片时长，不能把快进限幅成回跳。
     if (dur <= Duration.zero || (delta > Duration.zero && curPos > dur)) {
-      _osdController.show(Icons.schedule_rounded, '时间轴暂不可用');
+      _osdController.show(XtvIcons.clock, '时间轴暂不可用');
       _onUserActivity();
       return;
     }
@@ -1619,7 +1640,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
 
     final isForward = delta > Duration.zero;
     _osdController.show(
-      isForward ? Icons.fast_forward_rounded : Icons.fast_rewind_rounded,
+      isForward ? XtvIcons.fastForward : XtvIcons.rewind,
       '${isForward ? '+' : ''}${delta.inSeconds}s',
       subText: '${_formatDuration(targetDuration)} / ${_formatDuration(dur)}',
     );
@@ -1643,7 +1664,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     if (targetVol > 0) _lastUnmutedVolume = targetVol;
 
     _osdController.show(
-      targetVol == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+      targetVol == 0 ? XtvIcons.volumeX : XtvIcons.volume2,
       '音量: ${targetVol.toInt()}%',
     );
     _commitVolume(targetVol);
@@ -1661,7 +1682,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     if (currentVol > 0) {
       _lastUnmutedVolume = currentVol;
       widget.playerEngine.setVolume(0.0);
-      _osdController.show(Icons.volume_off_rounded, '已静音');
+      _osdController.show(XtvIcons.volumeX, '已静音');
       _commitVolume(0);
     } else {
       final restoreVol =
@@ -1670,7 +1691,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
               .toDouble();
       widget.playerEngine.setVolume(restoreVol);
       _osdController.show(
-        Icons.volume_up_rounded,
+        XtvIcons.volume2,
         '音量: ${restoreVol.toInt()}%',
       );
       _commitVolume(restoreVol);
@@ -1686,7 +1707,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     widget.playerEngine.setRate(targetRate);
     widget.onRateCommitted?.call(targetRate);
 
-    _osdController.show(Icons.speed_rounded, '倍速: ${targetRate}x');
+    _osdController.show(XtvIcons.gauge, '倍速: ${targetRate}x');
     _onUserActivity();
   }
 
@@ -1694,7 +1715,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     final nav = widget.episodeNav;
     if (nav == null || nav.switching || !nav.canPrev) return;
     _holdGesture.cancel();
-    _osdController.show(Icons.skip_previous_rounded, '上一集');
+    _osdController.show(XtvIcons.skipBack, '上一集');
     nav.onPrevEpisode();
     _onUserActivity();
   }
@@ -1703,7 +1724,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     final nav = widget.episodeNav;
     if (nav == null || nav.switching || !nav.canNext) return;
     _holdGesture.cancel();
-    _osdController.show(Icons.skip_next_rounded, '下一集');
+    _osdController.show(XtvIcons.skipForward, '下一集');
     nav.onNextEpisode();
     _onUserActivity();
   }
@@ -1711,7 +1732,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
   void _handleRefresh() {
     final nav = widget.refreshNav;
     if (nav == null || nav.busy) return;
-    _osdController.show(Icons.refresh_rounded, '刷新中…');
+    _osdController.show(XtvIcons.refreshCw, '刷新中…');
     nav.onRefresh();
     _onUserActivity();
   }
@@ -1760,7 +1781,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
         message: _automaticSkipDecision().message,
         child: _ControlButton(
           key: const ValueKey('player-bottom-skip'),
-          icon: Icons.flag_outlined,
+          icon: XtvIcons.flag,
           onPressed: _handleAutomaticSkip,
         ),
       ),
@@ -1796,7 +1817,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
   }
 
   void _onSurfacePointerDown(PointerDownEvent event) {
-    if (event.kind == PointerDeviceKind.mouse) {
+    if (event.kind == PointerDeviceKind.mouse && event.buttons == kPrimaryMouseButton) {
       _surfaceMousePresses.add(event.pointer);
     }
   }
@@ -1861,7 +1882,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       return;
     }
     _osdController.show(
-      Icons.brightness_6_rounded,
+      XtvIcons.sunMedium,
       '视频亮度: ${videoBrightnessLabel(value)}',
     );
   }
@@ -1939,26 +1960,26 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
           value: 0,
           enabled: !blocked,
           height: 36,
-          child: _menuIconRow(Icons.skip_next_rounded, '设为片头（$at）'),
+          child: _menuIconRow(XtvIcons.skipForward, '设为片头（$at）'),
         ),
         PlayerActionMenuItem<int>(
           value: 1,
           enabled: !blocked,
           height: 36,
-          child: _menuIconRow(Icons.skip_previous_rounded, '设为片尾（$at）'),
+          child: _menuIconRow(XtvIcons.skipBack, '设为片尾（$at）'),
         ),
         const PopupMenuDivider(),
         PlayerActionMenuItem<int>(
           value: 2,
           enabled: nav.openingMs > 0,
           height: 36,
-          child: _menuIconRow(Icons.close_rounded, '清除片头'),
+          child: _menuIconRow(XtvIcons.x, '清除片头'),
         ),
         PlayerActionMenuItem<int>(
           value: 3,
           enabled: nav.endingMs > 0,
           height: 36,
-          child: _menuIconRow(Icons.close_rounded, '清除片尾'),
+          child: _menuIconRow(XtvIcons.x, '清除片尾'),
         ),
       ],
     );
@@ -1980,7 +2001,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     final nav = widget.replayNav;
     if (nav == null || nav.busy) return;
     nav.onReplay();
-    _osdController.show(Icons.replay_rounded, '从头重播');
+    _osdController.show(XtvIcons.rotateCcw, '从头重播');
     _onUserActivity();
   }
 
@@ -1989,7 +2010,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     if (widget.preparing != null) {
       final cancel = widget.onCancelPrepare;
       if (cancel != null) {
-        _osdController.show(Icons.close_rounded, '已取消播放准备');
+        _osdController.show(XtvIcons.x, '已取消播放准备');
         cancel();
         return;
       }
@@ -2001,12 +2022,12 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     // 画中画优先还原：Esc 是小窗的标准退出路径（skill `escape-routes`）。
     if (widget.windowManager.isPipNotifier.value) {
       unawaited(widget.windowManager.exitPip());
-      _osdController.show(Icons.open_in_full_rounded, '已还原窗口');
+      _osdController.show(XtvIcons.expand, '已还原窗口');
       return;
     }
     if (widget.windowManager.isFullScreenNotifier.value) {
       widget.windowManager.toggleFullScreen();
-      _osdController.show(Icons.fullscreen_exit_rounded, '退出全屏');
+      _osdController.show(XtvIcons.minimize, '退出全屏');
     } else if (widget.onBack != null) {
       widget.onBack!();
     }
@@ -2020,6 +2041,12 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       return;
     }
     final manager = widget.windowManager;
+    if (widget.returnToInline && !manager.isPipNotifier.value &&
+        (Platform.isAndroid || manager.isFullScreenNotifier.value) &&
+        widget.onBack != null) {
+      widget.onBack!();
+      return;
+    }
     if (manager.isPipNotifier.value) {
       unawaited(manager.exitPip().then((_) => manager.toggleFullScreen()));
       return;
@@ -2247,11 +2274,11 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                 unawaited(
                   manager.exitPip().then((_) => manager.toggleFullScreen()),
                 );
-                _osdController.show(Icons.fullscreen_rounded, '还原并全屏');
+                _osdController.show(XtvIcons.maximize, '还原并全屏');
                 return null;
               }
               manager.toggleFullScreen();
-              _osdController.show(Icons.fullscreen_rounded, '切换全屏');
+              _osdController.show(XtvIcons.maximize, '切换全屏');
               return null;
             },
           ),
@@ -2309,23 +2336,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                               child: session != null
                                   ? _embeddedVideo(session)
                                   : widget.videoSurface ??
-                                        ValueListenableBuilder<int>(
-                                          valueListenable:
-                                              widget.playerEngine.videoRevision,
-                                          builder: (context, _, _) {
-                                            final controller = widget
-                                                .playerEngine
-                                                .videoController;
-                                            return Video(
-                                              key: ObjectKey(controller),
-                                              controller: controller,
-                                              controls: NoVideoControls,
-                                              fit: videoFitForScale(
-                                                widget.scale,
-                                              ),
-                                            );
-                                          },
-                                        ),
+                                        MpvPicture(widget.playerEngine, fit: videoFitForScale(widget.scale)),
                             ),
                             builder: (context, videoChild) => Platform.isAndroid
                                 ? PlayerTouchGestureLayer(
@@ -2349,7 +2360,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                                         _hideControlsTimer?.cancel();
                                       }
                                     },
-                                    onTogglePlayPause: _togglePlayPause,
+                                    onToggleFullscreen: _handleSurfaceDoubleTap,
                                     onSeekCommit: (target) => unawaited(
                                       widget.playerEngine.seek(target),
                                     ),
@@ -2453,6 +2464,10 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                   ),
                 ),
 
+                if (_chromeVisible && !pip && !_isLiveMode && !_panelOpen &&
+                    widget.preparing == null && !_hasPlaybackError)
+                  Positioned.fill(child: FlowShortcuts(widget.playerEngine,
+                    toggle: _togglePlayPause, back: widget.onBack, onAction: _startHideTimer)),
                 // 4. 顶部半透明渐变控制条
                 // §39：准备态期间顶栏常驻（否则返回按钮会随自动隐藏一起消失，
                 // 而整屏准备浮层又挡住返回，用户就彻底没有出口了）。
@@ -2460,14 +2475,14 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                   top: 0,
                   left: 0,
                   right: 0,
-                  child: RepaintBoundary(
-                    child: AnimatedSlide(
+                  child: AnimatedSlide(
                     offset: _chromeVisible && !pip
                         ? Offset.zero
                         : const Offset(0, -1),
                     duration: _chromeMotion(context, visible: _chromeVisible),
-                    curve: _chromeVisible ? AppMotion.ease : Curves.easeInCubic,
-                    child: Column(
+                    curve: Platform.isAndroid ? Curves.easeOutCubic
+                        : _chromeVisible ? AppMotion.ease : Curves.easeInCubic,
+                    child: RepaintBoundary(child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -2479,6 +2494,8 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                             descendantsAreFocusable: !pip,
                             child: _PlayerTopBar(
                               key: const ValueKey('player-top-bar'),
+                              skip: !_isLiveMode && widget.preparing == null
+                                  ? SkipIntroArrow(widget.playerEngine) : null,
                               title:
                                   widget.playbackTitle ??
                                   widget.playerEngine.currentSpec?.title ??
@@ -2536,13 +2553,13 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                 // 6. 底部播放控制面板
                 _buildBottomChrome(
                   pip: pip,
-                  child: RepaintBoundary(
-                    child: AnimatedSlide(
+                  child: AnimatedSlide(
                     duration: _chromeMotion(context, visible: _chromeVisible),
-                    curve: _chromeVisible ? AppMotion.ease : Curves.easeInCubic,
+                    curve: Platform.isAndroid ? Curves.easeOutCubic
+                        : _chromeVisible ? AppMotion.ease : Curves.easeInCubic,
                     // 按自身高度完整出屏，兼容按钮换行和文字缩放。
                     offset: _chromeVisible ? Offset.zero : const Offset(0, 1),
-                    child: Focus(
+                    child: RepaintBoundary(child: Focus(
                       key: _bottomBarLayoutKey,
                       focusNode: _bottomBarFocusNode,
                       // 纯焦点信号监听，不进语义树（避免改变逐帧语义增量）。
@@ -2586,7 +2603,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                                                 enabled:
                                                     !nav.busy &&
                                                     widget.preparing == null,
-                                                icon: Icons.refresh_rounded,
+                                                icon: XtvIcons.refreshCw,
                                                 tooltip: '刷新播放',
                                                 onPressed: _handleRefresh,
                                               ),
@@ -2595,7 +2612,18 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                                           ]),
                                           _buildControlGroup([
                                             if (_hasDanmaku)
-                                              _buildDanmakuButton(),
+                                              _buildDanmakuButton()
+                                            else if (widget.onConfigureDanmaku != null)
+                                              _buildBottomControlTooltip(
+                                                iconOnly: true,
+                                                message: '配置弹幕服务',
+                                                child: _ControlButton(
+                                                  icon: XtvIcons.messageSquareText,
+                                                  onPressed: () => _openPanel(_PlayerPage.danmaku),
+                                                ),
+                                              ),
+                                            if (!_isLiveMode && widget.preparing == null)
+                                              FlowMediaActions(widget.playerEngine),
                                             if (_canSearchDanmaku)
                                               _buildBottomControlTooltip(
                                                 iconOnly: true,
@@ -2606,8 +2634,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                                                   key: const ValueKey(
                                                     'player-bottom-danmaku-search',
                                                   ),
-                                                  icon: Icons
-                                                      .manage_search_rounded,
+                                                  icon: XtvIcons.search,
                                                   onPressed: _hasDanmakuSearch
                                                       ? _openDanmakuSearch
                                                       : null,
@@ -2779,7 +2806,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     if (_hasLiveChannels || nav == null) return null;
     return _buildEpisodeButton(
       enabled: nav.canPrev && !nav.switching,
-      icon: Icons.skip_previous_rounded,
+      icon: XtvIcons.skipBack,
       tooltip: '上一集 (${_shortcutLabel(PlayerShortcutAction.previousEpisode)})',
       onPressed: _handlePrevEpisode,
     );
@@ -2790,7 +2817,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     if (_hasLiveChannels || nav == null) return null;
     return _buildEpisodeButton(
       enabled: nav.canNext && !nav.switching,
-      icon: Icons.skip_next_rounded,
+      icon: XtvIcons.skipForward,
       tooltip: '下一集 (${_shortcutLabel(PlayerShortcutAction.nextEpisode)})',
       onPressed: _handleNextEpisode,
     );
@@ -3057,7 +3084,9 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
   /// 鼠标与键盘路径都汇到 `_showControls` 这一处状态，节奏天然一致；
   /// 系统开启「减少动画」时瞬切（skill `reduced-motion`）。
   Duration _chromeMotion(BuildContext context, {required bool visible}) =>
-      AppMotion.durationOf(context, visible ? AppMotion.enter : AppMotion.exit);
+      AppMotion.durationOf(context, visible
+          ? (Platform.isAndroid ? const Duration(milliseconds: 165) : AppMotion.enter)
+          : AppMotion.exit);
 
   Widget _buildMiniProgressLine(BuildContext context) {
     if (_isLiveMode) return const SizedBox.shrink();
@@ -3136,7 +3165,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
               '${isPlaying ? '暂停' : '播放'} '
               '(${_shortcutLabel(PlayerShortcutAction.playPause)})',
           child: _ControlButton(
-            icon: isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            icon: isPlaying ? XtvIcons.pause : XtvIcons.play,
             iconSize: 24,
             primary: true,
             onPressed: _togglePlayPause,
@@ -3243,7 +3272,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       final turningOn = !liveNav.enabled.value;
       liveNav.onToggle();
       _osdController.show(
-        turningOn ? Icons.subtitles_rounded : Icons.subtitles_off_rounded,
+        turningOn ? XtvIcons.captions : XtvIcons.captionsOff,
         turningOn
             ? (liveNav.status() == LiveDanmakuStatus.ready
                   ? '弹幕已开启'
@@ -3258,7 +3287,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     nav.onToggle();
     final state = nav.state.value;
     _osdController.show(
-      turningOn ? Icons.subtitles_rounded : Icons.subtitles_off_rounded,
+      turningOn ? XtvIcons.captions : XtvIcons.captionsOff,
       turningOn
           ? (state.phase == DanmakuLoadPhase.ready
                 ? '弹幕已开启'
@@ -3369,7 +3398,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     // 弹窗选中后自己关掉：这里补一个 OSD，确认换源已经生效
     if (after.phase == DanmakuLoadPhase.ready &&
         after.candidate?.url != before) {
-      _osdController.show(Icons.subtitles_rounded, '弹幕已切换');
+      _osdController.show(XtvIcons.captions, '弹幕已切换');
     }
   }
 
@@ -3433,11 +3462,8 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
           children: [
             _ControlButton(
               key: const ValueKey('player-danmaku-toggle'),
-              icon: enabled
-                  ? Icons.subtitles_rounded
-                  : Icons.subtitles_off_rounded,
+              icon: XtvIcons.messageSquareText,
               selected: enabled,
-              danmaku: true,
               onPressed: _handleToggleDanmaku,
             ),
             if (enabled && busy)
@@ -3470,8 +3496,8 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
         message: _showPlaybackInfo ? '隐藏播放信息' : '显示播放信息',
         child: _ControlButton(
           icon: _showPlaybackInfo
-              ? Icons.info_rounded
-              : Icons.info_outline_rounded,
+              ? XtvIcons.info
+              : XtvIcons.info,
           onPressed: () =>
               setState(() => _showPlaybackInfo = !_showPlaybackInfo),
         ),
@@ -3485,7 +3511,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       message:
           '全屏 (${_shortcutLabel(PlayerShortcutAction.toggleFullscreen)} / 双击)',
       child: _ControlButton(
-        icon: Icons.fullscreen_rounded,
+        icon: XtvIcons.maximize,
         iconSize: 22,
         onPressed: () => widget.windowManager.toggleFullScreen(),
       ),
@@ -3496,7 +3522,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     try {
       await widget.windowManager.toggleAlwaysOnTop();
     } catch (_) {
-      if (mounted) _osdController.show(Icons.warning_rounded, '无法切换窗口置顶');
+      if (mounted) _osdController.show(XtvIcons.triangleAlert, '无法切换窗口置顶');
     }
   }
 
@@ -3507,7 +3533,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       message:
           '画中画（小窗悬浮播放，${_shortcutLabel(PlayerShortcutAction.exitFullscreen)} 还原）',
       child: _ControlButton(
-        icon: Icons.picture_in_picture_alt_rounded,
+        icon: XtvIcons.pictureInPicture2,
         iconSize: 22,
         onPressed: () => unawaited(widget.windowManager.enterPip()),
       ),
@@ -3570,12 +3596,12 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                     message:
                         '还原窗口 (${_shortcutLabel(PlayerShortcutAction.exitFullscreen)})',
                     child: _ControlButton(
-                      icon: Icons.open_in_full_rounded,
+                      icon: XtvIcons.expand,
                       iconSize: 22,
                       onPressed: () {
                         unawaited(widget.windowManager.exitPip());
                         _osdController.show(
-                          Icons.open_in_full_rounded,
+                          XtvIcons.expand,
                           '已还原窗口',
                         );
                       },
@@ -3590,7 +3616,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                     message: '退出修狗 TV',
                     child: _ControlButton(
                       key: const ValueKey('player-pip-quit'),
-                      icon: Icons.close_rounded,
+                      icon: XtvIcons.x,
                       iconSize: 22,
                       onPressed: () async {
                         final client = ref.read(detachedPlaybackClientProvider);
@@ -3601,7 +3627,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                             await client.request('app.quit', const {});
                           }
                         } catch (_) {
-                          if (mounted) _osdController.show(Icons.warning_rounded, '退出失败，请重试');
+                          if (mounted) _osdController.show(XtvIcons.triangleAlert, '退出失败，请重试');
                         }
                       },
                     ),
@@ -3761,7 +3787,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
           message: '播放面板',
           child: _ControlButton(
             key: const ValueKey('player-panel-toggle'),
-            icon: Icons.view_sidebar_outlined,
+            icon: XtvIcons.panelLeft,
             selected: _panelOpen,
             onPressed: _togglePanel,
           ),
@@ -3790,7 +3816,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
             child: Row(
               children: [
                 Icon(
-                  Icons.memory_rounded,
+                  XtvIcons.cpu,
                   size: 18,
                   color: context.isGlass ? PlayerGlass.muted : AppPalette.dark.t2,
                 ),
@@ -3828,7 +3854,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                       } catch (_) {
                         if (mounted) {
                           _osdController.show(
-                            Icons.warning_rounded,
+                            XtvIcons.triangleAlert,
                             '解码方式保存失败',
                           );
                         }
@@ -3866,18 +3892,18 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
               try {
                 await repo.updatePlayerSettings(repo.playerSettings.copyWith(anime4k: mode));
               } catch (_) {
-                if (mounted) _osdController.show(Icons.warning_rounded, 'Anime4K 设置保存失败');
+                if (mounted) _osdController.show(XtvIcons.triangleAlert, 'Anime4K 设置保存失败');
               }
             },
             itemBuilder: (_) => [
-              for (final mode in Anime4K.values)
+              for (final mode in Anime4K.available)
                 PlayerSelectMenuItem<Anime4K>(
                   value: mode,
                   checked: current == mode,
                   child: Text(mode.label),
                 ),
             ],
-            child: _panelRow(icon: Icons.auto_fix_high_rounded,
+            child: _panelRow(icon: XtvIcons.wandSparkles,
                 label: 'Anime4K', value: current.label),
           ),
         );
@@ -3918,7 +3944,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                     );
                   } catch (_) {
                     if (mounted) {
-                      _osdController.show(Icons.warning_rounded, '超分设置保存失败');
+                      _osdController.show(XtvIcons.triangleAlert, '超分设置保存失败');
                     }
                   }
                 },
@@ -3931,7 +3957,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                     ),
                 ],
                 child: _panelRow(
-                  icon: Icons.hd_outlined,
+                  icon: XtvIcons.monitorCheck,
                   label: '实拍超分',
                   value: current.label,
                 ),
@@ -3986,7 +4012,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       imageRows.add(
         _buildScaleSelector(
           rowBuilder: (label) => _panelRow(
-            icon: Icons.aspect_ratio_rounded,
+            icon: XtvIcons.proportions,
             label: '画面比例',
             value: label,
           ),
@@ -4002,13 +4028,15 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
         (defaultTargetPlatform == TargetPlatform.windows ||
             defaultTargetPlatform == TargetPlatform.macOS)) {
       imageRows.add(_superResSelector());
+    }
+    if (!_usingEmbedded && (Platform.isAndroid || Platform.isWindows || Platform.isMacOS)) {
       imageRows.add(_animeSelector());
     }
     if (!_usingEmbedded && widget.subtitleTracksNav != null) {
       trackRows.add(
         _buildSubtitleSelector(
           rowBuilder: (tracks) => _panelRow(
-            icon: Icons.subtitles_rounded,
+            icon: XtvIcons.captions,
             label: '字幕',
             value: tracks.any((t) => t.isSelected)
                 ? tracks.firstWhere((t) => t.isSelected).displayName
@@ -4021,7 +4049,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
         widget.subtitleTracksNav?.readSession != null) {
       trackRows.add(
         _panelRow(
-          icon: Icons.subtitles_rounded,
+          icon: XtvIcons.captions,
           label: '字幕需切换到 mpv',
           trailing: const SizedBox.shrink(),
         ),
@@ -4031,7 +4059,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       trackRows.add(
         _buildAudioSelector(
           rowBuilder: (tracks) => _panelRow(
-            icon: Icons.audiotrack_rounded,
+            icon: XtvIcons.music,
             label: '音轨',
             value: tracks.isEmpty
                 ? null
@@ -4050,7 +4078,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       trackRows.add(
         _buildVideoSelector(
           rowBuilder: (tracks, selectedId) => _panelRow(
-            icon: Icons.video_settings_rounded,
+            icon: XtvIcons.settings2,
             label: '视轨',
             value: switch (selectedId) {
               'auto' => '自动选择',
@@ -4076,8 +4104,8 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
         qualityRows.add(
           _panelActionRow(
             icon: selected
-                ? Icons.check_circle_rounded
-                : Icons.high_quality_rounded,
+                ? XtvIcons.circleCheck
+                : XtvIcons.badgeCheck,
             label: qualityNav.names[index],
             value: qualityNav.busy
                 ? '切换中…'
@@ -4218,7 +4246,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
               ),
             trailing ??
                 Icon(
-                  Icons.chevron_right_rounded,
+                  XtvIcons.chevronRight,
                   size: 16,
                   color: glass ? PlayerGlass.muted : AppPalette.dark.t3,
                 ),
@@ -4270,7 +4298,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       radius: AppRadii.pill,
       child: IconButton(
         icon: Icon(
-          Icons.close_rounded,
+          XtvIcons.x,
           size: 16,
           color: AppPalette.dark.t2.withValues(
             alpha: onPressed == null ? .4 : 1,
@@ -4315,7 +4343,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
               hoverColor: AppOverlay.fillHover,
               onTap: () {
                 widget.playerEngine.seek(Duration(milliseconds: nav.openingMs));
-                _osdController.show(Icons.skip_next_rounded, '已跳过片头');
+                _osdController.show(XtvIcons.skipForward, '已跳过片头');
                 _onUserActivity();
               },
               child: Container(
@@ -4328,7 +4356,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.skip_next_rounded,
+                      XtvIcons.skipForward,
                       size: 16,
                       color: AppOverlay.foreground,
                     ),
@@ -4477,7 +4505,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                     child: Icon(
-                      Icons.subtitles_rounded,
+                      XtvIcons.captions,
                       color: _chromeInk,
                       size: 20,
                     ),
@@ -4511,7 +4539,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                         message: t.displayName,
                         excludeFromSemantics: true,
                         child: _menuIconRow(
-                          Icons.subtitles_rounded,
+                          XtvIcons.captions,
                           t.displayName,
                         ),
                       ),
@@ -4551,7 +4579,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
           onTap: session == null
               ? null
               : () => handle(_loadLocalSubtitle(nav, session, current)),
-          child: _menuIconRow(Icons.folder_open_rounded, loadLabel),
+          child: _menuIconRow(XtvIcons.folderOpen, loadLabel),
         ),
       if (nav.onSetScale != null)
         ...subtitleScaleMenuItems(
@@ -4571,27 +4599,27 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
   ) async {
     if (!current()) return;
     if (nav.canScale?.call() != true) {
-      _osdController.show(Icons.error_outline_rounded, '当前字幕轨不支持调整字号');
+      _osdController.show(XtvIcons.circleAlert, '当前字幕轨不支持调整字号');
       return;
     }
     try {
       final applied = await nav.onSetScale!(factor);
       if (applied && current()) {
         _osdController.show(
-          Icons.format_size,
+          XtvIcons.caseSensitive,
           '字幕字号：${(factor * 100).round()}%',
         );
       }
     } on UnsupportedError catch (error) {
       if (current()) {
         _osdController.show(
-          Icons.error_outline_rounded,
+          XtvIcons.circleAlert,
           error.message ?? '当前字幕轨不支持调整字号',
         );
       }
     } catch (_) {
       if (current()) {
-        _osdController.show(Icons.error_outline_rounded, '调整字幕字号失败');
+        _osdController.show(XtvIcons.circleAlert, '调整字幕字号失败');
       }
     }
   }
@@ -4610,18 +4638,18 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       failure = '加载本地字幕失败，请检查文件是否可读';
       final loaded = await nav.onLoadLocal!(path, session: session);
       if (loaded && current()) {
-        _osdController.show(Icons.subtitles_rounded, '已加载本地字幕');
+        _osdController.show(XtvIcons.captions, '已加载本地字幕');
       }
     } on UnsupportedError catch (error) {
       if (current()) {
         _osdController.show(
-          Icons.error_outline_rounded,
+          XtvIcons.circleAlert,
           error.message ?? failure,
         );
       }
     } catch (_) {
       if (current()) {
-        _osdController.show(Icons.error_outline_rounded, failure);
+        _osdController.show(XtvIcons.circleAlert, failure);
       }
     } finally {
       _loadingLocalSubtitle = false;
@@ -4664,7 +4692,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                     child: Icon(
-                      Icons.audiotrack_rounded,
+                      XtvIcons.music,
                       color: _chromeInk,
                       size: 20,
                     ),
@@ -4688,7 +4716,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                             value: 'audio:${t.id}',
                             checked: t.isSelected,
                             child: _menuIconRow(
-                              Icons.audiotrack_rounded,
+                              XtvIcons.music,
                               t.displayName,
                             ),
                           ),
@@ -4743,7 +4771,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                     child: Icon(
-                      Icons.video_settings_rounded,
+                      XtvIcons.settings2,
                       color: _chromeInk,
                       size: 20,
                     ),
@@ -4764,7 +4792,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                     value: 'video:${t.id}',
                     checked: selectedId == 'video:${t.id}',
                     child: _menuIconRow(
-                      Icons.video_settings_rounded,
+                      XtvIcons.settings2,
                       t.displayName,
                     ),
                   ),
@@ -4807,7 +4835,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                 child: Icon(
-                  Icons.aspect_ratio_rounded,
+                  XtvIcons.proportions,
                   color: _chromeInk,
                   size: 20,
                 ),
@@ -4837,22 +4865,22 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
         if (disable == null) return;
         await disable();
         if (!mounted) return;
-        _osdController.show(Icons.subtitles_off_rounded, '字幕: 已关闭');
+        _osdController.show(XtvIcons.captionsOff, '字幕: 已关闭');
         return;
       }
       final track = tracks.firstWhere((t) => 'sub:${t.id}' == value);
       await nav.onSelect(track);
       if (!mounted) return;
-      _osdController.show(Icons.subtitles_rounded, '字幕: ${track.displayName}');
+      _osdController.show(XtvIcons.captions, '字幕: ${track.displayName}');
     } on UnsupportedError catch (error) {
       if (!mounted) return;
       _osdController.show(
-        Icons.error_outline_rounded,
+        XtvIcons.circleAlert,
         error.message ?? '播放器未能启用这条字幕',
       );
     } catch (_) {
       if (!mounted) return;
-      _osdController.show(Icons.error_outline_rounded, '切换失败，请稍后再试');
+      _osdController.show(XtvIcons.circleAlert, '切换失败，请稍后再试');
     }
   }
 
@@ -4865,10 +4893,10 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       final track = tracks.firstWhere((t) => 'audio:${t.id}' == value);
       await nav.onSelect(track);
       if (!mounted) return;
-      _osdController.show(Icons.audiotrack_rounded, '音轨: ${track.displayName}');
+      _osdController.show(XtvIcons.music, '音轨: ${track.displayName}');
     } catch (_) {
       if (!mounted) return;
-      _osdController.show(Icons.error_outline_rounded, '切换失败，请稍后再试');
+      _osdController.show(XtvIcons.circleAlert, '切换失败，请稍后再试');
     }
   }
 
@@ -4890,12 +4918,12 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       if (!mounted) return;
       setState(() => _videoSelectionOverride = value);
       _osdController.show(
-        Icons.video_settings_rounded,
+        XtvIcons.settings2,
         '视轨: ${track.displayName}',
       );
     } catch (_) {
       if (!mounted) return;
-      _osdController.show(Icons.error_outline_rounded, '切换失败，请稍后再试');
+      _osdController.show(XtvIcons.circleAlert, '切换失败，请稍后再试');
     }
   }
 
@@ -4906,12 +4934,12 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
       await callback(value);
       if (!mounted) return;
       _osdController.show(
-        Icons.aspect_ratio_rounded,
+        XtvIcons.proportions,
         '画面比例: ${PlayerSettings.labelOf(PlayerSettings.scaleOptions, value)}',
       );
     } catch (_) {
       if (!mounted) return;
-      _osdController.show(Icons.error_outline_rounded, '画面比例保存失败，请重试');
+      _osdController.show(XtvIcons.circleAlert, '画面比例保存失败，请重试');
     }
   }
 
@@ -4928,10 +4956,10 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
     try {
       await nav.onReset();
       if (!mounted) return;
-      _osdController.show(Icons.restart_alt_rounded, '已重置播放器数据');
+      _osdController.show(XtvIcons.rotateCcw, '已重置播放器数据');
     } catch (_) {
       if (!mounted) return;
-      _osdController.show(Icons.error_outline_rounded, '重置失败，请稍后再试');
+      _osdController.show(XtvIcons.circleAlert, '重置失败，请稍后再试');
     }
   }
 
@@ -4951,8 +4979,8 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                   '(${_shortcutLabel(PlayerShortcutAction.toggleMute)})',
               child: _ControlButton(
                 icon: vol == 0
-                    ? Icons.volume_off_rounded
-                    : Icons.volume_up_rounded,
+                    ? XtvIcons.volumeX
+                    : XtvIcons.volume2,
                 onPressed: _handleToggleMute,
               ),
             ),
@@ -5005,7 +5033,6 @@ class _ControlButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool selected;
   final bool primary;
-  final bool danmaku;
 
   const _ControlButton({
     super.key,
@@ -5014,7 +5041,6 @@ class _ControlButton extends StatelessWidget {
     this.onPressed,
     this.selected = false,
     this.primary = false,
-    this.danmaku = false,
   });
 
   @override
@@ -5024,9 +5050,7 @@ class _ControlButton extends StatelessWidget {
       radius: AppRadii.pill,
       color: glass ? PlayerGlass.mint : AppPalette.dark.ink,
       child: IconButton(
-        icon: glass && danmaku
-            ? _GlassDanmakuIcon(enabled: selected)
-            : icon == Icons.play_arrow_rounded
+        icon: icon == XtvIcons.play
             ? Transform.translate(
                 offset: const Offset(1.5, 0),
                 child: Icon(icon, size: iconSize),
@@ -5034,7 +5058,7 @@ class _ControlButton extends StatelessWidget {
             : Icon(icon, size: iconSize),
         style: _playerIconStyle(
           const Size.square(_controlHitSize),
-          selected: selected && !(glass && danmaku),
+          selected: selected,
           glass: glass,
           primary: primary,
         ),

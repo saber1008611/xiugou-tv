@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_palette.dart';
@@ -50,7 +51,7 @@ class EmbyFavoriteBadge extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.all(4),
           child: Icon(
-            Icons.favorite_rounded,
+            XtvIcons.heart,
             size: 12,
             color: Color(0xFFFB7185),
           ),
@@ -79,7 +80,7 @@ class _PosterLabel extends StatelessWidget {
         children: [
           if (checked)
             const Icon(
-              Icons.check_rounded,
+              XtvIcons.check,
               size: 11,
               color: AppOverlay.foreground,
             ),

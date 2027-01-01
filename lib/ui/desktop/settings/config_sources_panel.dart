@@ -418,7 +418,7 @@ class _ConfigSourcesPanelState extends State<ConfigSourcesPanel> {
           title: addLabel,
           child: CurtainButton(
             label: addLabel,
-            icon: Icons.add_rounded,
+            icon: XtvIcons.plus,
             onPressed: _loadingKey == null
                 ? () => widget.onAddConfig(context)
                 : null,
@@ -477,7 +477,7 @@ class _ConfigSourcesPanelState extends State<ConfigSourcesPanel> {
                   child: TextButton.icon(
                     key: const ValueKey('config-source-test-all'),
                     style: sourceTextActionStyle(context, secondary: true),
-                    icon: const Icon(Icons.network_check_outlined, size: 14),
+                    icon: const Icon(XtvIcons.gauge, size: 14),
                     label: Text(_testingAll ? '测试中…' : testAllLabel),
                     onPressed: _testingAll || sources.isEmpty
                         ? null
@@ -583,7 +583,7 @@ class _ConfigSourcesPanelState extends State<ConfigSourcesPanel> {
                     children: [
                       CurtainButton(
                         label: '重新加载',
-                        icon: Icons.refresh_rounded,
+                        icon: XtvIcons.refreshCw,
                         variant: CurtainButtonVariant.secondary,
                         loading: _loadingKey == 'reload',
                         onPressed: canReload && _loadingKey == null
@@ -592,7 +592,7 @@ class _ConfigSourcesPanelState extends State<ConfigSourcesPanel> {
                       ),
                       CurtainButton(
                         label: '导出当前配置',
-                        icon: Icons.file_download_outlined,
+                        icon: XtvIcons.download,
                         variant: CurtainButtonVariant.secondary,
                         loading: _exporting,
                         onPressed: hasConfig && !_exporting ? _export : null,
@@ -600,7 +600,7 @@ class _ConfigSourcesPanelState extends State<ConfigSourcesPanel> {
                       CurtainButton(
                         key: const ValueKey('config-source-self-check'),
                         label: '站点体检',
-                        icon: Icons.memory_outlined,
+                        icon: XtvIcons.cpu,
                         variant: CurtainButtonVariant.secondary,
                         onPressed: selfCheckEnabled && canCheck
                             ? () => _openSelfCheck(config)
@@ -627,7 +627,7 @@ class _ConfigSourcesPanelState extends State<ConfigSourcesPanel> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text('前往通用'),
-                              Icon(Icons.chevron_right_rounded, size: 14),
+                              Icon(XtvIcons.chevronRight, size: 14),
                             ],
                           ),
                         ),
@@ -703,12 +703,12 @@ class _SourceRow extends StatelessWidget {
           _ => null,
         };
     final type = switch (depot) {
-      true => const SourceTableBadge('多仓', icon: Icons.layers_outlined),
+      true => const SourceTableBadge('多仓', icon: XtvIcons.layers),
       false => const SourceTableBadge('单仓', outlined: true),
       null => SourceTableBadge(
         '待识别',
         color: p.warning,
-        icon: Icons.help_outline_rounded,
+        icon: XtvIcons.circleHelp,
       ),
     };
     return SourceCategoryRow(
@@ -732,7 +732,7 @@ class _SourceRow extends StatelessWidget {
         SourceIconButton(
           key: ValueKey('config-source-copy:${entry.location}'),
           tooltip: '复制地址',
-          icon: Icons.copy_outlined,
+          icon: XtvIcons.copy,
           onPressed: loadDisabled ? null : _copy,
         ),
         FocusOutline(
@@ -741,7 +741,7 @@ class _SourceRow extends StatelessWidget {
             key: ValueKey('config-source-more:${entry.location}'),
             tooltip: '更多操作',
             enabled: !loadDisabled,
-            icon: const Icon(Icons.more_horiz_rounded),
+            icon: const Icon(XtvIcons.ellipsis),
             style: sourceIconStyle(context),
             color: p.pop,
             onSelected: (action) => switch (action) {
@@ -756,7 +756,7 @@ class _SourceRow extends StatelessWidget {
                 'test',
                 '测试连通性',
                 key: ValueKey('config-source-test:${entry.location}'),
-                icon: Icons.network_check_outlined,
+                icon: XtvIcons.gauge,
                 enabled: !probing,
               ),
               sourceMenuItem(
@@ -764,20 +764,20 @@ class _SourceRow extends StatelessWidget {
                 'note',
                 '编辑备注',
                 key: ValueKey('config-source-note:${entry.location}'),
-                icon: Icons.chat_bubble_outline_rounded,
+                icon: XtvIcons.messageCircle,
               ),
               sourceMenuItem(
                 context,
                 'rename',
                 '重命名',
-                icon: Icons.edit_outlined,
+                icon: XtvIcons.pencil,
               ),
               const PopupMenuDivider(height: 9),
               sourceMenuItem(
                 context,
                 'remove',
                 '移除',
-                icon: Icons.delete_outline,
+                icon: XtvIcons.trash2,
                 danger: true,
               ),
             ],
@@ -845,10 +845,10 @@ class _ProbeLine extends StatelessWidget {
               ? p.warning
               : p.danger,
           icon: result.ok
-              ? (slow ? Icons.warning_amber_rounded : Icons.check_rounded)
+              ? (slow ? XtvIcons.triangleAlert : XtvIcons.check)
               : invalid
-              ? Icons.warning_amber_rounded
-              : Icons.close_rounded,
+              ? XtvIcons.triangleAlert
+              : XtvIcons.x,
         ),
       );
     }

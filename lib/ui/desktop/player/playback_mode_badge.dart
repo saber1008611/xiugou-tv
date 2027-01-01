@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -226,8 +227,8 @@ class _PlaybackModeBadgeState extends State<PlaybackModeBadge> {
                     else
                       Icon(
                         widget.nav.mode == PlaybackMode.vod
-                            ? Icons.slow_motion_video_rounded
-                            : Icons.sensors_rounded,
+                            ? XtvIcons.circleGauge
+                            : XtvIcons.radio,
                         size: 14,
                         color: _highlight,
                       ),
@@ -244,7 +245,7 @@ class _PlaybackModeBadgeState extends State<PlaybackModeBadge> {
                     if (!busy) ...[
                       const SizedBox(width: 2),
                       const Icon(
-                        Icons.expand_more_rounded,
+                        XtvIcons.chevronDown,
                         size: 16,
                         color: _highlight,
                       ),
@@ -345,7 +346,7 @@ class _ChoiceRow extends StatelessWidget {
             ),
             if (checked) ...[
               const SizedBox(width: 10),
-              Icon(Icons.check_rounded, size: 16, color: context.isGlass ? PlayerGlass.mint : const Color(0xFFFFFFFF)),
+              Icon(XtvIcons.check, size: 16, color: context.isGlass ? PlayerGlass.mint : const Color(0xFFFFFFFF)),
             ],
           ],
         ),

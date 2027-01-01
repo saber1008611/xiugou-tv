@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/api/models/vod_models.dart';
@@ -108,7 +109,7 @@ class _CurtainGalleryState extends State<CurtainGallery> {
                     children: [
                       CurtainButton(
                         label: '播放',
-                        icon: Icons.play_arrow_rounded,
+                        icon: XtvIcons.play,
                         size: CurtainButtonSize.large,
                         onPressed: _message,
                       ),
@@ -144,8 +145,8 @@ class _CurtainGalleryState extends State<CurtainGallery> {
                         child: IconButton(
                           tooltip: '收藏',
                           isSelected: _checked,
-                          selectedIcon: const Icon(Icons.star_rounded),
-                          icon: const Icon(Icons.star_outline_rounded),
+                          selectedIcon: const Icon(XtvIcons.star),
+                          icon: const Icon(XtvIcons.star),
                           onPressed: () => setState(() => _checked = !_checked),
                         ),
                       ),
@@ -186,7 +187,7 @@ class _CurtainGalleryState extends State<CurtainGallery> {
                   const TextField(
                     decoration: InputDecoration(
                       labelText: '搜索影片',
-                      prefixIcon: Icon(Icons.search_rounded),
+                      prefixIcon: Icon(XtvIcons.search),
                     ),
                   ),
                   const TextField(
@@ -293,7 +294,7 @@ class _CurtainGalleryState extends State<CurtainGallery> {
                     ],
                   ),
                   CurtainStatusPanel(
-                    icon: Icons.movie_outlined,
+                    icon: XtvIcons.clapperboard,
                     title: '暂无播放记录',
                     message: '播放过的影片会显示在这里。',
                     actionLabel: '浏览片库',

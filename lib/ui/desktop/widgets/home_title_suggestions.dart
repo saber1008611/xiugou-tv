@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -570,7 +571,7 @@ class _HomeTitleSuggestionsState extends State<HomeTitleSuggestions> {
                             ? '站点筛选'
                             : '站点筛选：${widget.sitesUnavailableReason ?? '当前不可用'}',
                         onPressed: canSelect ? _selectSites : null,
-                        icon: const Icon(Icons.filter_alt_outlined, size: 18),
+                        icon: const Icon(XtvIcons.listFilter, size: 18),
                         style: IconButton.styleFrom(
                           visualDensity: VisualDensity.standard,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -762,7 +763,7 @@ class _HomeTitleSuggestionsState extends State<HomeTitleSuggestions> {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     icon: Icon(
-                      Icons.close_rounded,
+                      XtvIcons.x,
                       size: 14,
                       color: palette.t2,
                     ),

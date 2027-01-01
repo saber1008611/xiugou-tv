@@ -398,7 +398,9 @@ class _PlaybackWindow {
         final latest = repo.findHistoryById(history.id);
         final key = WatchSnapshotStore.keyFor(_configIdentity, history);
         if (key != args['key'] || latest == null ||
-            WatchSnapshotStore.keyFor(_configIdentity, latest) != key) return null;
+            WatchSnapshotStore.keyFor(_configIdentity, latest) != key) {
+          return null;
+        }
         return key;
       }
       final key = keyForOwner();
@@ -544,7 +546,9 @@ class _PlaybackWindow {
         // A config switch may leave the same history ID owned by another source.
         final existing = repo.findHistoryById(record.id);
         if (repo.currentConfigIdentity != _configIdentity && existing != null &&
-            (existing.siteKey != record.siteKey || existing.vodId != record.vodId)) return false;
+            (existing.siteKey != record.siteKey || existing.vodId != record.vodId)) {
+          return false;
+        }
         await repo.addHistory(record);
         if (!current()) return false;
         _historyOwners[record.id] = record;
@@ -556,7 +560,9 @@ class _PlaybackWindow {
         final owned = _historyOwners[args['id']];
         if (record == null || owned == null || record.siteKey != owned.siteKey ||
             record.vodId != owned.vodId || record.timestamp != owned.timestamp ||
-            record.episodeUrl != owned.episodeUrl) return false;
+            record.episodeUrl != owned.episodeUrl) {
+          return false;
+        }
         return await repo.updateHistoryProgress(record.id,
           positionMs: args['positionMs'] as int, durationMs: args['durationMs'] as int);
       case 'history.source':
@@ -564,7 +570,9 @@ class _PlaybackWindow {
         final record = repo.findHistoryById(id);
         final owned = _historyOwners[id];
         if (record == null || owned == null || record.timestamp != owned.timestamp ||
-            record.siteKey != owned.siteKey || record.vodId != owned.vodId) return false;
+            record.siteKey != owned.siteKey || record.vodId != owned.vodId) {
+          return false;
+        }
         await repo.updateHistorySource(id, sourceName: args['sourceName'] as String,
           playUrl: args['playUrl'] as String, episodeUrl: args['episodeUrl'] as String,
           siteKey: args['siteKey'] as String?, siteName: args['siteName'] as String?);

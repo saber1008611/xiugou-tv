@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -53,7 +54,7 @@ class SiteSourceIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fallback = Icon(Icons.source_rounded,
+    final fallback = Icon(XtvIcons.folderClosed,
         size: size, color: AppPalette.of(context).accentInk);
     final provider = siteIconImageProvider(iconUrl, headers: headers);
     return ExcludeSemantics(

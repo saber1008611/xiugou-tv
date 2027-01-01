@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../core/settings/models/appearance_preferences.dart';
-import 'app_palette.dart';
-import 'app_tokens.dart';
 
 /// VeneraX-inspired 3-tier frosted glass preset.
 ///
@@ -311,120 +309,5 @@ class IosGlassSurface extends StatelessWidget {
     return effect == IosGlassStyle.semi && floating && elevated
         ? RepaintBoundary(child: panel)
         : panel;
-  }
-}
-
-/// Compact Apple iOS segmented control with smooth pill indicator.
-class IosSegmentedControl<T> extends StatelessWidget {
-  const IosSegmentedControl({
-    super.key,
-    required this.value,
-    required this.options,
-    required this.onChanged,
-  });
-
-  final T value;
-  final List<({T value, String label})> options;
-  final ValueChanged<T>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final dark = p.brightness == Brightness.dark;
-    final thumbColor = dark ? const Color(0xFF3A3A3C) : Colors.white;
-    final trackColor = dark
-        ? const Color(0xFF767680).withValues(alpha: .28)
-        : const Color(0xFF767680).withValues(alpha: .14);
-    final selectedIndex = options.indexWhere((o) => o.value == value);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: trackColor,
-        borderRadius: BorderRadius.circular(11),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(2.5),
-        child: IntrinsicWidth(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < options.length; i++)
-                _IosSegmentButton(
-                  label: options[i].label,
-                  selected: i == selectedIndex,
-                  thumbColor: thumbColor,
-                  dark: dark,
-                  enabled: onChanged != null,
-                  onTap: onChanged == null
-                      ? null
-                      : () => onChanged!(options[i].value),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _IosSegmentButton extends StatelessWidget {
-  const _IosSegmentButton({
-    required this.label,
-    required this.selected,
-    required this.thumbColor,
-    required this.dark,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final Color thumbColor;
-  final bool dark;
-  final bool enabled;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Semantics(
-      button: true,
-      selected: selected,
-      enabled: enabled,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: AppMotion.durationOf(context, AppMotion.fast),
-          curve: AppMotion.ease,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: selected ? thumbColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(8.5),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: dark ? .30 : .12),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: AppType.caption,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: !enabled
-                  ? p.t3
-                  : selected
-                  ? p.t1
-                  : p.t2,
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

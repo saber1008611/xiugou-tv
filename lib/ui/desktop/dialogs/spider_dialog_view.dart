@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -151,7 +152,7 @@ class _SpiderDialogViewState extends State<SpiderDialogView> {
                           tooltip: '关闭',
                           onPressed: _requestCancel,
                           icon:
-                              Icon(Icons.close_rounded, color: palette.textSub),
+                              Icon(XtvIcons.x, color: palette.textSub),
                         ),
                     ]),
                     if (body.isNotEmpty) ...[
@@ -218,8 +219,8 @@ class _SpiderDialogViewState extends State<SpiderDialogView> {
                 if (list.mode == 'single') ...[
                   Icon(
                     list.isChecked(i)
-                        ? Icons.radio_button_checked_rounded
-                        : Icons.radio_button_unchecked_rounded,
+                        ? XtvIcons.circleDot
+                        : XtvIcons.circle,
                     size: 18,
                     color:
                         list.isChecked(i) ? palette.accentInk : palette.textSub,
@@ -320,8 +321,8 @@ class _SpiderDialogViewState extends State<SpiderDialogView> {
                     }),
                     icon: Icon(
                       obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+                          ? XtvIcons.eye
+                          : XtvIcons.eyeOff,
                       size: 18,
                     ),
                   )
@@ -386,8 +387,8 @@ class _SpiderDialogViewState extends State<SpiderDialogView> {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(
                   node.checked
-                      ? Icons.radio_button_checked_rounded
-                      : Icons.radio_button_unchecked_rounded,
+                      ? XtvIcons.circleDot
+                      : XtvIcons.circle,
                   size: 18,
                   color: node.checked ? palette.accentInk : palette.textSub),
               const SizedBox(width: AppSpacing.sm),

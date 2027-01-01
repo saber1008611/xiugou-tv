@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -187,7 +188,7 @@ class _MdblistSettingsCardState extends State<MdblistSettingsCard> {
       children: [
         SettingsRow(
           title: '显示 MDBList 评分',
-          description: '默认开启；授权后在影片详情中补充 IMDb、烂番茄、Metacritic 等来源的评分。',
+          description: '授权后可查看 IMDb、烂番茄等平台的评分。',
           controlWidth: 56,
           trailing: Semantics(
             label: '显示 MDBList 评分',
@@ -202,14 +203,14 @@ class _MdblistSettingsCardState extends State<MdblistSettingsCard> {
           description: _checking
               ? '正在读取本机授权状态…'
               : _authorized
-              ? '已连接；访问令牌按当前 Windows 用户加密保存，不进入普通数据备份。'
+              ? '已连接；访问令牌按当前设备用户加密保存，不进入普通数据备份。'
               : '可通过浏览器连接账户，也可以使用下方的个人 API Key。',
           footer: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (_authorized)
                 CurtainButton(
-                  icon: Icons.link_off_rounded,
+                  icon: XtvIcons.link2Off,
                   label: '断开连接',
                   variant: CurtainButtonVariant.secondary,
                   onPressed: _saving || widget.disconnect == null
@@ -218,7 +219,7 @@ class _MdblistSettingsCardState extends State<MdblistSettingsCard> {
                 )
               else
                 CurtainButton(
-                  icon: Icons.open_in_browser_rounded,
+                  icon: XtvIcons.externalLink,
                   label: '连接 MDBList',
                   variant: CurtainButtonVariant.secondary,
                   loading: _saving,
@@ -376,8 +377,8 @@ class _PersonalKeyRowState extends State<_PersonalKeyRow> {
                 onPressed: () => setState(() => _obscure = !_obscure),
                 icon: Icon(
                   _obscure
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
+                      ? XtvIcons.eye
+                      : XtvIcons.eyeOff,
                   size: 18,
                 ),
               ),

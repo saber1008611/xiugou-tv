@@ -1,6 +1,6 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/api/models/vod_models.dart';
@@ -107,7 +107,7 @@ class CurtainBrowsePage extends StatelessWidget {
                                 key: const ValueKey('catalog-back-to-gallery'),
                                 onPressed: onBackToGallery,
                                 icon: const Icon(
-                                  CupertinoIcons.back,
+                                  XtvIcons.chevronLeft,
                                   size: 16,
                                 ),
                                 label: const Text('返回'),
@@ -413,7 +413,7 @@ class CurtainCatalogResults {
                 child: error != null
                     ? CurtainStatusPanel(
                         title: '暂时无法加载',
-                        icon: Icons.error_outline_rounded,
+                        icon: XtvIcons.circleAlert,
                         message: error,
                         actionLabel: '重试',
                         onAction: onRetry,
@@ -598,7 +598,7 @@ class _CatalogBackToTopState extends State<_CatalogBackToTop> {
         key: const ValueKey('catalog-back-to-top'),
         tooltip: '回到顶部',
         onPressed: _backToTop,
-        icon: const Icon(Icons.arrow_upward_rounded, size: 20),
+        icon: const Icon(XtvIcons.arrowUp, size: 20),
         style: ButtonStyle(
           animationDuration: AppMotion.hover,
           visualDensity: VisualDensity.standard,
@@ -664,7 +664,7 @@ class _SearchNoticeBar extends StatelessWidget {
             children: [
               ExcludeSemantics(
                 child: Icon(
-                  Icons.warning_amber_rounded,
+                  XtvIcons.triangleAlert,
                   color: palette.warning,
                   size: 16,
                 ),
@@ -701,7 +701,7 @@ class _SearchNoticeBar extends StatelessWidget {
               if (onRetry != null)
                 CurtainButton(
                   label: '重试',
-                  icon: Icons.refresh_rounded,
+                  icon: XtvIcons.refreshCw,
                   onPressed: onRetry,
                   variant: CurtainButtonVariant.text,
                   size: CurtainButtonSize.small,

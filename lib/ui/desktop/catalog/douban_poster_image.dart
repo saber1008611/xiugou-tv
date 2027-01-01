@@ -71,9 +71,9 @@ class DoubanPosterImage extends ImageProvider<DoubanPosterImage> {
       Object? lastError;
       for (final candidate in fetchCandidates(url: url, fallbackUrl: fallbackUrl)) {
         try {
-          final bytes = await _get(candidate);
-          if (bytes.isEmpty) continue;
-          final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+          final buffer = await PosterDiskCache.instance.loadBuffer(
+            candidate, () => _get(candidate),
+          );
           return await decode(buffer, getTargetSize: targetSizeFor);
         } catch (error) {
           // CDN 即使返回 200 也可能不是可用图片，仍应尝试同图原地址。
@@ -127,8 +127,6 @@ class DoubanPosterImage extends ImageProvider<DoubanPosterImage> {
   }
 
   static Future<Uint8List> _get(String url) async {
-    final cached = await PosterDiskCache.instance.get(url);
-    if (cached != null) return cached;
     final request =
         await _client.getUrl(Uri.parse(url)).timeout(_timeout);
     // 必须用 set：add 会和 dart:io 默认 UA 叠成两条，豆瓣直接 403
@@ -143,9 +141,7 @@ class DoubanPosterImage extends ImageProvider<DoubanPosterImage> {
     await for (final chunk in response.timeout(_timeout)) {
       builder.add(chunk);
     }
-    final bytes = builder.takeBytes();
-    PosterDiskCache.instance.put(url, bytes);
-    return bytes;
+    return builder.takeBytes();
   }
 
   @override

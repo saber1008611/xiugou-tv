@@ -7,7 +7,6 @@ import '../../theme/app_palette.dart';
 import '../../theme/ambient_poster_backdrop.dart';
 import '../../theme/ios_glass.dart';
 import '../../theme/liquid_glass.dart';
-import '../../theme/app_appearance.dart';
 import '../shell/ios_floating_nav_bar.dart';
 import 'desktop_title_bar.dart';
 import 'artwork_title_bar_style.dart';
@@ -43,16 +42,13 @@ class DesktopWindowFrame extends StatelessWidget {
   final VoidCallback? onSettingsPressed;
   final AppThemeMode? themeMode;
   final ValueChanged<AppThemeMode>? onThemeChanged;
-  final VoidCallback? onSiteSelectorPressed;
+  final ValueChanged<BuildContext>? onSiteSelectorPressed;
   final Widget? searchBar;
   final VoidCallback? onRefresh;
   final bool refreshBusy;
-  final bool sidebarCollapsed;
-  final VoidCallback? onSidebarToggle;
   final VoidCallback? onDetailBack;
   final Widget? navigation;
   final VoidCallback? onPush, onSettingsBack, onFocusSearch;
-  final VoidCallback? onClassicCatalog;
   final bool welcome, underlay, overArtwork;
   final Color? artworkSample;
   final ArtworkTitleBarSample? artworkRegions;
@@ -78,12 +74,9 @@ class DesktopWindowFrame extends StatelessWidget {
     this.searchBar,
     this.onRefresh,
     this.refreshBusy = false,
-    this.sidebarCollapsed = false,
-    this.onSidebarToggle,
     this.onDetailBack,
     this.navigation,
     this.onPush,
-    this.onClassicCatalog,
     this.onSettingsBack,
     this.onFocusSearch,
     this.welcome = false,
@@ -131,11 +124,8 @@ class DesktopWindowFrame extends StatelessWidget {
     searchBar: searchBar,
     onRefresh: onRefresh,
     refreshBusy: refreshBusy,
-    sidebarCollapsed: sidebarCollapsed,
-    onSidebarToggle: onSidebarToggle,
     navigation: navigation,
     onPush: onPush,
-    onClassicCatalog: onClassicCatalog,
     onSettingsBack: onSettingsBack,
     welcome: welcome,
     overArtwork: overArtwork,
@@ -145,9 +135,8 @@ class DesktopWindowFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
     final height = desktopTitleBarHeightOf(context);
-    final contentUnderlay = !AppAppearance.of(context).isClassic && underlay;
+    final contentUnderlay = underlay;
     final frame = Scaffold(
       backgroundColor: Colors.transparent,
       body: ValueListenableBuilder<bool>(

@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_tokens.dart';
@@ -45,7 +46,7 @@ class MediaTitleBar extends StatelessWidget {
             radius: AppRadii.pill,
             child: IconButton(
               key: backKey,
-              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+              icon: const Icon(XtvIcons.arrowLeft, color: Colors.white),
               tooltip: backTooltip,
               onPressed: onBack,
             ),
@@ -86,7 +87,7 @@ class MediaTitleBar extends StatelessWidget {
           _windowButton(
             'minimize',
             '最小化窗口',
-            Icons.remove_rounded,
+            XtvIcons.minus,
             window.minimize,
           ),
           ValueListenableBuilder<bool>(
@@ -94,14 +95,14 @@ class MediaTitleBar extends StatelessWidget {
             builder: (_, maximized, _) => _windowButton(
               'maximize',
               maximized ? '还原窗口' : '最大化窗口',
-              maximized ? Icons.filter_none_rounded : Icons.crop_square_rounded,
+              maximized ? XtvIcons.copy : XtvIcons.square,
               window.toggleMaximize,
             ),
           ),
           _windowButton(
             'close',
             '关闭窗口',
-            Icons.close_rounded,
+            XtvIcons.x,
             window.onWindowClose,
           ),
         ],

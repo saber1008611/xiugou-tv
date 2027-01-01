@@ -1,8 +1,9 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'player_taps.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/platform/android_system_bridge.dart';
@@ -15,9 +16,9 @@ enum _TouchGestureKind { none, brightness, volume, seek }
 /// - Left vertical drag: window brightness + iOS frosted HUD
 /// - Right vertical drag: media volume + iOS frosted HUD
 /// - Horizontal drag: seek preview + iOS frosted HUD (commits on release)
-/// - Long press: temporary 2.0x speed boost pill
+/// - Long press: temporary 2.5x speed boost pill
 /// - Single tap: toggle controls (or briefly reveal unlock button while locked)
-/// - Double tap: play / pause
+/// - Double tap: toggle fullscreen
 /// - Side floating controls: Screen Lock & Landscape/Portrait Rotate toggle
 class PlayerTouchGestureLayer extends StatefulWidget {
   const PlayerTouchGestureLayer({
@@ -30,7 +31,7 @@ class PlayerTouchGestureLayer extends StatefulWidget {
     required this.duration,
     required this.currentRate,
     required this.onToggleChrome,
-    required this.onTogglePlayPause,
+    required this.onToggleFullscreen,
     required this.onSeekCommit,
     required this.onSetRate,
     required this.onLockChanged,
@@ -44,7 +45,7 @@ class PlayerTouchGestureLayer extends StatefulWidget {
   final Duration duration;
   final double currentRate;
   final VoidCallback onToggleChrome;
-  final VoidCallback onTogglePlayPause;
+  final VoidCallback onToggleFullscreen;
   final ValueChanged<Duration> onSeekCommit;
   final ValueChanged<double> onSetRate;
   final ValueChanged<bool> onLockChanged;
@@ -70,7 +71,7 @@ class _PlayerTouchGestureLayerState extends State<PlayerTouchGestureLayer> {
   bool _speedBoosting = false;
   double _rateBeforeBoost = 1.0;
 
-  bool _isLandscape = true;
+  bool get _isLandscape => MediaQuery.orientationOf(context) == Orientation.landscape;
 
   @override
   void dispose() {
@@ -101,7 +102,6 @@ class _PlayerTouchGestureLayerState extends State<PlayerTouchGestureLayer> {
 
   void _toggleOrientation() {
     final nextLandscape = !_isLandscape;
-    setState(() => _isLandscape = nextLandscape);
     unawaited(
       SystemChrome.setPreferredOrientations(
         nextLandscape
@@ -114,6 +114,7 @@ class _PlayerTouchGestureLayerState extends State<PlayerTouchGestureLayer> {
     );
   }
 
+  final _taps = PlayerTaps();
   void _handleSingleTap() {
     if (_locked) {
       _unlockHideTimer?.cancel();
@@ -168,7 +169,9 @@ class _PlayerTouchGestureLayerState extends State<PlayerTouchGestureLayer> {
     }
   }
 
+  bool _edgeSwipe = false;
   void _beginHorizontal(DragStartDetails details) {
+    if (_edgeSwipe) return;
     if (_locked ||
         widget.pip ||
         widget.isLive ||
@@ -207,7 +210,7 @@ class _PlayerTouchGestureLayerState extends State<PlayerTouchGestureLayer> {
     if (_locked || widget.pip || widget.isLive) return;
     _rateBeforeBoost = widget.currentRate;
     setState(() => _speedBoosting = true);
-    widget.onSetRate(2.0);
+    widget.onSetRate(2.5);
   }
 
   void _stopSpeedBoost() {
@@ -229,10 +232,10 @@ class _PlayerTouchGestureLayerState extends State<PlayerTouchGestureLayer> {
       final isBright = _gesture == _TouchGestureKind.brightness;
       final pct = (_currentValue * 100).round();
       final icon = isBright
-          ? CupertinoIcons.sun_max_fill
+          ? XtvIcons.sun
           : _currentValue <= 0.01
-          ? CupertinoIcons.speaker_slash_fill
-          : CupertinoIcons.speaker_2_fill;
+          ? XtvIcons.volumeX
+          : XtvIcons.volume2;
       return Center(
         child: IgnorePointer(
           child: SizedBox(
@@ -376,16 +379,24 @@ class _PlayerTouchGestureLayerState extends State<PlayerTouchGestureLayer> {
           children: [
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: _handleSingleTap,
-              onDoubleTap: _locked ? null : widget.onTogglePlayPause,
+              onTapUp: (details) => _taps.release(details, _handleSingleTap,
+                  _locked ? null : widget.onToggleFullscreen),
+              onTapCancel: _taps.cancel,
               onVerticalDragStart: (d) => unawaited(_beginVertical(d, size)),
               onVerticalDragUpdate: (d) => _updateVertical(d, size),
               onVerticalDragEnd: (_) => _endVertical(),
               onVerticalDragCancel: _endVertical,
+              onHorizontalDragDown: (details) {
+                _edgeSwipe = details.localPosition.dx <= 24;
+              },
               onHorizontalDragStart: _beginHorizontal,
               onHorizontalDragUpdate: (d) => _updateHorizontal(d, size),
               onHorizontalDragEnd: (_) => _endHorizontal(),
-              onHorizontalDragCancel: _endHorizontal,
+              onHorizontalDragCancel: () {
+                if (_gesture == _TouchGestureKind.seek) {
+                  setState(() => _gesture = _TouchGestureKind.none);
+                }
+              },
               onLongPressStart: _startSpeedBoost,
               onLongPressEnd: (_) => _stopSpeedBoost(),
               onLongPressCancel: _stopSpeedBoost,
@@ -412,13 +423,13 @@ class _PlayerTouchGestureLayerState extends State<PlayerTouchGestureLayer> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              CupertinoIcons.forward_fill,
+                              XtvIcons.fastForward,
                               size: 14,
                               color: Colors.white,
                             ),
                             SizedBox(width: 6),
                             Text(
-                              '2.0x 倍速播放中',
+                              '2.5x 倍速播放中',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: AppType.caption,
@@ -441,8 +452,8 @@ class _PlayerTouchGestureLayerState extends State<PlayerTouchGestureLayer> {
                   child: _sideCircleButton(
                     key: const ValueKey('player-touch-lock'),
                     icon: _locked
-                        ? CupertinoIcons.lock_fill
-                        : CupertinoIcons.lock_open,
+                        ? XtvIcons.lock
+                        : XtvIcons.lockOpen,
                     tooltip: _locked ? '解除锁屏' : '锁定屏幕',
                     active: _locked,
                     onTap: _toggleLock,
@@ -451,13 +462,13 @@ class _PlayerTouchGestureLayerState extends State<PlayerTouchGestureLayer> {
               ),
             if (showRotate)
               Positioned(
-                right: 18,
-                top: 0,
+                left: 18,
+                top: 96,
                 bottom: 0,
                 child: Center(
                   child: _sideCircleButton(
                     key: const ValueKey('player-touch-rotate'),
-                    icon: CupertinoIcons.rotate_right,
+                    icon: XtvIcons.rotateCw,
                     tooltip: _isLandscape ? '切换竖屏' : '切换横屏',
                     onTap: _toggleOrientation,
                   ),

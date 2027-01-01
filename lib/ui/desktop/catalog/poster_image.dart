@@ -297,9 +297,13 @@ class SitePosterImage extends ImageProvider<SitePosterImage> {
       Object? lastError;
       for (final attempt in attempts) {
         try {
-          final bytes = await _get(attempt.key, attempt.value);
-          if (bytes.isEmpty) continue;
-          final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+          final headers = attempt.value.entries.toList()
+            ..sort((a, b) => a.key.compareTo(b.key));
+          final key = headers.isEmpty ? attempt.key :
+              jsonEncode([attempt.key, Map.fromEntries(headers)]);
+          final buffer = await PosterDiskCache.instance.loadBuffer(
+            key, () => _get(attempt.key, attempt.value),
+          );
           return await decode(buffer, getTargetSize: _targetSize);
         } catch (error) {
           lastError = error;
@@ -324,8 +328,6 @@ class SitePosterImage extends ImageProvider<SitePosterImage> {
     if (TmdbImageEndpoint.ownsUrl(url)) {
       return TmdbImageRouter.shared.readBytes(url);
     }
-    final cached = await PosterDiskCache.instance.get(url);
-    if (cached != null) return cached;
     final request = await _client.getUrl(Uri.parse(url)).timeout(_timeout);
     // 必须 set：add 会与 dart:io 默认 UA 叠成两条
     headers.forEach(request.headers.set);
@@ -338,9 +340,7 @@ class SitePosterImage extends ImageProvider<SitePosterImage> {
     await for (final chunk in response) {
       builder.add(chunk);
     }
-    final bytes = builder.takeBytes();
-    PosterDiskCache.instance.put(url, bytes);
-    return bytes;
+    return builder.takeBytes();
   }
 
   @override

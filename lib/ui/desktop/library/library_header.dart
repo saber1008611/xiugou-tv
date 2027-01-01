@@ -122,7 +122,7 @@ class _LibraryHeaderState extends State<_LibraryHeader> {
                                   children: [
                                     ExcludeSemantics(
                                       child: Icon(
-                                        Icons.visibility_outlined,
+                                        XtvIcons.eye,
                                         size: 16,
                                         color: p.t2,
                                       ),
@@ -182,7 +182,7 @@ class _LibraryHeaderState extends State<_LibraryHeader> {
                         child: TextButton.icon(
                           onPressed: widget.onClear,
                           icon: const Icon(
-                            Icons.delete_outline_rounded,
+                            XtvIcons.trash2,
                             size: 16,
                           ),
                           label: const Text('清空本机历史'),
@@ -240,7 +240,7 @@ class _LibraryHeaderState extends State<_LibraryHeader> {
         ),
         if (readFailed)
           _Banner(
-            icon: Icons.error_outline_rounded,
+            icon: XtvIcons.circleAlert,
             color: p.danger,
             message: '历史偏好读取失败，原文件已保留。',
             actionLabel: '重新读取',
@@ -248,7 +248,7 @@ class _LibraryHeaderState extends State<_LibraryHeader> {
           )
         else if (saveFailed)
           _Banner(
-            icon: Icons.error_outline_rounded,
+            icon: XtvIcons.circleAlert,
             color: p.danger,
             message: _failureMessage ?? '历史偏好未能保存，本次仍按当前开关生效。',
             actionLabel: '重试保存',
@@ -258,7 +258,7 @@ class _LibraryHeaderState extends State<_LibraryHeader> {
           )
         else if (_busy)
           _Banner(
-            icon: Icons.schedule_rounded,
+            icon: XtvIcons.clock,
             color: p.t2,
             message: '正在保存历史偏好…',
           ),
@@ -266,7 +266,7 @@ class _LibraryHeaderState extends State<_LibraryHeader> {
           _Banner(
             key: const ValueKey('curtain-library-incognito-note'),
             color: p.warning,
-            icon: Icons.visibility_outlined,
+            icon: XtvIcons.eye,
             warning: true,
             message: '无痕浏览已开启：接下来的播放不会写入历史，也不会更新断点进度。',
           ),

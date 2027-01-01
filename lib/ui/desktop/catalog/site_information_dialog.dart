@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/api/models/vod_models.dart';
@@ -74,7 +75,7 @@ class _SiteInformationDialogState extends State<SiteInformationDialog> {
         ),
         if (url != null)
           CurtainButton(
-            icon: Icons.open_in_browser_rounded,
+            icon: XtvIcons.externalLink,
             onPressed: _opening ? null : () => _open(url),
             loading: _opening,
             label: _opening ? '正在打开…' : '打开网页配置',

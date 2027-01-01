@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -392,7 +393,7 @@ class TitleBarSourceIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fallback = Icon(
-      Icons.source_rounded,
+      XtvIcons.folderClosed,
       size: 14,
       color: color,
       shadows: shadows,

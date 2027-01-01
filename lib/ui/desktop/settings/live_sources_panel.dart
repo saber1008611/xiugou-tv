@@ -491,7 +491,7 @@ class _LiveSourcesPanelState extends State<LiveSourcesPanel> {
                     child: CurtainButton(
                       key: const ValueKey('live-service-manage'),
                       label: '管理 JS / Python / PHP 本地服务',
-                      icon: Icons.code_rounded,
+                      icon: XtvIcons.codeXml,
                       variant: CurtainButtonVariant.secondary,
                       onPressed: _busyKey == null
                           ? () => _run('services', () => _manageServices())
@@ -570,7 +570,7 @@ class _LiveSourcesPanelState extends State<LiveSourcesPanel> {
             isDense: true,
             hintText: addressHint,
             hintStyle: TextStyle(fontSize: AppType.label, color: p.t3),
-            prefixIcon: Icon(Icons.link_rounded, size: 16, color: p.t3),
+            prefixIcon: Icon(XtvIcons.link, size: 16, color: p.t3),
             prefixIconConstraints: const BoxConstraints(
               minWidth: 36,
               minHeight: 34,
@@ -602,7 +602,7 @@ class _LiveSourcesPanelState extends State<LiveSourcesPanel> {
           isDense: true,
           hintText: noteHint,
           hintStyle: TextStyle(fontSize: AppType.label, color: p.t3),
-          prefixIcon: Icon(Icons.edit_note_rounded, size: 16, color: p.t3),
+          prefixIcon: Icon(XtvIcons.squarePen, size: 16, color: p.t3),
           prefixIconConstraints: const BoxConstraints(
             minWidth: 36,
             minHeight: 34,
@@ -628,7 +628,7 @@ class _LiveSourcesPanelState extends State<LiveSourcesPanel> {
       child: CurtainButton(
         key: const ValueKey('live-source-import'),
         label: importLabel,
-        icon: Icons.folder_open_outlined,
+        icon: XtvIcons.folderOpen,
         variant: CurtainButtonVariant.secondary,
         loading: _busyKey == 'import',
         onPressed: _busyKey == null ? _importFile : null,
@@ -748,7 +748,7 @@ class _ManualChannelRow extends StatelessWidget {
               key: ValueKey('live-manual-remove:${channel.url}'),
               tooltip: '删除频道 ${channel.name}',
               onPressed: disabled ? null : onRemove,
-              icon: Icons.delete_outline,
+              icon: XtvIcons.trash2,
             ),
         ],
       ),
@@ -782,15 +782,6 @@ class _LiveSourceRow extends StatelessWidget {
     location: entry.location,
     label: entry.displayName,
     category: entry.category,
-    child: _SourceHistoryLabel(
-      name: entry.displayName,
-      current: isCurrent,
-      note: entry.note.trim(),
-      detail: serviceEnabled == null
-          ? '${_liveSourceKindLabel(entry.kind)} · ${entry.channelCount} 个频道 · 上次使用 ${_formatTime(entry.lastUsedAt)}'
-          : '本地服务 · ${serviceEnabled! ? '已启用' : '已停用'} · ${entry.location}',
-      tooltip: entry.location,
-    ),
     actions: [
       _SourceUseButton(
         key: ValueKey('live-source-use:${entry.location}'),
@@ -805,15 +796,24 @@ class _LiveSourceRow extends StatelessWidget {
       SourceIconButton(
         key: ValueKey('live-source-note:${entry.location}'),
         tooltip: '编辑备注',
-        icon: Icons.chat_bubble_outline_rounded,
+        icon: XtvIcons.messageCircle,
         onPressed: disabled ? null : onNote,
       ),
       SourceIconButton(
         key: ValueKey('live-source-remove:${entry.location}'),
         tooltip: '删除',
-        icon: Icons.delete_outline,
+        icon: XtvIcons.trash2,
         onPressed: disabled ? null : onRemove,
       ),
     ],
+    child: _SourceHistoryLabel(
+      name: entry.displayName,
+      current: isCurrent,
+      note: entry.note.trim(),
+      detail: serviceEnabled == null
+          ? '${_liveSourceKindLabel(entry.kind)} · ${entry.channelCount} 个频道 · 上次使用 ${_formatTime(entry.lastUsedAt)}'
+          : '本地服务 · ${serviceEnabled! ? '已启用' : '已停用'} · ${entry.location}',
+      tooltip: entry.location,
+    ),
   );
 }

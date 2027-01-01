@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -114,8 +115,8 @@ class _SearchSiteBarState extends State<SearchSiteBar> {
                     ),
                     icon: Icon(
                       _expanded
-                          ? Icons.expand_less_rounded
-                          : Icons.expand_more_rounded,
+                          ? XtvIcons.chevronUp
+                          : XtvIcons.chevronDown,
                     ),
                   ),
                 ),

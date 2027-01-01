@@ -9,7 +9,7 @@ extension _CaptionControls on DesktopTitleBar {
       valueListenable: windowManager.isAlwaysOnTopNotifier,
       builder: (context, pinned, _) => _WindowButton(
         key: const ValueKey('title-pin-slot'),
-        icon: pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+        icon: pinned ? XtvIcons.pin : XtvIcons.pin,
         selected: pinned,
         iconColor: pinned ? context.palette.accentInk : null,
         tooltip: pinned ? '取消置顶' : '窗口置顶',
@@ -19,7 +19,7 @@ extension _CaptionControls on DesktopTitleBar {
     if (platform != TargetPlatform.macOS) ...[
       _WindowButton(
         key: const ValueKey('title-minimize-slot'),
-        icon: context.isGlass ? Icons.remove_rounded : Icons.minimize_rounded,
+        icon: context.isGlass ? XtvIcons.minus : XtvIcons.minus,
         tooltip: '最小化',
         onPressed: windowManager.minimize,
       ),
@@ -28,15 +28,15 @@ extension _CaptionControls on DesktopTitleBar {
         builder: (context, maximized, _) => _WindowButton(
           key: const ValueKey('title-maximize-slot'),
           icon: maximized
-              ? Icons.filter_none_rounded
-              : Icons.crop_square_rounded,
+              ? XtvIcons.copy
+              : XtvIcons.square,
           tooltip: maximized ? '向下还原' : '最大化',
           onPressed: windowManager.toggleMaximize,
         ),
       ),
       _WindowButton(
         key: const ValueKey('title-close-slot'),
-        icon: Icons.close_rounded,
+        icon: XtvIcons.x,
         tooltip: '关闭',
         isCloseButton: true,
         onPressed: windowManager.onWindowClose,

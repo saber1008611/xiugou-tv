@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/config/config_credentials.dart';
@@ -122,8 +123,8 @@ class _ConfigAuthDialogState extends State<ConfigAuthDialog> {
                     setState(() => _obscurePassword = !_obscurePassword),
                 icon: Icon(
                   _obscurePassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
+                      ? XtvIcons.eye
+                      : XtvIcons.eyeOff,
                   size: 18,
                 ),
               ),

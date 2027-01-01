@@ -1,7 +1,7 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -99,6 +99,8 @@ class DesktopConfigSourceMenu extends StatefulWidget {
     this.isLiveActive = false,
     this.onOpenLive,
     this.onPush,
+    this.horizontalGallery = false,
+    this.onToggleGallery,
     this.themeMode,
     this.onThemeChanged,
   });
@@ -127,6 +129,8 @@ class DesktopConfigSourceMenu extends StatefulWidget {
   final bool isLiveActive;
   final VoidCallback? onOpenLive;
   final VoidCallback? onPush;
+  final bool horizontalGallery;
+  final VoidCallback? onToggleGallery;
   final AppThemeMode? themeMode;
   final ValueChanged<AppThemeMode>? onThemeChanged;
 
@@ -191,8 +195,9 @@ class _DesktopConfigSourceMenuState extends State<DesktopConfigSourceMenu> {
   void _open(BuildContext trigger) {
     if (widget.busy ||
         !TitleBarControlScope.enabledOf(context) ||
-        _route != null)
+        _route != null) {
       return;
+    }
     final navigator = Navigator.of(context, rootNavigator: true);
     final box = trigger.findRenderObject()! as RenderBox;
     final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
@@ -521,8 +526,9 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
     if (nav == null ||
         _switchingLive ||
         option.current ||
-        ModalRoute.of(context)?.isCurrent != true)
+        ModalRoute.of(context)?.isCurrent != true) {
       return;
+    }
     setState(() => _switchingLive = true);
     try {
       await nav.onSelect(option);
@@ -534,7 +540,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
   List<_MenuRow> _liveRows() {
     final nav = _host.liveSourceNav;
     return [
-      _MenuRow('返回源菜单', icon: Icons.arrow_back_rounded, onTap: _showHub),
+      _MenuRow('返回源菜单', icon: XtvIcons.arrowLeft, onTap: _showHub),
       if (_switchingLive) const _MenuRow('正在切换直播源…'),
       if (nav != null) ...[
         for (final option in nav.options)
@@ -542,7 +548,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
             option.name,
             detail: option.subtitle,
             current: option.current,
-            icon: Icons.live_tv_outlined,
+            icon: XtvIcons.tvMinimalPlay,
             onTap: _switchingLive || option.current
                 ? null
                 : () => unawaited(_switchLive(option)),
@@ -550,7 +556,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
         if (nav.onManage case final manage?)
           _MenuRow(
             '管理直播源',
-            icon: Icons.settings_outlined,
+            icon: XtvIcons.settings,
             divider: true,
             onTap: _switchingLive
                 ? null
@@ -566,14 +572,14 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
   List<_MenuRow> _embyRows() {
     final nav = _host.embySourceNav;
     return [
-      _MenuRow('返回源菜单', icon: Icons.arrow_back_rounded, onTap: _showHub),
+      _MenuRow('返回源菜单', icon: XtvIcons.arrowLeft, onTap: _showHub),
       if (nav != null) ...[
         for (final option in nav.options)
           _MenuRow(
             option.label,
             detail: option.subtitle,
             current: nav.active && option.selected,
-            icon: Icons.video_library_outlined,
+            icon: XtvIcons.library,
             onTap: _host.busy || (nav.active && option.selected)
                 ? null
                 : () {
@@ -586,7 +592,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
         if (!nav.active && nav.onOpenCatalog != null && nav.options.isNotEmpty)
           _MenuRow(
             '进入 Emby 片库',
-            icon: Icons.open_in_new_rounded,
+            icon: XtvIcons.externalLink,
             divider: true,
             onTap: _host.busy
                 ? null
@@ -598,7 +604,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
         if (nav.active && nav.onReturnToTvBox != null)
           _MenuRow(
             '切回 TVBox 点播站源',
-            icon: Icons.swap_horiz_rounded,
+            icon: XtvIcons.arrowLeftRight,
             divider: true,
             onTap: _host.busy
                 ? null
@@ -609,7 +615,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
           ),
         _MenuRow(
           '管理 Emby 服务器',
-          icon: Icons.settings_outlined,
+          icon: XtvIcons.settings,
           divider: nav.options.isNotEmpty &&
               !(!nav.active && nav.onOpenCatalog != null) &&
               !(nav.active && nav.onReturnToTvBox != null),
@@ -782,7 +788,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
     final failed = _failed;
     if (failed != null) {
       return [
-        _MenuRow('返回配置列表', icon: Icons.arrow_back_rounded, onTap: _showRoot),
+        _MenuRow('返回配置列表', icon: XtvIcons.arrowLeft, onTap: _showRoot),
         _MenuRow(
           '重试',
           onTap: _host.busy ? null : () => _start(failed.entry, failed.label),
@@ -824,7 +830,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
         if (_host.onOpenLive case final openLive?)
           _MenuRow(
             '直播',
-            icon: CupertinoIcons.tv,
+            icon: XtvIcons.tv,
             current: _host.isLiveActive,
             onTap: action(openLive),
           ),
@@ -832,7 +838,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
           _MenuRow(
             'Emby 媒体库',
             detail: emby.active ? '当前 · ${emby.label}' : emby.label,
-            icon: CupertinoIcons.film,
+            icon: XtvIcons.film,
             submenu: true,
             branch: _embyOpen,
             onTap: locked
@@ -841,16 +847,22 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
                 ? _showHub
                 : _showEmby,
           ),
+        if (_host.onToggleGallery case final toggle?)
+          _MenuRow(
+            _host.horizontalGallery ? '切换封面模式' : '横向画廊',
+            icon: _host.horizontalGallery ? XtvIcons.layoutGrid : XtvIcons.image,
+            onTap: action(toggle),
+          ),
         if (_host.onPush case final push?)
           _MenuRow(
             '直链推送',
-            icon: CupertinoIcons.paperplane,
+            icon: XtvIcons.send,
             onTap: action(push),
           ),
         if (_host.onRefreshContent case final refresh?)
           _MenuRow(
             '刷新站源内容',
-            icon: CupertinoIcons.refresh,
+            icon: XtvIcons.refreshCw,
             divider: true,
             onTap: action(refresh),
           ),
@@ -858,7 +870,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
           _MenuRow(
             isDark ? '切换浅色' : '切换深色',
             detail: isDark ? '深色' : '浅色',
-            icon: isDark ? CupertinoIcons.sun_max : CupertinoIcons.moon,
+            icon: isDark ? XtvIcons.sun : XtvIcons.moon,
             divider: _host.onRefreshContent == null,
             onTap: locked
                 ? null
@@ -874,7 +886,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
       _MenuRow(
         '主配置',
         detail: view.name,
-        icon: Icons.layers_outlined,
+        icon: XtvIcons.layers,
         image: view.currentIcon,
         submenu: true,
         branch: _configsOpen,
@@ -888,7 +900,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
         _MenuRow(
           '点播站源',
           detail: _host._siteLabel,
-          icon: Icons.dns_outlined,
+          icon: XtvIcons.server,
           image: _host.siteIcon,
           headers: _host.siteHeaders,
           submenu: true,
@@ -898,7 +910,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
         _MenuRow(
           'Emby 媒体库',
           detail: emby.active ? '当前 · ${emby.label}' : emby.label,
-          icon: Icons.video_library_outlined,
+          icon: XtvIcons.library,
           submenu: true,
           branch: _embyOpen,
           onTap: locked
@@ -911,7 +923,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
         _MenuRow(
           '直播源',
           detail: nav.label,
-          icon: Icons.live_tv_outlined,
+          icon: XtvIcons.tvMinimalPlay,
           submenu: true,
           branch: _liveOpen,
           onTap: locked
@@ -923,28 +935,28 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
       else if (_host.onSelectLive case final select?)
         _MenuRow(
           '直播源',
-          icon: Icons.live_tv_outlined,
+          icon: XtvIcons.tvMinimalPlay,
           submenu: true,
           onTap: action(select),
         ),
       if (_host.onReloadConfig case final reload?)
         _MenuRow(
           '重新加载当前配置',
-          icon: Icons.sync_rounded,
+          icon: XtvIcons.refreshCw,
           divider: true,
           onTap: action(reload, changesConfig: true),
         ),
       if (_host.onRefreshContent case final refresh?)
         _MenuRow(
           '刷新站源内容',
-          icon: Icons.refresh_rounded,
+          icon: XtvIcons.refreshCw,
           divider: _host.onReloadConfig == null,
           onTap: action(refresh),
         ),
       if (_host.onDefaultHome case final go?)
         _MenuRow(
           '回到默认首页站源',
-          icon: Icons.home_outlined,
+          icon: XtvIcons.house,
           onTap: action(go, changesConfig: true),
         ),
     ];
@@ -986,7 +998,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
       if (_host._unified && !_isConfigOnly)
         _MenuRow(
           '返回源菜单',
-          icon: Icons.arrow_back_rounded,
+          icon: XtvIcons.arrowLeft,
           onTap: operation == null ? _showHub : null,
         ),
       source(view.active, view.name, current: _host.summary.fullLabel != null),
@@ -997,7 +1009,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
           source(value, view.names[location]!),
         _MenuRow(
           '管理配置源',
-          icon: Icons.settings_outlined,
+          icon: XtvIcons.settings,
           divider: true,
           onTap: _host.busy || operation != null
               ? null
@@ -1026,7 +1038,7 @@ class _SourceMenuPanelState extends State<_SourceMenuPanel> {
     return [
       _MenuRow(
         depth == 0 ? '返回配置列表' : '返回上一级',
-        icon: Icons.arrow_back_rounded,
+        icon: XtvIcons.arrowLeft,
         onTap: !active
             ? null
             : depth == 0
@@ -1548,7 +1560,7 @@ class _MenuRow {
                     dimension: 16,
                     child: branch || sourceType == true || submenu
                         ? Icon(
-                            CupertinoIcons.chevron_right,
+                            XtvIcons.chevronRight,
                             size: 14,
                             color: palette.t3,
                           )
@@ -1596,9 +1608,9 @@ class _SourceTypeTag extends StatelessWidget {
         children: [
           Icon(
             switch (isDepot) {
-              true => Icons.layers_outlined,
-              false => Icons.inventory_2_outlined,
-              null => Icons.help_outline_rounded,
+              true => XtvIcons.layers,
+              false => XtvIcons.archive,
+              null => XtvIcons.circleHelp,
             },
             size: 12,
             color: ink,

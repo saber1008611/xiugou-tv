@@ -340,7 +340,7 @@ Widget _candidateButton(
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded),
+            const Icon(XtvIcons.chevronRight),
           ],
         ),
       ),

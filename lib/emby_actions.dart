@@ -120,7 +120,7 @@ class _EmbyEntry extends ConsumerWidget {
       return IconButton(
         tooltip: 'Emby 媒体库',
         onPressed: onOpen,
-        icon: const Icon(Icons.video_library_outlined),
+        icon: const Icon(XtvIcons.library),
       );
     }
     final p = context.palette;
@@ -162,7 +162,7 @@ class _EmbyEntry extends ConsumerWidget {
                 ),
                 const SizedBox(width: 9),
                 Icon(
-                  Icons.video_library_outlined,
+                  XtvIcons.library,
                   size: 16,
                   color: connected ? p.ink : p.t2,
                 ),
@@ -185,7 +185,7 @@ class _EmbyEntry extends ConsumerWidget {
                   style: TextStyle(fontSize: AppType.caption, color: p.t2),
                 ),
                 const SizedBox(width: 2),
-                Icon(Icons.chevron_right_rounded, size: 17, color: p.t3),
+                Icon(XtvIcons.chevronRight, size: 17, color: p.t3),
               ],
             ),
           ),

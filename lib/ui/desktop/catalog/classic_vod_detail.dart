@@ -240,7 +240,7 @@ class _ClassicVodDetailState extends State<_ClassicVodDetail> {
                         child: IconButton(
                           tooltip: '关闭',
                           onPressed: _leave,
-                          icon: const Icon(Icons.close_rounded),
+                          icon: const Icon(XtvIcons.x),
                         ),
                       ),
                     ],
@@ -477,7 +477,7 @@ class _ClassicVodDetailState extends State<_ClassicVodDetail> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 6,
                 children: [
-                  Icon(Icons.history_rounded, size: 14, color: p.textSub),
+                  Icon(XtvIcons.history, size: 14, color: p.textSub),
                   Expanded(
                     child: Text(
                       lastWatchedLabel(last),
@@ -498,7 +498,7 @@ class _ClassicVodDetailState extends State<_ClassicVodDetail> {
               FilledButton.icon(
                 key: const ValueKey('classic-detail-resume'),
                 onPressed: openResume,
-                icon: const Icon(Icons.play_arrow_rounded),
+                icon: const Icon(XtvIcons.play),
                 label: Text('继续播放 ${last!.episodeName}'),
               )
             else if (label != null &&
@@ -510,7 +510,7 @@ class _ClassicVodDetailState extends State<_ClassicVodDetail> {
                   source,
                   current == source ? _options.currentEpisode!.index : 0,
                 ),
-                icon: const Icon(Icons.play_arrow_rounded),
+                icon: const Icon(XtvIcons.play),
                 label: const Text('播放'),
               ),
             ...widget.actions,
@@ -534,7 +534,7 @@ class _ClassicVodDetailState extends State<_ClassicVodDetail> {
             entries: cast,
             circularPictures: true,
             pictureSize: const Size(64, 64),
-            placeholder: Icons.person_outline_rounded,
+            placeholder: XtvIcons.user,
             tmdbScope: _options.tmdbScope,
           )
         else if (_firstText([_item.actor]) case final actor?)
@@ -546,7 +546,7 @@ class _ClassicVodDetailState extends State<_ClassicVodDetail> {
             TextButton.icon(
               key: const ValueKey('classic-detail-find-sites'),
               onPressed: () => setState(() => _showOtherSites = true),
-              icon: const Icon(Icons.search_rounded),
+              icon: const Icon(XtvIcons.search),
               label: const Text('查找其他站点'),
             ),
         if (synopsis != null || label == null) ...[
@@ -582,7 +582,7 @@ class _ClassicVodDetailState extends State<_ClassicVodDetail> {
       child: posterWithTags(
         _sitePosterImage(
           images,
-          fallback: Icon(Icons.movie_outlined, size: 36, color: p.textDim),
+          fallback: Icon(XtvIcons.clapperboard, size: 36, color: p.textDim),
         ),
         _detailPosterTag(_item, _options._native),
       ),
@@ -719,13 +719,13 @@ class _ClassicEpisodeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final (icon, status) = current
-        ? (Icons.play_arrow_rounded, '当前播放集')
+        ? (XtvIcons.play, '当前播放集')
         : played
-        ? (image == null ? Icons.check_rounded : null, '已看')
+        ? (image == null ? XtvIcons.check : null, '已看')
         : watched?.isFinished == true
-        ? (Icons.check_rounded, '已看完')
+        ? (XtvIcons.check, '已看完')
         : watched?.resumePosition != null
-        ? (Icons.history_rounded, '已看部分')
+        ? (XtvIcons.history, '已看部分')
         : (null, '未看');
     return FocusOutline(
       radius: ClassicTokens.smallRadius,

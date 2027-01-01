@@ -3,16 +3,49 @@
 > **仓库地址**：<https://github.com/saber1008611/xtv>  
 > **默认分支**：`main`（已合并 `feat/android`，彻底脱离上游 `qfw66/xiugou-tv`）  
 > **应用名称 / 图标**：**XTV** / 科幻风 **X** 全端图标  
-> **更新日期**：2026-12-31
+> **更新日期**：2027-01-01
 
 ---
+
+## XTV 1.0.4 · 2027-01-01
+
+- 首页只保留封面和横向画廊两种浏览方式。画廊按分类分行，封面模式在 Android 上支持左右滑动切换相邻分类。手势避让系统返回区域，横向滚动分类栏仍可单独拖动。
+- Windows 两个侧键默认执行退出全屏或返回。播放器沿用 Esc 的退出处理，过滤侧键对双击的干扰。主题使用 MiSans Regular 和 Demibold，Lucide 轮廓已加粗。热重载启动脚本在刷新内核时同步字体和资源清单。
+- 静态分析通过，47 项测试通过。Android 包仅 arm64，签名与 1.0.3 一致。Windows x64 正式包已核对运行库、归档及部署文件，桌面正式快捷方式启动 G:\XiugouTV\xiugou_tv.exe 并确认版本。平板实际触控与实体鼠标侧键待实机体验。
+- 清理了临时预览测试 test/appearance_preview_tmp_test.dart。个人接口配置只在本地构建时注入，自用安装包和配置文件均不提交。
+
+## XTV 1.0.3 · 2027-01-01
+
+- Windows 继续用桌面「XTV 1.0.3 - 热重载测试版」。启动器复用 Debug EXE，若代码时间晚于快照就刷新 Dart 内核。已检查快照包含番剧弹幕、手动搜索、画廊键盘焦点处理，再次从快捷方式启动约 5 秒就绪。测试完已退出，未替换 Windows 正式版。
+- 主配置恢复在站源左侧，右上角三个点切换横向画廊和封面。沿用完整分类表、原海报和按需续页，画廊用 PageView.builder，偏好持久化。已恢复 Windows 测试前的封面模式。删除旧轮播、废弃卡片和选集、无入口的评分盲开等代码。
+- 双击切换全屏，详情页返回复用原播放会话。Android 用解码器显示尺寸选方向，支持迟到首帧和下一集切换。调整控制条动画和返回层级，分开 Windows 与 Android 选项。修正 mpv 着色器列表分隔符造成的误报。
+- 个人包使用本机忽略文件 .build/animeflow.local.json，构建时传 --dart-define-from-file=.build/animeflow.local.json。不要分发自用包或提交本地配置。保留用户自定义接口优先，自动模式支持 AnimeFlow 弹弹Play 和哔哩哔哩番剧。参考本地 AnimeFlow 的 flow_api、bilibili_match 和 bilibili_danmaku_api 文件。分集搜索返回 95 条，评论遇到业务码 500，自动回退实测《葬送的芙莉莲》第 1 集加载 3600 条。直链和文件播放仅在用户手动搜索时发出关键词。
+- 执行全项目 flutter analyze 无问题，37 项测试通过。Windows 实测了两种视图切换、分类吸顶、跨分类翻页、方向键、重启偏好、播放器与解码页、快捷键页面、本地竖屏 AVI、双击进出全屏、85 秒跳转、倍速切换、弹幕面板和轻量 Anime4K 开关。没有覆盖全部第三方站点和账号业务。
+- Android 产物 dist/XTV-1.0.3-android-arm64.apk 已验签，确认仅 arm64-v8a，标记 video，isGame 为 false。此前在 TB371FC 上单独关闭了 XTV 的联想游戏助手归类，复测左边缘滑动可返回。未改全局杜比设置。打包后平板未连接，未安装本版，自动旋转和 144 Hz 表现仍需真机复测。
+- 清理了临时接口探针 check_source.dart、response_fields.dart、check_bili.dart、check_auto.dart、xtv-bar.png、xtv-test-portrait.avi 和临时接口输出。业务代码无常驻测试探针。
+
+## XTV 1.0.2 · 2026-12-31
+
+- Android 先用 media_kit / libmpv，点播或直播发生终止错误且地址可交给 Exo 时，自动尝试一次 ExoPlayer。手动切内核仍可用。详情 Exo 纹理按容器和视频比例布局，横屏和竖屏由组件测试覆盖。
+- 详情和全屏共用 85 秒快进、右侧播放与倍速操作、字幕和 Anime4K 菜单。Android 全屏长按临时 2.5×。弹幕沿用修狗 TV 已配置的来源。未配置时按钮进入播放器设置。
+- 复用本机 AnimeFlow 的轻量、效率、质量、桌面增强 GLSL 链，轻量档按实际窗口尺寸调整 Android 输出。超分默认关闭。APK 内置 15 个 Anime4K 着色器，已对照原文件。尚未逐档验证平板 GPU 耗时。
+- 封面页分类滑出后在顶栏显示，九点按钮打开分类列表。123 个文件的应用图标共用 Lucide 字体，授权见 licenses/Lucide-LICENSE.txt。应用启动图标和站源返回的内容保留。
+- 交付 Android arm64 包 `dist/XTV-1.0.2-android-arm64.apk`。已在 TB371FC 上保留数据安装并启动。1.0.1 为中间验证版，1.0.2 修复窄窗时间溢出、单击延迟和顶栏图标颜色。Windows 调试入口改为桌面「XTV 1.0.2 - 热重载测试版」。
+- Flutter 测试 23 项通过。分析无错误，135 项警告和提示。横屏首页前台 144 Hz，SurfaceFlinger 对 XTV SurfaceView 进行四次滑动采样，每次 125 个呈现间隔。首屏下滑、网格下滑、网格回滑、回到首屏的中位数分别为 6.95、6.94、6.94、6.94 ms，P95 分别为 13.89、7.14、7.13、13.89 ms。超过 10 ms 的帧间隔分别有 32、2、1、26 个。后续优先排查大封面与背景过渡。未植入性能探针，采样仅用 adb dumpsys。
+
+## XTV 重做版 1.0.0 · 2026-12-31
+
+- 用户指定重做版从 1.0.0 开始。Android 保持原包名和签名，内部版本号单调递增。arm64 包在 `dist/XTV-1.0.0-android-arm64.apk`。TB371FC 已保留数据覆盖安装，前台模式 144 Hz。尚未记录滑动帧间隔。
+- Windows 本机测试入口为桌面「XTV 1.0.0 - 热重载测试版」。`scripts/windows_live.py` 通过 Flutter 的机器接口启动已有 Debug EXE，监听 lib 下 Dart 改动。原生、依赖或版本变更时，关闭该测试会话后用本机 bundled Python 运行 `scripts/windows_live.py --prepare` 更新调试程序。正式版快捷方式和数据独立。
+- 采用 VeneraX 的纵向跨帧平滑及网格封面分帧调度，保留 XTV 的手势倍率。移除滚动时多余的搜索状态同步，窄屏剧集改为惰性网格。Exo 的轨道列表按变化同步，进度保留轻量轮询。
+- 20 项测试通过。清理了热重载验证用的临时注释，复原了 Android 编译过程自动改写的插件注册文件。未加入常驻性能探针。
 
 ## 1. 项目概览与品牌独立
 
 XTV 是基于原开源项目独立演进、**全端同步自适应**的跨平台影视播放器，覆盖：
 - **Windows 桌面端**（宽屏布局，`libmpv` 内核）
 - **macOS 桌面端**（与 Windows 共享同一套桌面自适应界面）
-- **Android 横屏平板**（与桌面端共享同一套宽屏布局，默认 FongMi Media3 ExoPlayer，可切换 `libmpv`）
+- **Android 横屏平板**（与桌面端共享同一套宽屏布局，默认 `libmpv`，FongMi Media3 ExoPlayer 兜底）
 - **Android 竖屏平板 / 手机**（`< 760dp` / `< 880dp` 紧凑自适应布局）
 
 ### 与上游彻底脱离的关键改动

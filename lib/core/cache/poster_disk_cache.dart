@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
@@ -57,26 +58,40 @@ class PosterDiskCache {
     return hit;
   }
 
-  /// Reads cached compressed image bytes from memory or local disk (`< 2ms`).
-  Future<Uint8List?> get(String url) async {
-    final k = _keyFor(url);
-    final memHit = _mem.remove(k);
-    if (memHit != null) {
-      _mem[k] = memHit;
-      return memHit;
-    }
+  final _pending = <String, Future<Uint8List>>{};
+
+  /// Each codec owns its buffer. Only the compressed network response is shared.
+  Future<ui.ImmutableBuffer> loadBuffer(
+    String url,
+    Future<Uint8List> Function() fetch,
+  ) async {
+    final memory = getMemory(url);
+    if (memory != null) return ui.ImmutableBuffer.fromUint8List(memory);
     final dir = await _cacheDir();
-    if (dir == null) return null;
-    try {
-      final file = File(p.join(dir.path, '$k.img'));
-      if (!await file.exists()) return null;
-      final bytes = await file.readAsBytes();
-      if (bytes.isEmpty) return null;
-      _putMemory(k, bytes);
-      return bytes;
-    } catch (_) {
-      return null;
+    if (dir != null) {
+      final file = File(p.join(dir.path, '${_keyFor(url)}.img'));
+      if (await file.exists()) {
+        try {
+          final buffer = await ui.ImmutableBuffer.fromFilePath(file.path);
+          if (buffer.length > 0) return buffer;
+          buffer.dispose();
+        } on Exception {
+          // A cache cleanup can remove the file between lookup and open.
+        }
+      }
     }
+    final bytes =
+        getMemory(url) ??
+        await _pending.putIfAbsent(url, () async {
+          try {
+            final data = await fetch();
+            put(url, data);
+            return data;
+          } finally {
+            _pending.remove(url);
+          }
+        });
+    return ui.ImmutableBuffer.fromUint8List(bytes);
   }
 
   /// Stores compressed image bytes in memory and asynchronously writes to disk.

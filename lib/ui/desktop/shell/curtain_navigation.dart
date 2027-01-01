@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_palette.dart';
@@ -85,7 +86,7 @@ class CurtainNavigation extends StatelessWidget {
                             ),
                           ),
                           if (target == current)
-                            Icon(Icons.check_rounded, size: 15, color: mp.ink),
+                            Icon(XtvIcons.check, size: 15, color: mp.ink),
                         ],
                       ),
                     ),
@@ -108,7 +109,7 @@ class CurtainNavigation extends StatelessWidget {
                       ),
                     ),
                     Icon(
-                      Icons.expand_more_rounded,
+                      XtvIcons.chevronDown,
                       size: 18,
                       color: ink?.foreground,
                       shadows: ink?.shadows,
@@ -279,7 +280,7 @@ class CurtainNavigation extends StatelessWidget {
                               onPressed: () => onSelect(target),
                               style: TextButton.styleFrom(
                                 padding: EdgeInsets.zero,
-                                minimumSize: Size(
+                                minimumSize: const Size(
                                   double.infinity,
                                   height - 2 * frame,
                                 ),

@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/settings/models/tmdb_preferences.dart';
@@ -80,7 +81,7 @@ class _TmdbSettingsCardState extends State<TmdbSettingsCard> {
       note: const SelectableText('TMDB 官网：https://www.themoviedb.org/'),
       children: [
         SettingsRow(
-          title: '补充 TMDB 在线资料',
+          icon: XtvIcons.clapperboard, title: '补充 TMDB 在线资料',
           description: '关闭后仍可查看站源和豆瓣提供的影片资料。',
           controlWidth: 56,
           trailing: Semantics(
@@ -93,8 +94,9 @@ class _TmdbSettingsCardState extends State<TmdbSettingsCard> {
         ),
         if (prefs.cinematic)
           SettingsRow(
-            title: 'TMDB 线路复测间隔',
-            description: '资料及图片独立使用代理或镜像线路，自动测速选快，不受全局代理或直连设置影响。',
+            icon: XtvIcons.clock, title: '线路复测间隔',
+            searchLabels: const ['TMDB 线路复测间隔'],
+            description: '自动选择速度较快的 TMDB 线路，独立于全局代理。',
             controlWidth: 240,
             trailing: SettingsSelect<int>(
               value: prefs.imageProbeMinutes,
@@ -147,8 +149,8 @@ class _TmdbSettingsCardState extends State<TmdbSettingsCard> {
                             setState(() => _obscureKey = !_obscureKey),
                         icon: Icon(
                           _obscureKey
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
+                              ? XtvIcons.eye
+                              : XtvIcons.eyeOff,
                           size: 18,
                         ),
                       ),
@@ -159,7 +161,7 @@ class _TmdbSettingsCardState extends State<TmdbSettingsCard> {
                   message: '保存密钥',
                   excludeFromSemantics: true,
                   child: CurtainButton(
-                    icon: Icons.save_outlined,
+                    icon: XtvIcons.save,
                     label: '保存密钥',
                     variant: CurtainButtonVariant.secondary,
                     onPressed: _saving ? null : () => _save(applyKey: true),

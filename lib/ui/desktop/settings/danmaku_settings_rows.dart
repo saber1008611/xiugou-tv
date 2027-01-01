@@ -260,7 +260,7 @@ class _DanmakuSettingsRows extends StatelessWidget {
               if (d.fontFamilyPath.trim().isNotEmpty) ...[
                 CurtainButton(
                   key: const ValueKey('setting-danmaku-font-clear'),
-                  icon: Icons.close_rounded,
+                  icon: XtvIcons.x,
                   label: '默认',
                   variant: CurtainButtonVariant.text,
                   size: CurtainButtonSize.small,
@@ -270,7 +270,7 @@ class _DanmakuSettingsRows extends StatelessWidget {
               ],
               CurtainButton(
                 key: const ValueKey('setting-danmaku-font-pick'),
-                icon: Icons.font_download_outlined,
+                icon: XtvIcons.type,
                 label: d.fontFamilyPath.trim().isEmpty ? '选择字体' : '更换',
                 variant: CurtainButtonVariant.secondary,
                 size: CurtainButtonSize.small,
@@ -334,6 +334,37 @@ class _DanmakuSettingsRows extends StatelessWidget {
 ///
 /// 输入过程中不落盘，按回车或点「保存」才写入（每次按键都写一遍
 /// `player_settings.json` 既浪费也会让播放中的重载抖动）。
+Future<void> showDanmakuConnection(BuildContext context, SettingsRepository repo) {
+  return showDialog<void>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: const Text('配置弹幕服务'),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: _DanmakuCustomApiRow(
+            value: repo.playerSettings.danmaku.customApiUrl,
+            onCommit: (url) async {
+              final current = repo.playerSettings;
+              try {
+                await repo.updatePlayerSettings(current.copyWith(
+                  danmaku: current.danmaku.copyWith(customApiUrl: url),
+                ));
+                if (dialog.mounted) Navigator.of(dialog).pop();
+              } catch (_) {
+                if (dialog.mounted) showAppMessage('弹幕设置保存失败', type: AppMessageType.error);
+              }
+            },
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(dialog).pop(), child: const Text('取消')),
+      ],
+    ),
+  );
+}
+
 class _DanmakuCustomApiRow extends StatefulWidget {
   const _DanmakuCustomApiRow({required this.value, required this.onCommit});
 
@@ -426,7 +457,7 @@ class _DanmakuCustomApiRowState extends State<_DanmakuCustomApiRow> {
             ),
             decoration: InputDecoration(
               labelText: '自定义接口地址',
-              prefixIcon: const Icon(Icons.dns_outlined, size: 16),
+              prefixIcon: const Icon(XtvIcons.server, size: 16),
               prefixIconConstraints: const BoxConstraints(minWidth: 36),
               isDense: true,
               hintText: 'https://example.com/token',
@@ -436,7 +467,7 @@ class _DanmakuCustomApiRowState extends State<_DanmakuCustomApiRow> {
           ),
         ),
         action: CurtainButton(
-          icon: Icons.save_outlined,
+          icon: XtvIcons.save,
           label: '保存地址',
           variant: CurtainButtonVariant.secondary,
           onPressed: _commit,

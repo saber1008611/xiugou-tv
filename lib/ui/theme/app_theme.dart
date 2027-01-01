@@ -1,31 +1,26 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
-import '../../core/settings/models/appearance_preferences.dart';
 import '../../core/settings/models/custom_theme_style.dart';
-import 'app_appearance.dart';
 import 'app_palette.dart';
 import 'app_tokens.dart';
-import 'classic_app_theme.dart';
 import 'ios_glass.dart';
 
-final _appThemeCache = <(Brightness, AppPalette, AppearanceProfile, CustomThemeStyle?, TargetPlatform, IosGlassStyle), ThemeData>{};
+final _appThemeCache = <(Brightness, AppPalette, CustomThemeStyle?, TargetPlatform, IosGlassStyle), ThemeData>{};
 
 /// Material 存量控件与新组件共享字号、边界和交互色。
 ThemeData buildAppTheme({
   required Brightness brightness,
   required AppPalette palette,
-  AppearanceProfile profile = AppearanceProfile.popular,
   CustomThemeStyle? style,
   IosGlassStyle glassStyle = IosGlassStyle.semi,
 }) {
-  final cacheKey = (brightness, palette, profile, style, defaultTargetPlatform, glassStyle);
+  final cacheKey = (brightness, palette, style, defaultTargetPlatform, glassStyle);
   final cached = _appThemeCache[cacheKey];
   if (cached != null) return cached;
   final built = _buildAppThemeUncached(
     brightness: brightness,
     palette: palette,
-    profile: profile,
     style: style,
     glassStyle: glassStyle,
   );
@@ -39,25 +34,12 @@ ThemeData buildAppTheme({
 ThemeData _buildAppThemeUncached({
   required Brightness brightness,
   required AppPalette palette,
-  AppearanceProfile profile = AppearanceProfile.popular,
   CustomThemeStyle? style,
   IosGlassStyle glassStyle = IosGlassStyle.semi,
 }) {
   if (style != null) {
-    palette = AppPalette.fromStyle(style, profile, brightness);
-  } else if (profile == AppearanceProfile.liquidGlass) {
-    palette = AppPalette.forProfile(profile, brightness);
+    palette = AppPalette.fromStyle(style, brightness);
   }
-  if (profile == AppearanceProfile.classic) {
-    return buildClassicAppTheme(
-      brightness: brightness,
-      paletteOverride: style == null && !palette.classic
-          ? AppPalette.forProfile(profile, brightness) : palette,
-      style: style,
-      glassStyle: glassStyle,
-    );
-  }
-  final glass = profile == AppearanceProfile.liquidGlass;
   TextStyle text(
     double size,
     double height, {
@@ -96,15 +78,15 @@ ThemeData _buildAppThemeUncached({
     headlineLarge: text(AppType.h1, 32, weight: FontWeight.w700),
     headlineMedium: text(AppType.h1, 32, weight: FontWeight.w700),
     headlineSmall: text(AppType.h2, 24, weight: FontWeight.w600),
-    titleLarge: text(glass ? 21 : AppType.h2, glass ? 28 : 24, weight: FontWeight.w600),
+    titleLarge: text(AppType.h2, 24, weight: FontWeight.w600),
     titleMedium: text(AppType.title, 21, weight: FontWeight.w600),
     titleSmall: text(AppType.title, 21, weight: FontWeight.w600),
     bodyLarge: text(AppType.body, 22),
     bodyMedium: text(AppType.body, 22),
     bodySmall: text(AppType.caption, 18, color: palette.t3),
-    labelLarge: text(AppType.label, 18, weight: FontWeight.w500),
-    labelMedium: text(AppType.label, 18, weight: FontWeight.w500),
-    labelSmall: text(AppType.caption, 18),
+    labelLarge: text(AppType.label, 19, weight: FontWeight.w600),
+    labelMedium: text(AppType.label, 19, weight: FontWeight.w600),
+    labelSmall: text(AppType.caption, 18, weight: FontWeight.w600),
   );
   final scheme = ColorScheme(
     brightness: brightness,
@@ -157,7 +139,7 @@ ThemeData _buildAppThemeUncached({
     fontFamily: AppType.family,
     fontFamilyFallback: AppType.fallback,
     textTheme: textTheme,
-    iconTheme: IconThemeData(color: palette.t2, size: 20),
+    iconTheme: IconThemeData(color: palette.t1, size: 21),
     disabledColor: palette.t3,
     splashFactory: NoSplash.splashFactory,
     inputDecorationTheme: InputDecorationTheme(
@@ -179,7 +161,7 @@ ThemeData _buildAppThemeUncached({
       backgroundColor: palette.pop,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(glass ? 28 : 22),
+        borderRadius: BorderRadius.circular(22),
         side: BorderSide(color: palette.lineStrong),
       ),
       titleTextStyle: textTheme.titleLarge,
@@ -204,7 +186,7 @@ ThemeData _buildAppThemeUncached({
         padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(glass ? 16 : AppRadii.md),
+            borderRadius: BorderRadius.circular(AppRadii.md),
           ),
         ),
         side: WidgetStatePropertyAll(BorderSide(color: palette.lineStrong)),
@@ -292,6 +274,6 @@ ThemeData _buildAppThemeUncached({
         borderRadius: BorderRadius.circular(AppRadii.xs),
       ),
     ),
-    extensions: [palette, AppAppearance(profile), IosGlassTheme(glassStyle)],
+    extensions: [palette, IosGlassTheme(glassStyle)],
   );
 }

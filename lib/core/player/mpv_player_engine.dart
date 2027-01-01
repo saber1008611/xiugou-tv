@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'dart:convert';
 import 'dart:io' show Directory, File, FileSystemException, Platform;
 import 'package:flutter/foundation.dart';
@@ -147,8 +149,37 @@ class MpvPlayerEngine
 
   final _embeddedTexture = ValueNotifier<EmbeddedPlaybackSession?>(null);
   final _embeddedSubtitleText = ValueNotifier<String>('');
-  NativePlaybackBackend? _preferredBackend =
-      Platform.isAndroid ? NativePlaybackBackend.exo : null;
+  NativePlaybackBackend? _preferredBackend;
+  bool _triedExo = false;
+
+  bool get hasVideoOutput => _hasVideoController;
+
+  bool _tryExoFallback() {
+    if (!Platform.isAndroid || _triedExo || _preferredBackend != null ||
+        _disposed || !_mpvOwnsPlayback || _externalPlaybackPaused) {
+      return false;
+    }
+    final spec = _currentSpec;
+    const channel = EmbeddedPlaybackChannel();
+    if (spec == null || channel.input(spec, browserHeaders: playbackSettings.browserHeaders,
+        backend: NativePlaybackBackend.exo).source == null) {
+      return false;
+    }
+    _triedExo = true;
+    _recentLogs.add('[fallback] mpv 播放失败，尝试 ExoPlayer');
+    unawaited(_selectBackend(NativePlaybackBackend.exo, channel, failed: true));
+    return true;
+  }
+
+  Future<void> _openPreferred(MediaPlaySpec spec, bool play, int epoch) async {
+    try {
+      if (!_nativeCreated || !_hasVideoController) throw StateError('mpv 初始化失败');
+      await _open(spec, play: play, sessionEpoch: epoch);
+    } catch (error) {
+      if (!_isCurrentSession(epoch) || _tryExoFallback()) return;
+      rethrow;
+    }
+  }
   _EmbeddedRoute? _route;
   bool _mpvHasCurrentMedia = false;
   Future<Duration?>? _embeddedClosing;
@@ -376,10 +407,14 @@ class MpvPlayerEngine
   MpvEpisodePreload? preloadNextEpisode(MediaPlaySpec spec, int bufferMiB) {
     final from = _currentSpec;
     if (from == null || !canPreloadNextEpisode || _episodePreload != null ||
-        spec.isLive || spec.url == from.url) return null;
+        spec.isLive || spec.url == from.url) {
+      return null;
+    }
     final uri = Uri.tryParse(spec.url);
     if (uri == null || !(uri.isScheme('http') || uri.isScheme('https')) ||
-        uri.host.isEmpty || uri.userInfo.isNotEmpty) return null;
+        uri.host.isEmpty || uri.userInfo.isNotEmpty) {
+      return null;
+    }
     return _episodePreload = MpvEpisodePreload._(
       from, spec, playbackSettings, bufferMiB,
     );
@@ -685,7 +720,61 @@ class MpvPlayerEngine
 
   // media_kit_video sets its surface to the stream size on videoParams changes.
   // Apply our override after that update, including on a warm player handoff.
+  (int, int)? _videoViewport;
+  (int, int, int, int, int)? _lastSurface;
+  int _resizeRevision = 0;
+
+  void updateVideoViewport(int width, int height) {
+    if (!Platform.isAndroid || _disposed || width <= 0 || height <= 0 ||
+        _videoViewport == (width, height)) {
+      return;
+    }
+    _videoViewport = (width, height);
+    if (playbackSettings.anime4k == Anime4K.flowLight) unawaited(_syncAnimeOutput());
+  }
+
+  // media_kit_video first sizes Android's Surface to the decoder frame.
+  // Like AnimeFlow, raise the actual output for Mode A-S only, after that write.
+  Future<void> _syncAndroidOutput() async {
+    final revision = ++_resizeRevision;
+    final epoch = _openEpoch;
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    bool valid() => !_disposed && _mpvOwnsPlayback && epoch == _openEpoch &&
+        revision == _resizeRevision;
+    if (!valid()) return;
+    final view = _videoViewport;
+    final params = _player.state.videoParams;
+    final rotate = params.rotate == 90 || params.rotate == 270;
+    final w = (rotate ? params.dh : params.dw) ?? 0;
+    final h = (rotate ? params.dw : params.dh) ?? 0;
+    if (view == null || w <= 0 || h <= 0) return;
+    final enabled = playbackSettings.anime4k == Anime4K.flowLight &&
+        !settingsApplication.state.failures.containsKey('glsl-shaders');
+    final scale = enabled ? math.max(1.0, math.min(view.$1 / w, view.$2 / h)) : 1.0;
+    final width = (w * scale).round(), height = (h * scale).round();
+    final key = (epoch, w, h, width, height);
+    if (key == _lastSurface || (_lastSurface == null && scale == 1.0)) return;
+    final platform = _player.platform;
+    if (platform is! NativePlayer) return;
+    final handle = await _player.handle;
+    if (!valid()) return;
+    const channel = MethodChannel('com.alexmercerind/media_kit_video');
+    await channel.invokeMethod<void>('VideoOutputManager.SetSurfaceSize',
+        {'handle': '$handle', 'width': '$width', 'height': '$height'});
+    if (!valid()) return;
+    await platform.setProperty('android-surface-size', '${width}x$height');
+    if (valid()) _lastSurface = scale > 1 ? key : null;
+  }
+
   Future<void> _syncAnimeOutput() async {
+    if (Platform.isAndroid && _hasVideoController && !_disposed) {
+      try {
+        await _syncAndroidOutput();
+      } catch (_) {
+        if (!_disposed) _recentLogs.add('[video] Android 超分输出尺寸调整失败');
+      }
+      return;
+    }
     if ((!Platform.isWindows && !Platform.isMacOS) ||
         !_hasVideoController ||
         _disposed) {
@@ -772,7 +861,7 @@ class MpvPlayerEngine
   void _bindNativeStreams() {
     _subscriptions.add(_player.stream.videoParams.listen((_) {
       _publishEffectiveDimensions();
-      if ((Platform.isWindows || Platform.isMacOS) &&
+      if ((Platform.isWindows || Platform.isMacOS || Platform.isAndroid) &&
           _hasVideoController &&
           playbackSettings.videoEnhancement
               .requiresUpscaledOutput(playbackSettings.anime4k)) {
@@ -780,7 +869,7 @@ class MpvPlayerEngine
       }
       unawaited(_refreshVideoColorInfo());
     }));
-    if ((Platform.isWindows || Platform.isMacOS) &&
+    if ((Platform.isWindows || Platform.isMacOS || Platform.isAndroid) &&
         _hasVideoController &&
         playbackSettings.videoEnhancement
             .requiresUpscaledOutput(playbackSettings.anime4k)) {
@@ -1061,7 +1150,9 @@ class MpvPlayerEngine
     if (!_awaitingOpenPosition || !_sawOpenPosition || !hasMedia) return;
     if (_resumeOpen case final resume?) {
       if (_nativeBuffering || (!_pauseIntent &&
-          _position - resume.position < const Duration(milliseconds: 200))) return;
+          _position - resume.position < const Duration(milliseconds: 200))) {
+        return;
+      }
       _clearPausedResume();
       if (_pauseIntent) _pausedResume.paused();
     }
@@ -1107,6 +1198,7 @@ class MpvPlayerEngine
           : '[proxy-fallback] 沿用原策略的代理起播返回 HTTP $retryHttp，同一地址直连重试一次');
       unawaited(_open(spec, sessionEpoch: epoch).catchError((Object error) {
         if (!_isCurrentSession(epoch)) return;
+        if (_tryExoFallback()) return;
         _currentError = '$error';
         _errorController.add(_currentError);
         _updateStatus(PlaybackStatus.error);
@@ -1128,6 +1220,7 @@ class MpvPlayerEngine
           _open(spec, resumePosition: resumePosition, sessionEpoch: epoch);
       unawaited(reopening.catchError((Object error) {
         if (!_isCurrentSession(epoch)) return;
+        if (_tryExoFallback()) return;
         _currentError = '$error';
         _errorController.add(_currentError);
         _updateStatus(PlaybackStatus.error);
@@ -1142,6 +1235,7 @@ class MpvPlayerEngine
         (!err.contains('://') || err.contains(spec.url))) {
       err = 'HTTP $httpStatus${_usingOutboundProxy ? '（代理线路）' : ''}: $err';
     }
+    if (_tryExoFallback()) return;
     _currentError = err;
     _errorController.add(err);
     _updateStatus(PlaybackStatus.error);
@@ -1566,6 +1660,7 @@ class MpvPlayerEngine
     _beginSubtitleSequence(spec, previousSpec: previous);
     _softRetrySpec = null;
     _directProxyRetrySpec = null;
+    _triedExo = false;
     _currentError = null;
     _errorController.add(null);
     _resetMediaEvidence();
@@ -1603,7 +1698,7 @@ class MpvPlayerEngine
       );
       return;
     }
-    await _open(spec, play: !_pauseIntent, sessionEpoch: epoch);
+    await _openPreferred(spec, !_pauseIntent, epoch);
   }
 
   /// Replaces media while keeping user playback controls and diagnostics.
@@ -1624,6 +1719,7 @@ class MpvPlayerEngine
     _beginSubtitleSequence(spec, previousSpec: previousSpec);
     _softRetrySpec = null;
     _directProxyRetrySpec = null;
+    _triedExo = false;
     _currentError = null;
     _errorController.add(null);
     _resetMediaEvidence();
@@ -1648,7 +1744,7 @@ class MpvPlayerEngine
       );
       return;
     }
-    await _open(spec, play: !wasPaused, sessionEpoch: epoch);
+    await _openPreferred(spec, !wasPaused, epoch);
     if (!_isCurrentSession(epoch)) return;
     await setRate(savedRate);
     if (!_isCurrentSession(epoch)) return;

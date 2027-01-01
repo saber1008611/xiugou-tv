@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,7 +7,7 @@ import 'package:flutter/services.dart';
 import '../../../core/config/models/vod_config.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
-import 'app_dialog.dart';
+import '../../theme/ios_glass.dart';
 
 /// 按名称或 key 筛选当前主配置中的点播站源。
 class SiteSelectorDialog extends StatefulWidget {
@@ -15,20 +16,20 @@ class SiteSelectorDialog extends StatefulWidget {
     required this.sites,
     required this.currentSite,
     required this.onSiteSelected,
-    this.anchor,
+    required this.anchor,
   });
 
   final List<Site> sites;
   final Site? currentSite;
   final ValueChanged<Site> onSiteSelected;
-  final Rect? anchor;
+  final Offset anchor;
 
   @override
   State<SiteSelectorDialog> createState() => _SiteSelectorDialogState();
 }
 
 class _SiteSelectorDialogState extends State<SiteSelectorDialog> {
-  static const _rowHeight = 36.0;
+  static const _rowHeight = 44.0;
   final _scroll = ScrollController(keepScrollOffset: false);
   final _search = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: '搜索站源');
@@ -135,58 +136,53 @@ class _SiteSelectorDialogState extends State<SiteSelectorDialog> {
     );
     final anchor = widget.anchor;
     final viewport = MediaQuery.sizeOf(context);
-    final top = (anchor?.bottom ?? 0) + AppSpacing.sm;
-    final width = anchor == null
-        ? math.min(480.0, viewport.width - 32)
-        : math.min(340.0, viewport.width - 2 * AppSpacing.sm);
-    final height = anchor == null
-        ? math.min(440.0, viewport.height - 64)
-        : math
-              .min(
-                viewport.height - top - AppSpacing.sm,
-                78 + math.max(1, widget.sites.length) * _rowHeight,
-              )
-              .clamp(144.0, 440.0)
-              .toDouble();
+    final safe = MediaQuery.paddingOf(context);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final bottom =
+        viewport.height - math.max(keyboard, safe.bottom) - AppSpacing.sm;
+    final top = (anchor.dy + AppSpacing.xs).clamp(
+      safe.top,
+      math.max(safe.top, bottom - 145),
+    );
+    final width = math.min(
+      320.0,
+      math.max(0.0, viewport.width - 2 * AppSpacing.sm - safe.horizontal),
+    );
+    final height = math.min(
+      math.max(0.0, bottom - top),
+      math.min(440.0, 96 + math.max(1, sites.length) * _rowHeight),
+    );
+    final showHeading = height >= 132;
     final contents = SizedBox(
       width: width,
       height: height,
       child: Padding(
-        padding: EdgeInsets.all(anchor == null ? AppSpacing.lg : AppSpacing.sm),
+        padding: const EdgeInsets.all(AppSpacing.sm),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      '切换点播站源',
-                      style: TextStyle(
-                        fontSize: anchor == null ? AppType.h2 : AppType.title,
-                        fontWeight: FontWeight.w600,
-                        color: palette.t1,
-                      ),
-                    ),
-                  ),
-                ),
-                Text(
-                  '共 ${widget.sites.length} 个可用站点',
+            if (showHeading)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+                child: DefaultTextStyle(
                   style: TextStyle(
                     fontSize: AppType.caption,
-                    color: palette.t3,
+                    color: palette.textSub,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: const Text('切换点播站源', maxLines: 1),
+                        ),
+                      ),
+                      Text('${sites.length} 个'),
+                    ],
                   ),
                 ),
-                if (anchor == null)
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 18),
-                    tooltip: '关闭',
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
+              ),
             CallbackShortcuts(
               bindings: {
                 if (sites.isNotEmpty &&
@@ -208,10 +204,11 @@ class _SiteSelectorDialogState extends State<SiteSelectorDialog> {
                   if (sites.isNotEmpty) _select(sites[_cursor]);
                 },
                 decoration: InputDecoration(
-                  hintText: '搜索站源名称或关键字...',
+                  hintText: '搜索站源',
+                  constraints: const BoxConstraints(maxHeight: 40),
                   hintStyle: TextStyle(color: palette.t3),
                   prefixIcon: Icon(
-                    Icons.search_rounded,
+                    XtvIcons.search,
                     size: 18,
                     color: palette.t2,
                   ),
@@ -219,7 +216,7 @@ class _SiteSelectorDialogState extends State<SiteSelectorDialog> {
                       ? null
                       : IconButton(
                           tooltip: '清空搜索',
-                          icon: const Icon(Icons.clear_rounded, size: 18),
+                          icon: const Icon(XtvIcons.x, size: 18),
                           onPressed: () {
                             _search.clear();
                             _filter('');
@@ -257,14 +254,11 @@ class _SiteSelectorDialogState extends State<SiteSelectorDialog> {
                       includeSemantics: false,
                       onFocusChange: (_) => setState(() {}),
                       onKeyEvent: (_, event) => _listKey(event, sites),
-                      child: GridView.builder(
+                      autofocus: true,
+                      child: ListView.builder(
                         controller: _scroll,
                         primary: false,
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 1,
-                              mainAxisExtent: _rowHeight,
-                            ),
+                        itemExtent: _rowHeight,
                         itemCount: sites.length,
                         itemBuilder: (context, index) {
                           final site = sites[index];
@@ -283,32 +277,26 @@ class _SiteSelectorDialogState extends State<SiteSelectorDialog> {
         ),
       ),
     );
-    if (anchor == null) return CurtainDialogSurface(child: contents);
-    final radius = BorderRadius.circular(AppRadii.md);
-    final left = anchor.left.clamp(
-      AppSpacing.sm,
-      math.max(AppSpacing.sm, viewport.width - width - AppSpacing.sm),
+    final left = anchor.dx.clamp(
+      safe.left + AppSpacing.sm,
+      math.max(
+        safe.left + AppSpacing.sm,
+        viewport.width - safe.right - width - AppSpacing.sm,
+      ),
     );
     return Stack(
       children: [
         Positioned(
           left: left.toDouble(),
-          top: math.min(top, viewport.height - height - AppSpacing.sm),
-          child: DecoratedBox(
+          top: top.toDouble(),
+          child: IosGlassSurface(
             key: const ValueKey('curtain-anchored-site-picker'),
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              boxShadow: AppShadows.level2(Theme.of(context).brightness),
-            ),
-            child: Material(
-              color: palette.pop,
-              shape: RoundedRectangleBorder(
-                borderRadius: radius,
-                side: BorderSide(color: palette.lineStrong),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: contents,
-            ),
+            radius: BorderRadius.circular(18),
+            blur: true,
+            elevated: true,
+            floating: true,
+            pop: true,
+            child: contents,
           ),
         ),
       ],
@@ -368,8 +356,7 @@ class _SiteRowState extends State<_SiteRow> {
         child: GestureDetector(
           onTap: widget.onTap,
           behavior: HitTestBehavior.opaque,
-          child: AnimatedContainer(
-            duration: Duration.zero,
+          child: Container(
             decoration: BoxDecoration(
               borderRadius: radius,
               color: widget.current
@@ -397,28 +384,16 @@ class _SiteRowState extends State<_SiteRow> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: AppType.label,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                       color: widget.current ? palette.ink : palette.t1,
                     ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  tag,
-                  style: TextStyle(
-                    fontSize: AppType.caption,
-                    color: palette.t3,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 SizedBox.square(
                   dimension: 16,
                   child: widget.current
-                      ? Icon(
-                          Icons.radio_button_checked_rounded,
-                          size: 16,
-                          color: palette.ink,
-                        )
+                      ? Icon(XtvIcons.check, size: 16, color: palette.ink)
                       : null,
                 ),
               ],

@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_palette.dart';
@@ -124,12 +125,12 @@ class _SourceHistoryTableState extends State<SourceHistoryTable> {
         SourceIconButton(
           tooltip: '上一页',
           onPressed: _page == 0 ? null : () => setState(() => _page--),
-          icon: Icons.chevron_left_rounded,
+          icon: XtvIcons.chevronLeft,
         ),
         SourceIconButton(
           tooltip: '下一页',
           onPressed: _page == _lastPage ? null : () => setState(() => _page++),
-          icon: Icons.chevron_right_rounded,
+          icon: XtvIcons.chevronRight,
         ),
       ],
     ),

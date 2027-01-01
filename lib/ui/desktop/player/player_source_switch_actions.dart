@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_palette.dart';
@@ -46,7 +47,7 @@ class PlayerSourceSwitchActions extends StatelessWidget {
                           dimension: 16,
                           child: CircularProgressIndicator(strokeWidth: 2, color: foreground),
                         )
-                      : const Icon(Icons.travel_explore_rounded, size: 18),
+                      : const Icon(XtvIcons.globe, size: 18),
                   label: Text(nav.busy ? '正在查找…' : '换源继续播放'),
                 ),
               ),

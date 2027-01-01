@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -83,7 +84,7 @@ class _NativePlaybackChoicesState extends State<NativePlaybackChoices> {
             collapsedTextColor: context.palette.playerText,
             iconColor: context.palette.playerText,
             collapsedIconColor: context.palette.playerText,
-            leading: const Icon(Icons.video_settings_outlined),
+            leading: const Icon(XtvIcons.settings2),
             title: const Text('播放内核'),
             subtitle: Text(_busy
                 ? '切换中…'
@@ -98,8 +99,8 @@ class _NativePlaybackChoicesState extends State<NativePlaybackChoices> {
                   builder: (context, _) {
                     final choices = Platform.isAndroid
                         ? const <NativePlaybackBackend?>[
-                            NativePlaybackBackend.exo,
                             null,
+                            NativePlaybackBackend.exo,
                           ]
                         : const <NativePlaybackBackend?>[
                             null,
@@ -129,8 +130,8 @@ class _NativePlaybackChoicesState extends State<NativePlaybackChoices> {
                                 ),
                                 leading: Icon(
                                   current
-                                      ? Icons.radio_button_checked
-                                      : Icons.radio_button_unchecked,
+                                      ? XtvIcons.circleDot
+                                      : XtvIcons.circle,
                                 ),
                                 title: Text(backend?.label ?? 'mpv'),
                                 textColor: context.palette.playerText,

@@ -228,6 +228,14 @@ extension _EmbeddedRouting on MpvPlayerEngine {
 
   Future<void> _fallback(_EmbeddedRoute route) async {
     if (!_owns(route)) return;
+    if (_triedExo && _preferredBackend == null && route.backend == NativePlaybackBackend.exo) {
+      final closing = _retireEmbedded();
+      _currentError = 'mpv 和 ExoPlayer 均无法播放此源，请重试或切换线路';
+      _errorController.add(_currentError);
+      _updateStatus(PlaybackStatus.error);
+      if (closing != null) await closing;
+      return;
+    }
     _recentLogs.add('[embedded] ${route.backend!.label} 播放未就绪或已中断，返回 mpv');
     await _selectBackend(null, const EmbeddedPlaybackChannel(), failed: true);
     if (!route.selected.isCompleted) route.selected.complete(false);
@@ -237,7 +245,7 @@ extension _EmbeddedRouting on MpvPlayerEngine {
     if (!_nativeCreated) {
       _route = null;
       final spec = _currentSpec;
-      _currentError = 'mpv 副内核尚未就绪';
+      _currentError = 'mpv 内核尚未就绪';
       _errorController.add(_currentError);
       _updateStatus(spec == null ? PlaybackStatus.idle : PlaybackStatus.error);
       if (!route.selected.isCompleted) route.selected.complete(false);

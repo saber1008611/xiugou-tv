@@ -73,7 +73,9 @@ class PlaybackHistoryTracker {
         (_captureSnapshot == null && _writeSnapshot == null) ||
         _repository.historyIncognito || _activeRecordId != null ||
         !identical(opened, _engine.currentSpec) || opened.isLive || shown.isLive ||
-        id == null || id.isEmpty || shown.embyId != id) return;
+        id == null || id.isEmpty || shown.embyId != id) {
+      return;
+    }
     final key = keyForSession(id);
     if (key == null) return;
     _snapshotTarget = _WatchSnapshotTarget(key, () => keyForSession(id) == key)

@@ -50,7 +50,7 @@ class _ClassicLibraryDialogState extends State<_ClassicLibraryDialog> {
     final p = context.palette;
     final dark = Theme.of(context).brightness == Brightness.dark;
     const radius = BorderRadius.all(Radius.circular(ClassicTokens.largeRadius));
-    final badge = favorites ? Icons.star_rounded : Icons.history_rounded;
+    final badge = favorites ? XtvIcons.star : XtvIcons.history;
     final title = favorites ? '我的收藏' : '播放历史';
     final subtitle = !favorites
         ? '共 ${widget.recordCount} 条观看记录'
@@ -140,8 +140,8 @@ class _ClassicLibraryDialogState extends State<_ClassicLibraryDialog> {
                               : () => _togglePrivacy(!incognito),
                           icon: Icon(
                             incognito
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
+                                ? XtvIcons.eyeOff
+                                : XtvIcons.eye,
                             size: 17,
                           ),
                         ),
@@ -154,7 +154,7 @@ class _ClassicLibraryDialogState extends State<_ClassicLibraryDialog> {
                         tooltip: '清空本机历史',
                         onPressed: _owner._writing ? null : _owner._clear,
                         icon: Icon(
-                          Icons.delete_outline_rounded,
+                          XtvIcons.trash2,
                           color: p.danger,
                           size: 18,
                         ),
@@ -166,7 +166,7 @@ class _ClassicLibraryDialogState extends State<_ClassicLibraryDialog> {
                     tooltip: '关闭',
                     onPressed: _close,
                     color: p.textSub,
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const Icon(XtvIcons.x, size: 18),
                   ),
                 ),
               ],
@@ -194,7 +194,7 @@ class _ClassicLibraryDialogState extends State<_ClassicLibraryDialog> {
               padding: const EdgeInsets.symmetric(horizontal: 22),
               child: _Banner(
                 message: message,
-                icon: Icons.error_outline_rounded,
+                icon: XtvIcons.circleAlert,
                 color: p.danger,
                 actionLabel: _owner._retry == null ? '关闭提示' : '重试',
                 onAction: _owner._retry ?? _owner._dismissError,
@@ -256,7 +256,7 @@ class _ClassicLibraryDialogState extends State<_ClassicLibraryDialog> {
     final p = context.palette;
     if (widget.recordCount == 0) {
       return const AppEmptyState(
-        icon: Icons.history_rounded,
+        icon: XtvIcons.history,
         title: '暂无播放历史',
         message: '已保存的观看记录和续播进度会出现在这里',
       );
@@ -343,7 +343,7 @@ class _ClassicLibraryDialogState extends State<_ClassicLibraryDialog> {
           : search
           ? '在当前源查找：${entry.vodName}'
           : '续播：${entry.vodName}',
-      actionIcon: search ? Icons.search_rounded : Icons.play_arrow_rounded,
+      actionIcon: search ? XtvIcons.search : XtvIcons.play,
       artwork: SizedBox(
         width: 64 * 16 / 9,
         height: 64,
@@ -385,7 +385,7 @@ class _ClassicLibraryDialogState extends State<_ClassicLibraryDialog> {
     if (_live) {
       if (_data.liveFavorites.isEmpty) {
         return const AppEmptyState(
-          icon: Icons.live_tv_rounded,
+          icon: XtvIcons.tvMinimalPlay,
           title: '暂无直播收藏',
         );
       }
@@ -416,7 +416,7 @@ class _ClassicLibraryDialogState extends State<_ClassicLibraryDialog> {
     }
     if (_data.favorites.isEmpty) {
       return const AppEmptyState(
-        icon: Icons.star_border_rounded,
+        icon: XtvIcons.star,
         title: '暂无影片收藏',
       );
     }
@@ -536,7 +536,7 @@ class _ClassicLibraryDialogState extends State<_ClassicLibraryDialog> {
     required AppPalette p,
     double? progress,
     Widget? titleLeading,
-    IconData actionIcon = Icons.play_arrow_rounded,
+    IconData actionIcon = XtvIcons.play,
     bool showRemove = true,
     bool embyHistory = false,
   }) {
@@ -647,7 +647,7 @@ class _ClassicLibraryDialogState extends State<_ClassicLibraryDialog> {
           : emby
           ? '取消 Emby 收藏：$title'
           : '移除：$title',
-      icon: const Icon(Icons.close_rounded, size: 15),
+      icon: const Icon(XtvIcons.x, size: 15),
       visualDensity: VisualDensity.compact,
       style: artwork
           ? IconButton.styleFrom(
@@ -664,7 +664,7 @@ class _ClassicLibraryDialogState extends State<_ClassicLibraryDialog> {
     final fallback = ColoredBox(
       color: p.raised,
       child: Center(
-        child: Icon(Icons.movie_creation_outlined, color: p.textDim),
+        child: Icon(XtvIcons.film, color: p.textDim),
       ),
     );
     return image == null

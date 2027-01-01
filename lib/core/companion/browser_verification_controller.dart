@@ -12,9 +12,8 @@ import 'companion_process_manager.dart';
 class BrowserVerificationController
     extends ValueNotifier<Map<String, BrowserVerificationRequest>> {
   BrowserVerificationController(
-      {required this.processManager, required Dio dio})
-      : _dio = dio,
-        super(const {}) {
+      {required this.processManager, required this._dio})
+      : super(const {}) {
     final port = _readReadyPort();
     _readyPort = port;
     _port = port?.value;

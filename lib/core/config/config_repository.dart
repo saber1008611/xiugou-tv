@@ -1284,7 +1284,9 @@ class ConfigRepository {
 
   File? _localDepotFile(Uri? uri, String? root) {
     if (root == null || uri == null || !uri.isScheme('file') ||
-        uri.host.isNotEmpty || uri.hasQuery || uri.hasFragment) return null;
+        uri.host.isNotEmpty || uri.hasQuery || uri.hasFragment) {
+      return null;
+    }
     try {
       final path = p.normalize(uri.toFilePath());
       return p.isWithin(root, path) ? File(path) : null;
@@ -1734,7 +1736,9 @@ class ConfigRepository {
           continue;
         }
         if (!_isHttpUrl(url) &&
-            _localDepotFile(Uri.tryParse(url), localPackageRoot) == null) continue;
+            _localDepotFile(Uri.tryParse(url), localPackageRoot) == null) {
+          continue;
+        }
       }
       if (seen.add(url)) {
         resolved.add(DepotEntry(name: entry.name, url: url, unnamed: entry.unnamed,
@@ -2263,7 +2267,9 @@ class ConfigRepository {
     if (value == null || value.isEmpty) return null;
     final fileUri = Uri.tryParse(value);
     if (fileUri?.isScheme('file') == true && fileUri!.host.isEmpty &&
-        !fileUri.hasQuery && !fileUri.hasFragment) return fileUri;
+        !fileUri.hasQuery && !fileUri.hasFragment) {
+      return fileUri;
+    }
     if (_isHttpUrl(value)) {
       final uri = Uri.tryParse(_asciiUrl(value));
       return uri == null || uri.host.isEmpty ? null : uri;

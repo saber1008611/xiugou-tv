@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -358,7 +359,7 @@ class _PreviewRowsState extends State<_PreviewRows> {
                   dimension: actionWidth,
                   child: IconButton(
                     tooltip: '屏蔽此内容',
-                    icon: const Icon(Icons.block),
+                    icon: const Icon(XtvIcons.ban),
                     onPressed: () => widget.block!(item),
                   ),
                 ),

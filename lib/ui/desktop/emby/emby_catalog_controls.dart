@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -153,7 +154,7 @@ Widget embySourceMenu({
               modeButton(
                 key: const ValueKey('catalog-tvbox'),
                 label: 'TVBox',
-                icon: Icons.dns_outlined,
+                icon: XtvIcons.server,
                 selected: !inEmby,
                 onTap: inEmby ? onSites : null,
                 tooltip: inEmby
@@ -163,7 +164,7 @@ Widget embySourceMenu({
               modeButton(
                 key: const ValueKey('catalog-emby'),
                 label: 'Emby',
-                icon: Icons.video_library_outlined,
+                icon: XtvIcons.library,
                 selected: inEmby,
                 onTap: inEmby ? null : onOpen,
                 tooltip: inEmby
@@ -197,7 +198,7 @@ Widget embySourceMenu({
             IconButton(
               tooltip: '刷新片库',
               onPressed: onRefresh,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
+              icon: const Icon(XtvIcons.refreshCw, size: 18),
             ),
         ],
       );
@@ -271,7 +272,7 @@ class EmbyBreadcrumbBar extends StatelessWidget {
               excludeFromSemantics: true,
               child: IconButton(
                 onPressed: onBack,
-                icon: Icon(Icons.arrow_back_rounded, size: 16, color: p.t2),
+                icon: Icon(XtvIcons.arrowLeft, size: 16, color: p.t2),
                 constraints: const BoxConstraints.tightFor(
                   width: 28,
                   height: 28,
@@ -292,7 +293,7 @@ class EmbyBreadcrumbBar extends StatelessWidget {
                       link(catalog.rootLabel, onRoot),
                       for (final (i, crumb) in catalog.breadcrumbs.indexed) ...[
                         Icon(
-                          Icons.chevron_right_rounded,
+                          XtvIcons.chevronRight,
                           size: 14,
                           color: p.t3,
                         ),
@@ -339,7 +340,7 @@ class EmbyBreadcrumbBar extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     spacing: 3,
                     children: [
-                      Icon(Icons.close_rounded, size: 13, color: p.ink),
+                      Icon(XtvIcons.x, size: 13, color: p.ink),
                       Text(
                         '重置筛选',
                         style: TextStyle(
@@ -500,8 +501,8 @@ class _EmbyContinueStripState extends State<EmbyContinueStrip> {
                             ),
                             Icon(
                               widget.collapsed
-                                  ? Icons.expand_more_rounded
-                                  : Icons.expand_less_rounded,
+                                  ? XtvIcons.chevronDown
+                                  : XtvIcons.chevronUp,
                               size: 15,
                               color: p.t2,
                             ),
@@ -694,7 +695,7 @@ class _EmbyServerDropdownState extends State<_EmbyServerDropdown> {
                 ),
                 if (entry.key == widget.account?.key) ...[
                   const SizedBox(width: 8),
-                  Icon(Icons.check_rounded, size: 15, color: p.ink),
+                  Icon(XtvIcons.check, size: 15, color: p.ink),
                 ],
               ],
             ),
@@ -711,7 +712,7 @@ class _EmbyServerDropdownState extends State<_EmbyServerDropdown> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.tune_rounded, size: 15, color: p.t2),
+              Icon(XtvIcons.slidersHorizontal, size: 15, color: p.t2),
               const SizedBox(width: 8),
               const Text('管理 Emby 账号', style: TextStyle(fontSize: AppType.label)),
             ],
@@ -724,7 +725,7 @@ class _EmbyServerDropdownState extends State<_EmbyServerDropdown> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.dns_outlined, size: 15, color: p.t2),
+                Icon(XtvIcons.server, size: 15, color: p.t2),
                 const SizedBox(width: 8),
                 const Text('返回点播站源', style: TextStyle(fontSize: AppType.label)),
               ],
@@ -796,8 +797,8 @@ class _EmbyServerDropdownState extends State<_EmbyServerDropdown> {
                       const SizedBox(width: 2),
                       Icon(
                         _open
-                            ? Icons.expand_less_rounded
-                            : Icons.expand_more_rounded,
+                            ? XtvIcons.chevronUp
+                            : XtvIcons.chevronDown,
                         size: 16,
                         color: p.t2,
                       ),
@@ -869,7 +870,7 @@ class _EmbyContinueCardState extends State<_EmbyContinueCard> {
         ),
       ),
       child: Center(
-        child: Icon(Icons.movie_outlined, size: 20, color: p.t3),
+        child: Icon(XtvIcons.clapperboard, size: 20, color: p.t3),
       ),
     );
 
@@ -953,7 +954,7 @@ class _EmbyContinueCardState extends State<_EmbyContinueCard> {
                                 child: SizedBox.square(
                                   dimension: 26,
                                   child: Icon(
-                                    Icons.play_arrow_rounded,
+                                    XtvIcons.play,
                                     size: 16,
                                     color: AppOverlay.ink,
                                   ),
@@ -1258,7 +1259,7 @@ class EmbyDetailBinding {
                   tooltip: '从头播放',
                   style: classic ? null : detailOverlayButtonStyle(context),
                   icon: Icon(
-                    Icons.replay_rounded,
+                    XtvIcons.rotateCcw,
                     color: classic ? context.palette.textSub : null,
                   ),
                   onPressed: () {
@@ -1322,8 +1323,8 @@ class _PlayedActionState extends State<_PlayedAction> {
             : detailOverlayButtonStyle(context, selected: played),
         icon: Icon(
           played
-              ? Icons.check_circle_rounded
-              : Icons.check_circle_outline_rounded,
+              ? XtvIcons.circleCheck
+              : XtvIcons.circleCheck,
           color: classic ? (played ? p.accentInk : p.textSub) : null,
         ),
         onPressed: busy ? null : _toggle,

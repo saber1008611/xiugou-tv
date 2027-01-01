@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/danmaku/danmaku_api.dart';
@@ -129,7 +130,7 @@ class _DanmakuSettingsPanelState extends State<DanmakuSettingsPanel> {
         // 2026-10-27 验收反馈：与下方滑块统一成「左标签 / 中控件 / 右数值」一行一项。
         // 屏蔽是开关量，不适合滑块，同样一行一项，控件用开关。
         if (widget.onEditWords != null)
-          ListTile(title: const Text('个人屏蔽词'), trailing: const Icon(Icons.chevron_right), onTap: widget.onEditWords),
+          ListTile(title: const Text('个人屏蔽词'), trailing: const Icon(XtvIcons.chevronRight), onTap: widget.onEditWords),
         _section('屏蔽类型'),
         _toggleRow(
           'block-scroll',
@@ -301,7 +302,7 @@ class _DanmakuSettingsPanelState extends State<DanmakuSettingsPanel> {
     }
     return PlayerSideDrawerFrame(
       key: const ValueKey('danmaku-settings-drawer'),
-      icon: Icons.tune_rounded,
+      icon: XtvIcons.slidersHorizontal,
       title: '弹幕设置',
       closeTooltip: '关闭弹幕设置',
       footer: footer,

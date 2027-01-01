@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
 
@@ -99,7 +100,7 @@ class DetailRatingStrip extends StatelessWidget {
         children: [
           if (primary.isNotEmpty)
             _ScoreBadge(
-              icon: Icons.star_rounded,
+              icon: XtvIcons.star,
               value: primary,
               label: '评分',
               primary: true,
@@ -115,11 +116,11 @@ class DetailRatingStrip extends StatelessWidget {
                 excludeSemantics: true,
                 child: _ScoreBadge(
                   icon: switch (rating.source) {
-                    'audience' => Icons.people_outline_rounded,
+                    'audience' => XtvIcons.users,
                     'metacritic' ||
                     'tomatoes' ||
-                    'rogerebert' => Icons.rate_review_outlined,
-                    _ => Icons.movie_outlined,
+                    'rogerebert' => XtvIcons.messageSquareText,
+                    _ => XtvIcons.clapperboard,
                   },
                   label: rating.label,
                   value: rating.value,

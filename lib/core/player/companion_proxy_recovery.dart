@@ -18,21 +18,16 @@ import 'playback_error_text.dart';
 class CompanionProxyRecovery {
   CompanionProxyRecovery({
     required Stream<PlaybackStatus> statusStream,
-    required String? Function() currentError,
-    required bool Function() isProxySpec,
-    required bool Function() proxyAlive,
-    required Future<void> Function() recover,
-    bool Function()? shouldRefreshAfterResume,
-    Object? Function()? mediaOwner,
+    required this._currentError,
+    required this._isProxySpec,
+    required this._proxyAlive,
+    required this._recover,
+    this._shouldRefreshAfterResume,
+    this._mediaOwner,
     this.cooldown = const Duration(minutes: 1),
     this.window = const Duration(minutes: 15),
     this.maxAttempts = 3,
-  })  : _currentError = currentError,
-        _isProxySpec = isProxySpec,
-        _proxyAlive = proxyAlive,
-        _recover = recover,
-        _shouldRefreshAfterResume = shouldRefreshAfterResume,
-        _mediaOwner = mediaOwner {
+  }) {
     _subscription = statusStream.listen(_onStatus);
   }
 
@@ -67,7 +62,9 @@ class CompanionProxyRecovery {
     if (isBenignPlaybackError(raw)) return;
     final resumeFailed = _shouldRefreshAfterResume?.call() ?? false;
     if (!resumeFailed &&
-        (!_isProxySpec() || (_proxyAlive() && !_looksLikeExpiredLink(raw)))) return;
+        (!_isProxySpec() || (_proxyAlive() && !_looksLikeExpiredLink(raw)))) {
+      return;
+    }
     if (!_withinBudget()) return;
 
     final owner = _mediaOwner?.call();
@@ -76,7 +73,9 @@ class CompanionProxyRecovery {
     Future<void>(() async {
       try {
         if (_subscription == null || !identical(owner, _mediaOwner?.call()) ||
-            _currentError() != raw) return;
+            _currentError() != raw) {
+          return;
+        }
         await _recover();
       } catch (_) {
         // 恢复失败由播放链路自己报错；这里只保证不阻塞后续错误处理。

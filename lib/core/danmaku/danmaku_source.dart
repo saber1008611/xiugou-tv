@@ -5,6 +5,8 @@
 /// 因此不依赖构建配置，源码自行构建也能用弹幕。
 enum DanmakuSource {
   automatic('auto', '自动选择'),
+  animeFlow('animeFlow', 'AnimeFlow · 弹弹Play'),
+  bilibili('bilibili', '哔哩哔哩 · 番剧'),
   primary('primary', '默认接口'),
   secondary('overide', '备用接口 1'),
   backupTwo('backup2', '备用接口 2'),

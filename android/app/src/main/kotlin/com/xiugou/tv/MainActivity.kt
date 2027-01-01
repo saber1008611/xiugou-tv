@@ -19,6 +19,24 @@ class MainActivity : FlutterActivity() {
     private var fongMiEngine: FongMiEngine? = null
     private var spiderServer: AndroidSpiderServer? = null
 
+    // Same-resolution mode selection as VeneraX's display_mode. The window
+    // preference is local to XTV and never changes the device's settings.
+    @Suppress("DEPRECATION")
+    override fun onResume() {
+        super.onResume()
+        if (isInMultiWindowMode || isInPictureInPictureMode) return
+        val display = windowManager.defaultDisplay
+        val current = display.mode
+        val fastest = display.supportedModes
+            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        val attrs = window.attributes
+        if (attrs.preferredDisplayModeId != fastest.modeId) {
+            attrs.preferredDisplayModeId = fastest.modeId
+            window.attributes = attrs
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         CatVodRuntime.set(applicationContext)

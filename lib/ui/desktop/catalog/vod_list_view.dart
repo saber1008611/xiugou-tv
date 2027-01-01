@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 import '../../../core/api/models/vod_models.dart';
 import '../../theme/app_palette.dart';
@@ -172,7 +173,7 @@ class _VodListRowState extends State<_VodListRow> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.star_rounded, size: 12, color: palette.warning),
+                  Icon(XtvIcons.star, size: 12, color: palette.warning),
                   const SizedBox(width: 3),
                   Flexible(
                     child: Text(

@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_palette.dart';
@@ -124,7 +125,7 @@ class PlayerSideDrawerFrame extends StatelessWidget {
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: Icon(Icons.close_rounded, color: palette.playerText, size: 18),
+                  icon: Icon(XtvIcons.x, color: palette.playerText, size: 18),
                   tooltip: closeTooltip,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(width: 32, height: 32),

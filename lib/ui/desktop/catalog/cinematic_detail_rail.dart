@@ -45,7 +45,7 @@ _DetailRail _similarRail(VodNativeDetail native, {bool compact = false}) =>
     _DetailRail(
       heading: '相似推荐',
       pictureSize: compact ? const Size(88, 132) : const Size(156, 234),
-      placeholder: Icons.movie_outlined,
+      placeholder: XtvIcons.clapperboard,
       entries: [
         for (final r in native.similar.take(12))
           (title: r.title, subtitle: r.year, image: null, provider: r.image),
@@ -156,7 +156,7 @@ class _DetailRailState extends State<_DetailRail> {
                   radius: AppRadii.xs,
                   child: TextButton.icon(
                     onPressed: onBrowse,
-                    icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                    icon: const Icon(XtvIcons.arrowRight, size: 16),
                     label: const Text('查看全部'),
                     style: TextButton.styleFrom(
                       minimumSize: const Size(24, 32),

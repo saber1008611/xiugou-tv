@@ -1,7 +1,12 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:media_kit_video/media_kit_video.dart';
+import '../player/flow_controls.dart';
+import '../player/player_taps.dart';
+import '../player/danmaku_layer.dart';
+import '../../../core/danmaku/danmaku_controller.dart';
+import '../../../core/danmaku/danmaku_settings.dart';
 
 import '../../../core/player/models/player_state.dart';
 import '../../../core/player/mpv_player_engine.dart';
@@ -32,6 +37,10 @@ class DetailInlinePlayer extends StatefulWidget {
     this.onPrev,
     this.onNext,
     this.onFullscreen,
+    this.onBack,
+    this.danmaku,
+    this.danmakuSettings = DanmakuSettings.defaults,
+    this.onToggleDanmaku,
     this.onRetryPrepare,
     this.onPlayDefault,
     this.onDimensionsChanged,
@@ -49,6 +58,9 @@ class DetailInlinePlayer extends StatefulWidget {
   final VoidCallback? onPrev;
   final VoidCallback? onNext;
   final VoidCallback? onFullscreen;
+  final VoidCallback? onBack, onToggleDanmaku;
+  final DanmakuController? danmaku;
+  final DanmakuSettings danmakuSettings;
   final VoidCallback? onRetryPrepare;
   final VoidCallback? onPlayDefault;
   final ValueChanged<VideoDimensions>? onDimensionsChanged;
@@ -138,7 +150,11 @@ class _DetailInlinePlayerState extends State<DetailInlinePlayer> {
       if (!mounted || _dragging) return;
       if ((pos - _position).inMilliseconds.abs() >= 250 ||
           pos == Duration.zero) {
-        setState(() => _position = pos);
+        if (_showControls || _status != PlaybackStatus.playing) {
+          setState(() => _position = pos);
+        } else {
+          _position = pos;
+        }
       }
     });
     _durationSub = engine.durationStream.listen((dur) {
@@ -196,6 +212,8 @@ class _DetailInlinePlayerState extends State<DetailInlinePlayer> {
     _scheduleHide();
   }
 
+  final _taps = PlayerTaps();
+
   void _toggleControls() {
     if (widget.activeSpec == null || widget.prepareIntent != null) return;
     setState(() => _showControls = !_showControls);
@@ -236,10 +254,12 @@ class _DetailInlinePlayerState extends State<DetailInlinePlayer> {
     final isPreparing = intent != null && !intent.isFailed;
     final isPrepareFailed = intent != null && intent.isFailed;
     final showVideo = widget.attachVideoSurface && hasSpec && intent == null;
-    final isPortrait = _dimensions.width > 0 &&
+    final isPortrait =
+        _dimensions.width > 0 &&
         _dimensions.height > 0 &&
         _dimensions.height > _dimensions.width;
-    final controlsVisible = hasSpec &&
+    final controlsVisible =
+        showVideo &&
         intent == null &&
         (_showControls || _status != PlaybackStatus.playing);
 
@@ -278,91 +298,129 @@ class _DetailInlinePlayerState extends State<DetailInlinePlayer> {
               _hovering = false;
               _scheduleHide();
             },
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _toggleControls,
-              onDoubleTap: hasSpec ? widget.onFullscreen : widget.onPlayDefault,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // Soft backdrop fill behind portrait videos or idle/prepare state.
-                  if (showVideo && isPortrait)
-                    Opacity(opacity: 0.28, child: widget.fallbackArtwork)
-                  else if (!showVideo)
-                    widget.fallbackArtwork,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Soft backdrop fill behind portrait videos or idle/prepare state.
+                if (showVideo && isPortrait)
+                  Opacity(opacity: 0.28, child: widget.fallbackArtwork)
+                else if (!showVideo)
+                  widget.fallbackArtwork,
 
-                  // Active video surface (ONLY mounted while inline mode owns it).
-                  if (showVideo)
-                    RepaintBoundary(child: _buildVideoSurface()),
-
-                  // Darkening veil when preparing / failed / idle.
-                  if (!showVideo || isPreparing || isPrepareFailed)
-                    const DecoratedBox(
-                      decoration: BoxDecoration(color: Color(0x5205070D)),
+                // Active video surface (ONLY mounted while inline mode owns it).
+                if (showVideo) RepaintBoundary(child: _buildVideoSurface()),
+                if (showVideo && widget.danmaku != null)
+                  IgnorePointer(
+                    child: ValueListenableBuilder(
+                      valueListenable: widget.danmaku!,
+                      builder: (_, state, _) {
+                        final track = state.track;
+                        if (track == null ||
+                            state.phase != DanmakuLoadPhase.ready) {
+                          return const SizedBox.shrink();
+                        }
+                        return DanmakuLayer(
+                          key: ValueKey(state.requestKey),
+                          track: track,
+                          positionStream: widget.engine.positionStream,
+                          initialPosition: widget.engine.position,
+                          playing: _status == PlaybackStatus.playing,
+                          rate: _rate,
+                          settings: widget.danmakuSettings,
+                        );
+                      },
                     ),
+                  ),
 
-                  // Status overlays (preparing / buffering / error / idle play).
-                  if (isPrepareFailed)
-                    _buildErrorOverlay(
-                      intent.error ?? '播放加载失败',
-                      onRetry: widget.onRetryPrepare ?? widget.onPlayDefault,
-                    )
-                  else if (isPreparing)
-                    _buildStatusPill(
-                      intent.subtitle?.trim().isNotEmpty == true
-                          ? '正在准备播放 ${intent.subtitle}…'
-                          : '正在准备播放…',
-                    )
-                  else if (hasSpec && _status == PlaybackStatus.error)
-                    _buildErrorOverlay(
-                      widget.engine.currentError ?? '视频播放失败',
-                      onRetry: widget.onRetryPrepare ?? widget.onPlayDefault,
-                    )
-                  else if (hasSpec && _status == PlaybackStatus.buffering)
-                    _buildStatusPill('缓冲中…')
-                  else if (!hasSpec && widget.onPlayDefault != null)
-                    Center(
-                      child: Material(
-                        color: Colors.white.withValues(alpha: 0.22),
-                        shape: CircleBorder(
-                          side: BorderSide(
-                            color: Colors.white.withValues(alpha: 0.45),
-                            width: 1,
-                          ),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: widget.onPlayDefault,
-                          child: const SizedBox(
-                            width: 64,
-                            height: 64,
-                            child: Icon(
-                              Icons.play_arrow_rounded,
-                              size: 38,
-                              color: Colors.white,
-                            ),
-                          ),
+                // Darkening veil when preparing / failed / idle.
+                if (!showVideo || isPreparing || isPrepareFailed)
+                  const DecoratedBox(
+                    decoration: BoxDecoration(color: Color(0x5205070D)),
+                  ),
+
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (details) => _taps.release(details, _toggleControls,
+                      hasSpec ? widget.onFullscreen : widget.onPlayDefault),
+                  onTapCancel: _taps.cancel,
+                ),
+
+                // Status overlays (preparing / buffering / error / idle play).
+                if (isPrepareFailed)
+                  _buildErrorOverlay(
+                    intent.error ?? '播放加载失败',
+                    onRetry: widget.onRetryPrepare ?? widget.onPlayDefault,
+                  )
+                else if (isPreparing)
+                  _buildStatusPill(
+                    intent.subtitle?.trim().isNotEmpty == true
+                        ? '正在准备播放 ${intent.subtitle}…'
+                        : '正在准备播放…',
+                  )
+                else if (hasSpec && _status == PlaybackStatus.error)
+                  _buildErrorOverlay(
+                    widget.engine.currentError ?? '视频播放失败',
+                    onRetry: widget.onRetryPrepare ?? widget.onPlayDefault,
+                  )
+                else if (hasSpec && _status == PlaybackStatus.buffering)
+                  _buildStatusPill('缓冲中…')
+                else if (!hasSpec && widget.onPlayDefault != null)
+                  Center(
+                    child: Material(
+                      color: Colors.white.withValues(alpha: 0.22),
+                      shape: CircleBorder(
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.45),
+                          width: 1,
                         ),
                       ),
-                    ),
-
-                  // Frosted top & bottom interactive controls overlay.
-                  IgnorePointer(
-                    ignoring: !controlsVisible,
-                    child: AnimatedOpacity(
-                      opacity: controlsVisible ? 1 : 0,
-                      duration: const Duration(milliseconds: 180),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          _buildTopBar(),
-                          _buildBottomBar(),
-                        ],
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: widget.onPlayDefault,
+                        child: const SizedBox(
+                          width: 64,
+                          height: 64,
+                          child: Icon(
+                            XtvIcons.play,
+                            size: 38,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ],
-              ),
+
+                // Frosted top & bottom interactive controls overlay.
+                IgnorePointer(
+                  ignoring: !controlsVisible,
+                  child: AnimatedOpacity(
+                    opacity: controlsVisible ? 1 : 0,
+                    duration: AppMotion.durationOf(context, const Duration(milliseconds: 140)),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Align(
+                          alignment: Alignment.topCenter,
+                          child: _buildTopBar(),
+                        ),
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: _buildBottomBar(),
+                        ),
+                        if (showVideo &&
+                            _status != PlaybackStatus.error &&
+                            widget.activeSpec?.isLive != true)
+                          FlowShortcuts(
+                            widget.engine,
+                            toggle: _togglePlayPause,
+                            back: widget.onBack,
+                            onAction: _revealControls,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -371,205 +429,181 @@ class _DetailInlinePlayerState extends State<DetailInlinePlayer> {
   }
 
   Widget _buildVideoSurface() => ValueListenableBuilder(
-        valueListenable: widget.engine.embeddedSession,
-        builder: (context, session, _) {
-          if (session != null) {
-            final ratio = _dimensions.aspectRatio;
-            return Center(
-              child: FittedBox(
-                fit: BoxFit.contain,
-                child: SizedBox(
-                  width: ratio * 100,
-                  height: 100,
-                  child: Texture(
-                    key: ValueKey('detail-embedded-video-${session.backend.name}'),
-                    textureId: session.textureId,
+    valueListenable: widget.engine.embeddedSession,
+    builder: (context, session, _) {
+      if (session != null) {
+        final ratio = _dimensions.aspectRatio;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Center(
+              child: AspectRatio(
+                aspectRatio: ratio,
+                child: Texture(
+                  key: ValueKey(
+                    'detail-embedded-video-${session.backend.name}',
                   ),
+                  textureId: session.textureId,
                 ),
               ),
-            );
-          }
-          return ValueListenableBuilder<int>(
-            valueListenable: widget.engine.videoRevision,
-            builder: (context, _, _) {
-              final controller = widget.engine.videoController;
-              return Video(
-                key: ObjectKey(controller),
-                controller: controller,
-                controls: NoVideoControls,
-                fit: BoxFit.contain,
-              );
-            },
-          );
-        },
-      );
-
-  Widget _buildStatusPill(String text) => Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            color: const Color(0xAA0C101A),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.18),
-              width: 0.85,
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
+            Align(
+              alignment: const Alignment(0, .78),
+              child: ValueListenableBuilder<String>(
+                valueListenable: widget.engine.embeddedSubtitleText,
+                builder: (_, text, _) => Text(
                   text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: AppType.label,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-
-  Widget _buildErrorOverlay(String message, {VoidCallback? onRetry}) => Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 340),
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 20),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xCC0D111C),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.18),
-                width: 0.9,
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.error_outline_rounded,
-                  color: Color(0xFFFF8A80),
-                  size: 28,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  message,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: AppType.label,
-                    height: 1.45,
+                    fontSize: 16,
+                    shadows: [Shadow(color: Colors.black, blurRadius: 5)],
                   ),
                 ),
-                if (onRetry != null) ...[
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: onRetry,
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: const Text('重试'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white.withValues(alpha: 0.22),
-                      foregroundColor: Colors.white,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
-                ],
-              ],
+              ),
+            ),
+          ],
+        );
+      }
+      return MpvPicture(widget.engine);
+    },
+  );
+
+  Widget _buildStatusPill(String text) => Center(
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xAA0C101A),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.18),
+          width: 0.85,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
             ),
           ),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: AppType.label,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _buildErrorOverlay(String message, {VoidCallback? onRetry}) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 340),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xCC0D111C),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.18),
+            width: 0.9,
+          ),
         ),
-      );
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              XtvIcons.circleAlert,
+              color: Color(0xFFFF8A80),
+              size: 28,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: AppType.label,
+                height: 1.45,
+              ),
+            ),
+            if (onRetry != null) ...[
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(XtvIcons.refreshCw, size: 18),
+                label: const Text('重试'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.22),
+                  foregroundColor: Colors.white,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
 
   Widget _buildTopBar() {
-    final epTitle = (widget.episodeTitle ?? '').trim();
-    final source = (widget.sourceName ?? '').trim();
+    final title = [
+      widget.activeSpec?.title,
+      widget.episodeTitle,
+      widget.sourceName,
+    ].whereType<String>().where((s) => s.trim().isNotEmpty).toSet().join(' · ');
     return DecoratedBox(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xB8000000), Color(0x00000000)],
+          colors: [Color(0xAE000000), Colors.transparent],
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+        padding: const EdgeInsets.fromLTRB(6, 2, 10, 10),
         child: Row(
           children: [
-            Flexible(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.36),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    width: 0.75,
-                  ),
+            if (widget.onBack != null)
+              IconButton(
+                tooltip: '返回',
+                onPressed: widget.onBack,
+                icon: const Icon(
+                  XtvIcons.arrowLeft,
+                  size: 20,
+                  color: Colors.white,
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _status == PlaybackStatus.playing
-                          ? Icons.equalizer_rounded
-                          : Icons.pause_circle_outline_rounded,
-                      size: 14,
-                      color: const Color(0xFF64D2FF),
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        epTitle.isNotEmpty ? '正在播放 · $epTitle' : '正在播放',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
+              ),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
-            if (source.isNotEmpty) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Text(
-                  source,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xE6FFFFFF),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
+            if (widget.activeSpec?.isLive != true)
+              SkipIntroArrow(widget.engine),
           ],
         ),
       ),
@@ -582,7 +616,9 @@ class _DetailInlinePlayerState extends State<DetailInlinePlayer> {
         ? _dragValue.round().clamp(0, totalMs > 0 ? totalMs : 0)
         : _position.inMilliseconds.clamp(0, totalMs > 0 ? totalMs : 0);
     final sliderMax = totalMs > 0 ? totalMs.toDouble() : 1.0;
-    final sliderVal = totalMs > 0 ? posMs.toDouble().clamp(0.0, sliderMax) : 0.0;
+    final sliderVal = totalMs > 0
+        ? posMs.toDouble().clamp(0.0, sliderMax)
+        : 0.0;
     final muted = _volume <= 0;
     final speedLabel = _rate == _rate.roundToDouble()
         ? '${_rate.toInt()}.0x'
@@ -635,98 +671,124 @@ class _DetailInlinePlayerState extends State<DetailInlinePlayer> {
                     : null,
               ),
             ),
-            Row(
-              children: [
-                IconButton(
-                  tooltip: _status == PlaybackStatus.playing ? '暂停' : '播放',
-                  icon: Icon(
-                    _status == PlaybackStatus.playing
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
-                    color: Colors.white,
-                  ),
-                  iconSize: 22,
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _togglePlayPause,
-                ),
-                if (widget.canPrev || widget.canNext) ...[
+            LayoutBuilder(
+              builder: (context, box) => Row(
+                children: [
                   IconButton(
-                    tooltip: '上一集',
+                    tooltip: _status == PlaybackStatus.playing ? '暂停' : '播放',
                     icon: Icon(
-                      Icons.skip_previous_rounded,
-                      color: widget.canPrev
-                          ? Colors.white
-                          : Colors.white.withValues(alpha: 0.35),
-                    ),
-                    iconSize: 20,
-                    visualDensity: VisualDensity.compact,
-                    onPressed: widget.canPrev ? widget.onPrev : null,
-                  ),
-                  IconButton(
-                    tooltip: '下一集',
-                    icon: Icon(
-                      Icons.skip_next_rounded,
-                      color: widget.canNext
-                          ? Colors.white
-                          : Colors.white.withValues(alpha: 0.35),
-                    ),
-                    iconSize: 20,
-                    visualDensity: VisualDensity.compact,
-                    onPressed: widget.canNext ? widget.onNext : null,
-                  ),
-                ],
-                const SizedBox(width: 4),
-                Text(
-                  '${formatPlaybackTime(posMs)} / ${formatPlaybackTime(totalMs)}',
-                  style: const TextStyle(
-                    color: Color(0xE6FFFFFF),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    fontFeatures: AppType.numbers,
-                  ),
-                ),
-                const Spacer(),
-                TextButton(
-                  onPressed: _cycleSpeed,
-                  style: TextButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(42, 30),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    visualDensity: VisualDensity.compact,
-                    textStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: AppType.numbers,
-                    ),
-                  ),
-                  child: Text(speedLabel),
-                ),
-                IconButton(
-                  tooltip: muted ? '取消静音' : '静音',
-                  icon: Icon(
-                    muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-                    color: Colors.white,
-                  ),
-                  iconSize: 20,
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () {
-                    unawaited(widget.engine.setVolume(muted ? 100 : 0));
-                    _revealControls();
-                  },
-                ),
-                if (widget.onFullscreen != null)
-                  IconButton(
-                    key: const ValueKey('detail-inline-fullscreen'),
-                    tooltip: '全屏播放',
-                    icon: const Icon(
-                      Icons.fullscreen_rounded,
+                      _status == PlaybackStatus.playing
+                          ? XtvIcons.pause
+                          : XtvIcons.play,
                       color: Colors.white,
                     ),
-                    iconSize: 24,
+                    iconSize: 22,
                     visualDensity: VisualDensity.compact,
-                    onPressed: widget.onFullscreen,
+                    onPressed: _togglePlayPause,
                   ),
-              ],
+                  if (box.maxWidth > 520 &&
+                      (widget.canPrev || widget.canNext)) ...[
+                    IconButton(
+                      tooltip: '上一集',
+                      icon: Icon(
+                        XtvIcons.skipBack,
+                        color: widget.canPrev
+                            ? Colors.white
+                            : Colors.white.withValues(alpha: 0.35),
+                      ),
+                      iconSize: 20,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: widget.canPrev ? widget.onPrev : null,
+                    ),
+                    IconButton(
+                      tooltip: '下一集',
+                      icon: Icon(
+                        XtvIcons.skipForward,
+                        color: widget.canNext
+                            ? Colors.white
+                            : Colors.white.withValues(alpha: 0.35),
+                      ),
+                      iconSize: 20,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: widget.canNext ? widget.onNext : null,
+                    ),
+                  ],
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: box.maxWidth <= 330
+                        ? const SizedBox.shrink()
+                        : Align(
+                            alignment: Alignment.centerLeft,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '${formatPlaybackTime(posMs)} / ${formatPlaybackTime(totalMs)}',
+                                style: const TextStyle(
+                                  color: Color(0xE6FFFFFF),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  fontFeatures: AppType.numbers,
+                                ),
+                              ),
+                            ),
+                          ),
+                  ),
+                  if (box.maxWidth >= 240 && widget.onToggleDanmaku != null)
+                    IconButton(
+                      tooltip: widget.danmaku == null ? '开启弹幕' : '关闭弹幕',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        XtvIcons.messageSquareText,
+                        size: 19,
+                        color: widget.danmaku == null
+                            ? Colors.white
+                            : const Color(0xFF66CFFF),
+                      ),
+                      onPressed: widget.onToggleDanmaku,
+                    ),
+                  if (box.maxWidth >= 205 && widget.attachVideoSurface)
+                    FlowMediaActions(widget.engine),
+                  if (box.maxWidth >= 270)
+                    TextButton(
+                      onPressed: _cycleSpeed,
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(42, 30),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        visualDensity: VisualDensity.compact,
+                        textStyle: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: AppType.numbers,
+                        ),
+                      ),
+                      child: Text(speedLabel),
+                    ),
+                  if (box.maxWidth > 430)
+                    IconButton(
+                      tooltip: muted ? '取消静音' : '静音',
+                      icon: Icon(
+                        muted ? XtvIcons.volumeX : XtvIcons.volume2,
+                        color: Colors.white,
+                      ),
+                      iconSize: 20,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () {
+                        unawaited(widget.engine.setVolume(muted ? 100 : 0));
+                        _revealControls();
+                      },
+                    ),
+                  if (widget.onFullscreen != null)
+                    IconButton(
+                      key: const ValueKey('detail-inline-fullscreen'),
+                      tooltip: '全屏播放',
+                      icon: const Icon(XtvIcons.maximize, color: Colors.white),
+                      iconSize: 24,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: widget.onFullscreen,
+                    ),
+                ],
+              ),
             ),
           ],
         ),

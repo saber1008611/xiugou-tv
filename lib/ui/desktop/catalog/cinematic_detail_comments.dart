@@ -57,7 +57,7 @@ class _DetailCommentsState extends State<_DetailComments> {
                     radius: AppRadii.pill,
                     child: IconButton(
                       tooltip: '重试豆瓣短评',
-                      icon: const Icon(Icons.refresh_rounded),
+                      icon: const Icon(XtvIcons.refreshCw),
                       onPressed: () {
                         final next = _load();
                         setState(() {
@@ -104,8 +104,8 @@ class _DetailCommentsState extends State<_DetailComments> {
                                 for (var star = 0; star < 5; star++)
                                   Icon(
                                     star < stars
-                                        ? Icons.star_rounded
-                                        : Icons.star_outline_rounded,
+                                        ? XtvIcons.star
+                                        : XtvIcons.star,
                                     size: AppType.title,
                                     color: star < stars
                                         ? palette.warning

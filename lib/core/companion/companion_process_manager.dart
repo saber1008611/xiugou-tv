@@ -62,7 +62,7 @@ class CompanionProcessManager implements CompanionRecoveryHost {
     Dio? dio,
     String? applicationDirectory,
     String? systemUserHome,
-    Future<String?> Function()? javaResolver,
+    this._javaResolver,
     Future<Process> Function(String, List<String>)? processStarter,
     // 关闭过慢优化：实测 JVM 正常关机 ≈1.05s；该值同时封顶 HTTP 通知、
     // 优雅等待与 kill 后确认三段等待，收紧默认值以缩短最坏关闭路径。
@@ -87,7 +87,6 @@ class CompanionProcessManager implements CompanionRecoveryHost {
            systemUserHome ??
            Platform.environment['USERPROFILE'] ??
            Platform.environment['HOME'],
-       _javaResolver = javaResolver,
        _processStarter = processStarter ?? _startAdopted,
        _log = log ?? CompanionLog.shared();
 

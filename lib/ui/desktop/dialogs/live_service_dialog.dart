@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -246,7 +247,7 @@ class _LiveServiceDialogState extends State<LiveServiceDialog> {
             children: [
               if (!running)
                 TextButton.icon(
-                  icon: const Icon(Icons.play_arrow_rounded),
+                  icon: const Icon(XtvIcons.play),
                   label: Text(enabled ? '重试启动' : '启动服务'),
                   onPressed: _busy
                       ? null
@@ -259,7 +260,7 @@ class _LiveServiceDialogState extends State<LiveServiceDialog> {
                 ),
               if (enabled)
                 TextButton.icon(
-                  icon: const Icon(Icons.stop_rounded),
+                  icon: const Icon(XtvIcons.square),
                   label: const Text('停止并停用'),
                   onPressed: _busy
                       ? null
@@ -274,7 +275,7 @@ class _LiveServiceDialogState extends State<LiveServiceDialog> {
                   spec.config != null &&
                   spec.config!.source != LiveServiceCodeSource.inline)
                 TextButton.icon(
-                  icon: const Icon(Icons.refresh_rounded),
+                  icon: const Icon(XtvIcons.refreshCw),
                   label: const Text('更新代码'),
                   onPressed: _busy
                       ? null
@@ -285,7 +286,7 @@ class _LiveServiceDialogState extends State<LiveServiceDialog> {
                 ),
               if (running && spec.shareLan)
                 TextButton.icon(
-                  icon: const Icon(Icons.lan_outlined),
+                  icon: const Icon(XtvIcons.network),
                   label: const Text('复制局域网订阅'),
                   onPressed: _busy
                       ? null
@@ -311,7 +312,7 @@ class _LiveServiceDialogState extends State<LiveServiceDialog> {
                 ),
               if (running)
                 TextButton.icon(
-                  icon: const Icon(Icons.link_rounded),
+                  icon: const Icon(XtvIcons.link),
                   label: const Text('复制订阅'),
                   onPressed: _busy
                       ? null
@@ -323,7 +324,7 @@ class _LiveServiceDialogState extends State<LiveServiceDialog> {
                         }),
                 ),
               TextButton.icon(
-                icon: const Icon(Icons.delete_outline_rounded),
+                icon: const Icon(XtvIcons.trash2),
                 label: const Text('移除'),
                 onPressed: _busy
                     ? null
@@ -523,7 +524,7 @@ class _LiveServiceDialogState extends State<LiveServiceDialog> {
                 if (_source == LiveServiceCodeSource.local)
                   CurtainButton(
                     label: '选择本地 JS / Python / PHP 文件',
-                    icon: Icons.folder_open_rounded,
+                    icon: XtvIcons.folderOpen,
                     variant: CurtainButtonVariant.secondary,
                     onPressed: _busy ? null : _selectFile,
                   ),
@@ -587,7 +588,7 @@ class _LiveServiceDialogState extends State<LiveServiceDialog> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
-                    icon: const Icon(Icons.description_outlined),
+                    icon: const Icon(XtvIcons.fileText),
                     label: Text(_showCode ? '收起脚本' : '查看待执行脚本'),
                     onPressed: _busy
                         ? null

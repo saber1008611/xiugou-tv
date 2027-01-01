@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_palette.dart';
@@ -28,7 +29,7 @@ class LiveIndicator extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.circle_rounded, size: 6, color: palette.danger),
+        Icon(XtvIcons.circle, size: 6, color: palette.danger),
         const SizedBox(width: 5),
         Flexible(
           child: Text(

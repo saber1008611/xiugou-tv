@@ -158,7 +158,9 @@ class WatchSnapshotStore {
     required bool Function() isCurrent,
   }) async {
     if (!isCurrent() || encoded is! String || encoded.isEmpty ||
-        encoded.length > ((_maxEncodedBytes + 2) ~/ 3) * 4) return false;
+        encoded.length > ((_maxEncodedBytes + 2) ~/ 3) * 4) {
+      return false;
+    }
     try {
       final bytes = base64Decode(encoded);
       if (bytes.length > _maxEncodedBytes) return false;

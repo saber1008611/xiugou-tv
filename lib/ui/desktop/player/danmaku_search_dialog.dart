@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -317,7 +318,7 @@ class _DanmakuSearchDialogState extends State<DanmakuSearchDialog> {
 
   Widget _buildHeader(AppPalette palette) {
     return Row(children: [
-      Icon(Icons.manage_search_rounded, color: palette.accentInk, size: 24),
+      Icon(XtvIcons.listFilter, color: palette.accentInk, size: 24),
       const SizedBox(width: 10),
       Expanded(
         child: Column(
@@ -344,7 +345,7 @@ class _DanmakuSearchDialogState extends State<DanmakuSearchDialog> {
       IconButton(
         tooltip: '关闭弹幕搜索',
         onPressed: () => Navigator.of(context).pop(),
-        icon: Icon(Icons.close_rounded, color: palette.textSub),
+        icon: Icon(XtvIcons.x, color: palette.textSub),
       ),
     ]);
   }
@@ -377,7 +378,7 @@ class _DanmakuSearchDialogState extends State<DanmakuSearchDialog> {
           style: TextStyle(color: palette.textMain, fontSize: AppType.label),
           decoration: InputDecoration(
             hintText: '输入片名，回车搜索',
-            prefixIcon: Icon(Icons.search_rounded, color: palette.textSub, size: 20),
+            prefixIcon: Icon(XtvIcons.search, color: palette.textSub, size: 20),
             hintStyle: TextStyle(color: palette.textDim, fontSize: AppType.body),
             filled: true,
             fillColor: palette.raised,
@@ -395,14 +396,14 @@ class _DanmakuSearchDialogState extends State<DanmakuSearchDialog> {
             ? OutlinedButton.icon(
                 key: const ValueKey('danmaku-search-cancel'),
                 onPressed: _cancelSearch,
-                icon: const Icon(Icons.close_rounded, size: 18),
+                icon: const Icon(XtvIcons.x, size: 18),
                 label: const Text('取消搜索'),
               )
             : FilledButton.icon(
                 key: const ValueKey('danmaku-search-submit'),
                 style: FilledButton.styleFrom(backgroundColor: palette.accent),
                 onPressed: () => _submit(userTriggered: true),
-                icon: const Icon(Icons.search_rounded, size: 18),
+                icon: const Icon(XtvIcons.search, size: 18),
                 label: const Text('搜索'),
               ),
       ),
@@ -423,8 +424,8 @@ class _DanmakuSearchDialogState extends State<DanmakuSearchDialog> {
         ),
         icon: Icon(
           _onlyCurrentEpisode
-              ? Icons.check_box_rounded
-              : Icons.check_box_outline_blank_rounded,
+              ? XtvIcons.squareCheck
+              : XtvIcons.square,
           size: 18,
         ),
         label: Text(
@@ -461,7 +462,7 @@ class _DanmakuSearchDialogState extends State<DanmakuSearchDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.search_off_rounded, color: palette.textDim, size: 32),
+            Icon(XtvIcons.searchX, color: palette.textDim, size: 32),
             const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -508,7 +509,7 @@ class _DanmakuSearchDialogState extends State<DanmakuSearchDialog> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
       onTap: _bindingUrl == null ? () => _openDetail(entry) : null,
       leading: Icon(
-        current ? Icons.radio_button_checked_rounded : Icons.subtitles_rounded,
+        current ? XtvIcons.circleDot : XtvIcons.captions,
         size: 18,
         color: current ? palette.accentInk : palette.textDim,
       ),

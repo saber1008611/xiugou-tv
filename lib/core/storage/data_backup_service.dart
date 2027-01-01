@@ -92,19 +92,15 @@ class DataBackupService {
   DataBackupService({
     Future<Directory> Function()? directory,
     DateTime Function()? clock,
-    String Function()? appVersion,
-    Future<void> Function()? flushPendingWrites,
-    BackupFileWriter? writer,
+    this._appVersion,
+    this._flushPendingWrites,
+    this._writer,
     int? currentPid,
-    Duration flushTimeout = flushTimeoutDefault,
+    this._flushTimeout = flushTimeoutDefault,
   })  : _directory =
             directory ?? WindowsConfigStorage().getStorageDirectory,
         _clock = clock ?? DateTime.now,
-        _appVersion = appVersion,
-        _flushPendingWrites = flushPendingWrites,
-        _writer = writer,
-        _currentPid = currentPid ?? pid,
-        _flushTimeout = flushTimeout;
+        _currentPid = currentPid ?? pid;
 
 
   /// 读取注册表中的备份文件并生成备份对象；不写盘。

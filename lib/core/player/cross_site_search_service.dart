@@ -83,10 +83,9 @@ class CrossSiteSearchService {
        );
 
   CrossSiteSearchService.withLoaders({
-    required CrossSiteSearchLoader search,
-    required CrossSiteDetailLoader detail,
-  }) : _search = search,
-       _detail = detail;
+    required this._search,
+    required this._detail,
+  });
 
   static const Duration searchBudget = SearchEngine.siteTimeout;
   static const Duration detailTimeout = SearchEngine.siteTimeout;

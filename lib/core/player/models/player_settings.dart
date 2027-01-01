@@ -1,4 +1,4 @@
-import 'dart:io' show Platform;
+import 'dart:io' show Directory, Platform;
 
 import '../../danmaku/danmaku_settings.dart';
 import '../../settings/models/player_shortcut_bindings.dart';
@@ -254,6 +254,12 @@ class PlayerSettings {
     PlayerOption('no', '软件解码'),
   ];
 
+  static const androidHwdecOptions = [
+    PlayerOption('auto-safe', '自动（MediaCodec）'),
+    PlayerOption('mediacodec-copy', 'MediaCodec 拷回'),
+    PlayerOption('no', '软件解码'),
+  ];
+
   static const List<PlayerOption> audioChannelOptions = [
     PlayerOption('auto', '自动（跟随音源）'),
     PlayerOption('stereo', '双声道混音'),
@@ -318,7 +324,7 @@ class PlayerSettings {
   static String normalizeHwdec(String? raw) {
     final value = raw?.trim().toLowerCase() ?? '';
     if (value == 'auto' || value.isEmpty) return 'auto-safe';
-    return _allowed(hwdecOptions, value) ? value : 'auto-safe';
+    return _allowed(Platform.isAndroid ? androidHwdecOptions : hwdecOptions, value) ? value : 'auto-safe';
   }
 
   factory PlayerSettings.fromJson(Map<String, dynamic> json) {
@@ -484,6 +490,8 @@ class PlayerSettings {
     return Platform.isWindows && hwdec == 'auto-safe' ? 'auto-copy' : hwdec;
   }
 
+  static String get androidShaderRoot => '${Directory.systemTemp.path}/xtv-shaders-v1';
+
   /// 可在播放中即时生效的 mpv 属性（音量 / 倍速仅作为启动默认值，不在此列）
   Map<String, String> toMpvProperties({double? detectedDisplayFps}) => {
         'hwdec': mpvHwdec,
@@ -502,8 +510,11 @@ class PlayerSettings {
         'saturation': '$saturation',
         'gamma': '$gamma',
         'cache-secs': '$cacheSecs',
-        if (Platform.isWindows || Platform.isMacOS)
-          'glsl-shaders': videoEnhancement.resolvedShaderList(anime4k: anime4k),
+        if (Platform.isWindows || Platform.isMacOS || Platform.isAndroid)
+          'glsl-shaders': videoEnhancement.resolvedShaderList(
+            anime4k: anime4k,
+            assetsRoot: Platform.isAndroid ? androidShaderRoot : null,
+          ),
         if (videoEnhancement != VideoEnhancementSettings.defaults)
           ...videoEnhancement.toMpvProperties(
             detectedDisplayFps: detectedDisplayFps,

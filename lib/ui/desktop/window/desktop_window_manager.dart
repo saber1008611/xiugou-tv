@@ -10,6 +10,14 @@ import '../../../core/platform/android_system_bridge.dart';
 import 'desktop_controls_controller.dart';
 import 'window_geometry_guard.dart';
 
+/// Dimensions already reflect rotation metadata from the decoder.
+List<DeviceOrientation> videoOrientations(int width, int height) {
+  if (width <= 0 || height <= 0 || width == height) return DeviceOrientation.values;
+  return height > width
+      ? const [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]
+      : const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight];
+}
+
 /// Windows 桌面原生窗口生命周期与几何形态管理控制器
 class DesktopWindowManager with WindowListener {
   final ConfigRepository _configRepository;
@@ -76,13 +84,13 @@ class DesktopWindowManager with WindowListener {
   double get cornerRadius => _cornerRadius;
 
   DesktopWindowManager({
-    required ConfigRepository configRepository,
+    required this._configRepository,
     this.beforeClose,
     this.chooseClose,
     this.dismissCloseChoice,
     this.showCloseError,
     this.beforeCloseTimeout = const Duration(seconds: 5),
-  }) : _configRepository = configRepository {
+  }) {
     isFullScreenNotifier.addListener(_syncImmersive);
   }
 
@@ -284,8 +292,9 @@ class DesktopWindowManager with WindowListener {
   }
 
   Future<void> toggleFullScreen() {
-    if (_fullScreenBusy || _pipBusy || isPipNotifier.value)
+    if (_fullScreenBusy || _pipBusy || isPipNotifier.value) {
       return Future.value();
+    }
     return _changeFullScreen(!isFullScreenNotifier.value);
   }
 
@@ -317,21 +326,30 @@ class DesktopWindowManager with WindowListener {
     });
   }
 
-  /// 原生侧回传实际生效的状态（取不到显示器信息时保持原状）。
+  List<DeviceOrientation> _videoOrientations = DeviceOrientation.values;
+
+  void setVideoSize(int width, int height) {
+    final next = videoOrientations(width, height);
+    if (_videoOrientations == next) return;
+    _videoOrientations = next;
+    if (Platform.isAndroid && isFullScreenNotifier.value && !_fullScreenBusy &&
+        width > 0 && height > 0) {
+      unawaited(SystemChrome.setPreferredOrientations(next));
+    }
+  }
+
   Future<void> _setFullScreen(bool value) async {
     if (!_isDesktopWindow) {
       await SystemChrome.setEnabledSystemUIMode(
         value ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
       );
       if (Platform.isAndroid) {
-        await SystemChrome.setPreferredOrientations(
-          value
-              ? const [
-                  DeviceOrientation.landscapeLeft,
-                  DeviceOrientation.landscapeRight,
-                ]
-              : DeviceOrientation.values,
-        );
+        final requested = value ? _videoOrientations : DeviceOrientation.values;
+        await SystemChrome.setPreferredOrientations(requested);
+        // The first frame may arrive while Android is switching system UI.
+        if (value && requested != _videoOrientations) {
+          await SystemChrome.setPreferredOrientations(_videoOrientations);
+        }
       }
       isFullScreenNotifier.value = value;
       return;

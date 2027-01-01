@@ -1,24 +1,22 @@
-import 'package:flutter/cupertino.dart';
+import 'category_dock.dart';
+import 'home_search_bar_host.dart';
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/settings/models/appearance_preferences.dart';
 import '../window/desktop_window_manager.dart';
 import '../../theme/app_icon_assets.dart';
-import '../../theme/app_appearance.dart';
 import '../../theme/ios_glass.dart';
 import '../../theme/liquid_glass.dart';
 import '../../theme/app_palette.dart';
 import 'focus_ring.dart';
 import '../../theme/app_tokens.dart';
 import 'artwork_title_bar_style.dart';
-import 'home_search_bar_host.dart';
-import 'home_title_suggestions.dart';
 
 part 'glass_caption.dart';
 
 /// 与窗口浮层和拖动热区共用的逻辑高度（全端统一 iOS 精简顶栏）。
 const double kDesktopTitleBarHeight = 56;
-const double kClassicDesktopTitleBarHeight = 56;
 
 double desktopTitleBarHeightOf(BuildContext context) => kDesktopTitleBarHeight;
 
@@ -36,15 +34,12 @@ class DesktopTitleBar extends StatelessWidget {
   final VoidCallback? onSettingsPressed;
   final AppThemeMode? themeMode;
   final ValueChanged<AppThemeMode>? onThemeChanged;
-  final VoidCallback? onSiteSelectorPressed;
+  final ValueChanged<BuildContext>? onSiteSelectorPressed;
   final Widget? searchBar;
   final VoidCallback? onRefresh;
   final bool refreshBusy;
-  final bool sidebarCollapsed;
-  final VoidCallback? onSidebarToggle;
   final Widget? navigation;
   final VoidCallback? onPush, onSettingsBack, onDetailBack;
-  final VoidCallback? onClassicCatalog;
   final bool welcome, overArtwork;
   final Color? artworkSample;
   final ArtworkTitleBarSample? artworkRegions;
@@ -68,11 +63,8 @@ class DesktopTitleBar extends StatelessWidget {
     this.searchBar,
     this.onRefresh,
     this.refreshBusy = false,
-    this.sidebarCollapsed = false,
-    this.onSidebarToggle,
     this.navigation,
     this.onPush,
-    this.onClassicCatalog,
     this.onSettingsBack,
     this.onDetailBack,
     this.welcome = false,
@@ -178,7 +170,7 @@ class DesktopTitleBar extends StatelessWidget {
                                     onTap: back,
                                     child: Center(
                                       child: Icon(
-                                        CupertinoIcons.back,
+                                        XtvIcons.chevronLeft,
                                         size: 19,
                                         color: foreground,
                                       ),
@@ -230,25 +222,22 @@ class DesktopTitleBar extends StatelessWidget {
                                 configIconTrigger!,
                                 const SizedBox(width: 8),
                               ],
-                              Flexible(
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 236,
-                                  ),
-                                  child: SizedBox(
-                                    key: const ValueKey('title-source-slot'),
-                                    height: 38,
-                                    child: _SiteSourcePill(
+                              ConstrainedBox(
+                                constraints: BoxConstraints(maxWidth: (MediaQuery.sizeOf(context).width * .32).clamp(86.0, 236.0)),
+                                child: SizedBox(
+                                  key: const ValueKey('title-source-slot'),
+                                  height: 38,
+                                  child: Builder(
+                                    builder: (anchor) => _SiteSourcePill(
                                       siteName: activeSiteName ?? '选择站源',
-                                      iconUrl: activeSiteIcon,
-                                      headers: activeSiteHeaders,
-                                      maxNameWidth: 164,
-                                      overArtwork: artwork,
-                                      onTap: onSiteSelectorPressed,
+                                      onTap: onSiteSelectorPressed == null
+                                          ? null
+                                          : () => onSiteSelectorPressed!(anchor),
                                     ),
                                   ),
                                 ),
                               ),
+                              Expanded(child: CategoryDock.bar()),
                             ],
                           ],
                         ),
@@ -307,74 +296,20 @@ class DesktopTitleBar extends StatelessWidget {
   }
 }
 
-/// 标题栏内的侧栏开关：收起时提供展开入口，展开时可收起。
-class SidebarTitleBarToggle extends StatefulWidget {
-  const SidebarTitleBarToggle({
-    super.key,
-    required this.collapsed,
-    required this.onPressed,
-  });
-
-  final bool collapsed;
-  final VoidCallback onPressed;
-
-  @override
-  State<SidebarTitleBarToggle> createState() => _SidebarTitleBarToggleState();
-}
-
-class _SidebarTitleBarToggleState extends State<SidebarTitleBarToggle> {
-  final FocusNode _focusNode = FocusNode(debugLabel: 'sidebar-toggle');
-
-  @override
-  void dispose() {
-    _focusNode.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Listener(
-    // 指针操作不保留键盘焦点环；Tab / Enter / Space 仍由 FocusRing 处理。
-    onPointerDown: (_) => _focusNode.unfocus(),
-    child: _WindowButton(
-      icon: widget.collapsed ? Icons.menu_rounded : Icons.menu_open_rounded,
-      tooltip: widget.collapsed ? '展开侧栏' : '收起侧栏',
-      focusNode: _focusNode,
-      onPressed: widget.onPressed,
-    ),
-  );
-}
-
 /// 首页站源胶囊按钮（直接显示站源名称）
-bool _startsWithEmoji(String text) {
-  final trimmed = text.trimLeft();
-  if (trimmed.isEmpty) return false;
-  final rune = trimmed.runes.first;
-  return (rune >= 0x2600 && rune <= 0x27BF) ||
-      (rune >= 0x1F000 && rune <= 0x1FAFF);
-}
-
 class _SiteSourcePill extends StatelessWidget {
   final String siteName;
-  final String? iconUrl;
-  final Map<String, String>? headers;
-  final double maxNameWidth;
-  final bool overArtwork;
   final VoidCallback? onTap;
 
   const _SiteSourcePill({
     required this.siteName,
-    this.iconUrl,
-    this.headers,
-    required this.maxNameWidth,
-    this.overArtwork = false,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
-    final foreground = overArtwork ? Colors.white : palette.t1;
-    final hasUrl = iconUrl != null && iconUrl!.trim().isNotEmpty;
+    final foreground = palette.t1;
     final pill = SizedBox(
       height: 38,
       child: IosGlassSurface(
@@ -382,7 +317,6 @@ class _SiteSourcePill extends StatelessWidget {
         blur: true,
         elevated: true,
         floating: true,
-        overArtwork: overArtwork,
         child: InkWell(
           canRequestFocus: false,
           onTap: onTap,
@@ -393,25 +327,8 @@ class _SiteSourcePill extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (hasUrl) ...[
-                  TitleBarSourceIcon(
-                    iconUrl: iconUrl,
-                    headers: headers,
-                    color: onTap == null
-                        ? foreground.withValues(alpha: .38)
-                        : foreground,
-                  ),
-                  const SizedBox(width: 7),
-                ] else if (!_startsWithEmoji(siteName)) ...[
-                  Icon(
-                    CupertinoIcons.tv,
-                    size: 15,
-                    color: onTap == null
-                        ? foreground.withValues(alpha: .38)
-                        : foreground.withValues(alpha: .88),
-                  ),
-                  const SizedBox(width: 7),
-                ],
+                const Icon(XtvIcons.audioLines, size: 19, color: Color(0xFF087CF0)),
+                const SizedBox(width: 7),
                 Flexible(
                   child: Text(
                     siteName,
@@ -428,7 +345,7 @@ class _SiteSourcePill extends StatelessWidget {
                 ),
                 const SizedBox(width: 5),
                 Icon(
-                  CupertinoIcons.chevron_down,
+                  XtvIcons.chevronDown,
                   size: 13,
                   color: onTap == null
                       ? foreground.withValues(alpha: .38)
@@ -459,9 +376,8 @@ class _WindowButton extends StatefulWidget {
   final String tooltip;
   final VoidCallback? onPressed;
   final bool isCloseButton;
-  final bool action, selected;
+  final bool selected;
   final Color? iconColor;
-  final FocusNode? focusNode;
 
   const _WindowButton({
     super.key,
@@ -469,10 +385,8 @@ class _WindowButton extends StatefulWidget {
     required this.tooltip,
     required this.onPressed,
     this.isCloseButton = false,
-    this.action = false,
     this.selected = false,
     this.iconColor,
-    this.focusNode,
   });
 
   @override
@@ -488,8 +402,6 @@ class _WindowButtonState extends State<_WindowButton> {
 
   Widget _button(BuildContext context, ArtworkTitleBarStyle? ink) {
     final palette = AppPalette.of(context);
-    final classic = AppAppearance.of(context).isClassic;
-    final action = widget.action && !classic;
     final glass = context.isGlass;
     final buttonSize = glass
         ? GlassTokens.captionButtonSize(MediaQuery.sizeOf(context).width)
@@ -522,13 +434,10 @@ class _WindowButtonState extends State<_WindowButton> {
       child: FocusRing(
         color: ink?.foreground,
         onTap: widget.onPressed,
-        focusNode: widget.focusNode,
         semanticLabel: widget.tooltip,
         borderRadius: BorderRadius.circular(
-          action || glass
+          glass
               ? AppRadii.pill
-              : classic
-              ? ClassicTokens.xsRadius
               : AppRadii.xs,
         ),
         child: Tooltip(
@@ -543,24 +452,22 @@ class _WindowButtonState extends State<_WindowButton> {
               behavior: HitTestBehavior.opaque,
               child: AnimatedContainer(
                 duration: Duration.zero,
-                width: glass || action
+                width: glass
                     ? buttonSize
-                    : classic
-                    ? 44
                     : 46,
-                height: glass || action
+                height: glass
                     ? buttonSize
                     : desktopTitleBarHeightOf(context),
                 decoration: BoxDecoration(
                   color: backgroundColor,
-                  shape: action || glass
+                  shape: glass
                       ? BoxShape.circle
                       : BoxShape.rectangle,
                 ),
                 alignment: Alignment.center,
                 child: Icon(
                   widget.icon,
-                  size: glass && action ? 18 : 16,
+                  size: 16,
                   color: iconColor,
                   shadows: _isHovered && widget.isCloseButton
                       ? null
@@ -573,25 +480,4 @@ class _WindowButtonState extends State<_WindowButton> {
       ),
     );
   }
-}
-
-/// Compatibility entry point; both appearances share one input and popup.
-class ClassicHomeSearchBarHost extends StatelessWidget {
-  const ClassicHomeSearchBarHost({
-    super.key,
-    this.loadHotTitles,
-    this.loadHotTitlePage,
-    this.enabled = true,
-  });
-
-  final bool enabled;
-  final Future<List<String>> Function()? loadHotTitles;
-  final HotTitlePageLoader? loadHotTitlePage;
-
-  @override
-  Widget build(BuildContext context) => HomeSearchBarHost(
-    loadHotTitles: loadHotTitles,
-    loadHotTitlePage: loadHotTitlePage,
-    enabled: enabled,
-  );
 }

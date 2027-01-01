@@ -202,13 +202,11 @@ class TmdbMovie {
 /// 密钥只发送给选定的 HTTPS 主机，不跟随重定向。
 class TmdbRepository {
   TmdbRepository({
-    Dio? client,
+    this._client,
     String Function()? defaultKey,
-    TmdbEpisodeCache? episodeCache,
+    this._episodeCache,
   })
-    : _client = client,
-      _defaultKey = defaultKey ?? (() => AppEnv.get('XIUGOU_TMDB_API_KEY')),
-      _episodeCache = episodeCache;
+    : _defaultKey = defaultKey ?? (() => AppEnv.get('XIUGOU_TMDB_API_KEY'));
 
   final Dio? _client;
   final String Function() _defaultKey;

@@ -429,17 +429,17 @@ class _CloudAccountsPanelState extends State<CloudAccountsPanel> {
   }
 
   IconData _providerIcon(CloudDriveProvider provider) => switch (provider) {
-    CloudDriveProvider.quark => Icons.cloud_outlined,
-    CloudDriveProvider.uc => Icons.cloud_circle_outlined,
-    CloudDriveProvider.baidu => Icons.cloud_queue_rounded,
-    CloudDriveProvider.p115 => Icons.storage_rounded,
-    CloudDriveProvider.bilibili => Icons.ondemand_video_rounded,
-    CloudDriveProvider.xunlei => Icons.bolt_rounded,
-    CloudDriveProvider.guangya => Icons.folder_shared_outlined,
-    CloudDriveProvider.tianyi => Icons.cloud_upload_outlined,
-    CloudDriveProvider.p123 => Icons.drive_file_move_outlined,
-    CloudDriveProvider.yun139 => Icons.cell_tower_rounded,
-    CloudDriveProvider.mount => Icons.link_rounded,
+    CloudDriveProvider.quark => XtvIcons.cloud,
+    CloudDriveProvider.uc => XtvIcons.cloud,
+    CloudDriveProvider.baidu => XtvIcons.cloud,
+    CloudDriveProvider.p115 => XtvIcons.hardDrive,
+    CloudDriveProvider.bilibili => XtvIcons.monitorPlay,
+    CloudDriveProvider.xunlei => XtvIcons.zap,
+    CloudDriveProvider.guangya => XtvIcons.folderHeart,
+    CloudDriveProvider.tianyi => XtvIcons.cloudUpload,
+    CloudDriveProvider.p123 => XtvIcons.folderInput,
+    CloudDriveProvider.yun139 => XtvIcons.radioTower,
+    CloudDriveProvider.mount => XtvIcons.link,
   };
 }
 
@@ -463,7 +463,7 @@ class _CloudStatusBanner extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            isError ? Icons.warning_amber_rounded : Icons.check_circle_outline,
+            isError ? XtvIcons.triangleAlert : XtvIcons.circleCheck,
             size: 16,
             color: accent,
           ),
@@ -610,7 +610,7 @@ class _CloudQrLoginDialogState extends State<_CloudQrLoginDialog> {
                   ),
                   IconButton(
                     tooltip: '关闭',
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const Icon(XtvIcons.x, size: 18),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -665,7 +665,7 @@ class _CloudQrLoginDialogState extends State<_CloudQrLoginDialog> {
                     border: Border.all(color: p.line),
                   ),
                   child: Icon(
-                    Icons.qr_code_2_rounded,
+                    XtvIcons.qrCode,
                     size: 48,
                     color: p.t3,
                   ),
@@ -806,8 +806,8 @@ class _CloudPasswordLoginDialogState extends State<_CloudPasswordLoginDialog> {
                     tooltip: _obscure ? '显示密码' : '隐藏密码',
                     icon: Icon(
                       _obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+                          ? XtvIcons.eye
+                          : XtvIcons.eyeOff,
                       size: 18,
                     ),
                     onPressed: () => setState(() => _obscure = !_obscure),
@@ -1176,8 +1176,8 @@ class _CloudMountConfigDialogState extends State<_CloudMountConfigDialog> {
                           tooltip: _obscurePass ? '显示密码' : '隐藏密码',
                           icon: Icon(
                             _obscurePass
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
+                                ? XtvIcons.eye
+                                : XtvIcons.eyeOff,
                             size: 18,
                           ),
                           onPressed: () =>

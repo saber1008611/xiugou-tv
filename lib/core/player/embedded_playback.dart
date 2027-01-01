@@ -401,7 +401,7 @@ class EmbeddedPlaybackState {
   final List<TrackInfo> subtitleTracks;
   final String subtitleText;
 
-  factory EmbeddedPlaybackState._fromWire(Map<String, Object?>? raw) {
+  factory EmbeddedPlaybackState._fromWire(Map<String, Object?>? raw, [EmbeddedPlaybackState? previous]) {
     int nonnegative(String field) {
       final v = raw?[field];
       if (v is int && v >= 0) return v;
@@ -443,8 +443,8 @@ class EmbeddedPlaybackState {
       height: nonnegative('height'),
       rate: rateVal is num && rateVal.isFinite ? rateVal.toDouble() : 1.0,
       error: errVal is String && errVal.isNotEmpty ? errVal : null,
-      audioTracks: parseTracks('audioTracks', TrackType.audio),
-      subtitleTracks: parseTracks('subtitleTracks', TrackType.subtitle),
+      audioTracks: previous?.audioTracks ?? parseTracks('audioTracks', TrackType.audio),
+      subtitleTracks: previous?.subtitleTracks ?? parseTracks('subtitleTracks', TrackType.subtitle),
       subtitleText: subVal is String ? subVal : '',
     );
   }
@@ -464,11 +464,26 @@ class EmbeddedPlaybackSession {
   final int id, textureId;
   Future<Duration?>? _closing;
 
+  int? _tracksRevision;
+  EmbeddedPlaybackState? _lastTrackState;
+
   Future<EmbeddedPlaybackState> read() async {
     if (_relay?.failed == true) throw StateError('原生播放无法读取媒体');
-    return EmbeddedPlaybackState._fromWire(
-      await _channel.invokeMapMethod<String, Object?>('state', {'id': id}),
+    final known = _tracksRevision;
+    final previous = _lastTrackState;
+    final raw = await _channel.invokeMapMethod<String, Object?>('state', {
+      'id': id,
+      if (known != null) 'tracksRevision': known,
+    });
+    final revision = raw?['tracksRevision'];
+    final state = EmbeddedPlaybackState._fromWire(
+      raw, known != null && revision == known ? previous : null,
     );
+    if (revision is int && revision >= (_tracksRevision ?? -1)) {
+      _tracksRevision = revision;
+      _lastTrackState = state;
+    }
+    return state;
   }
 
   Future<void> setPaused(bool paused) =>

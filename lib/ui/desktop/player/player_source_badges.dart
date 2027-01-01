@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -98,8 +99,9 @@ class _PlayerConfigSourceBadgeState extends State<PlayerConfigSourceBadge> {
     if (anchorContext == null) return;
     final renderBox = anchorContext.findRenderObject();
     final overlay = Overlay.maybeOf(anchorContext);
-    if (renderBox is! RenderBox || overlay == null || !renderBox.hasSize)
+    if (renderBox is! RenderBox || overlay == null || !renderBox.hasSize) {
       return;
+    }
 
     final topLeft = renderBox.localToGlobal(Offset.zero);
     final overlayBox = overlay.context.findRenderObject();
@@ -192,7 +194,7 @@ class _PlayerConfigSourceBadgeState extends State<PlayerConfigSourceBadge> {
         height: 44,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
         child: const _FooterRow(
-          icon: Icons.settings_rounded,
+          icon: XtvIcons.settings,
           label: '管理配置源…',
         ),
       ),
@@ -203,7 +205,7 @@ class _PlayerConfigSourceBadgeState extends State<PlayerConfigSourceBadge> {
           height: 44,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
           child: const _FooterRow(
-            icon: Icons.add_rounded,
+            icon: XtvIcons.plus,
             label: '添加配置源…',
           ),
         ),
@@ -273,7 +275,7 @@ class _PlayerConfigSourceBadgeState extends State<PlayerConfigSourceBadge> {
                       )
                     else
                       const Icon(
-                        Icons.source_rounded,
+                        XtvIcons.folderClosed,
                         size: 14,
                         color: _highlight,
                       ),
@@ -293,7 +295,7 @@ class _PlayerConfigSourceBadgeState extends State<PlayerConfigSourceBadge> {
                     if (!busy) ...[
                       const SizedBox(width: 2),
                       const Icon(
-                        Icons.expand_more_rounded,
+                        XtvIcons.chevronDown,
                         size: 16,
                         color: _highlight,
                       ),
@@ -433,7 +435,7 @@ class _SourceRow extends StatelessWidget {
             ),
             if (option.current) ...[
               const SizedBox(width: 10),
-              Icon(Icons.check_rounded,
+              Icon(XtvIcons.check,
                   size: 18, color: AppPalette.dark.selectionInk),
               const SizedBox(width: 4),
               const Text(

@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
@@ -108,7 +109,7 @@ class _BrowserVerificationBannerState extends State<BrowserVerificationBanner> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(children: [
-                Icon(Icons.verified_user_outlined, color: palette.accentInk),
+                Icon(XtvIcons.shieldCheck, color: palette.accentInk),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                     child: Text('${widget.request.site.name}需要网页验证',
@@ -134,7 +135,7 @@ class _BrowserVerificationBannerState extends State<BrowserVerificationBanner> {
                       FilledButton.icon(
                         key: const ValueKey('browser-verification-open'),
                         onPressed: _busy ? null : () => _run('open'),
-                        icon: const Icon(Icons.open_in_browser_rounded, size: 18),
+                        icon: const Icon(XtvIcons.externalLink, size: 18),
                         label: Text(_busy ? '正在打开…' : _opened
                             ? '重新开始验证' : '打开验证网页'),
                       ),

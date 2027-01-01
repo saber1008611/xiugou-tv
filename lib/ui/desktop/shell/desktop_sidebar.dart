@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_appearance.dart';
@@ -111,7 +112,7 @@ class DesktopSidebar extends StatelessWidget {
                 children: [
                   if (!palette.classic) ...[
                     _SidebarNavItem(
-                      icon: Icons.home_rounded,
+                      icon: XtvIcons.house,
                       label: '首页',
                       tooltip: '返回首页',
                       onTap: onHomeTap,
@@ -119,7 +120,7 @@ class DesktopSidebar extends StatelessWidget {
                     const SizedBox(height: 8),
                     if (onCatalogTap != null) ...[
                       _SidebarNavItem(
-                        icon: Icons.video_library_outlined,
+                        icon: XtvIcons.library,
                         label: '片库',
                         tooltip: '浏览片库',
                         onTap: onCatalogTap!,
@@ -128,7 +129,7 @@ class DesktopSidebar extends StatelessWidget {
                     ],
                   ],
                   _SidebarNavItem(
-                    icon: Icons.history_rounded,
+                    icon: XtvIcons.history,
                     label: '历史',
                     tooltip: '播放历史 (断点续播)',
                     onTap: onHistoryTap,
@@ -136,7 +137,7 @@ class DesktopSidebar extends StatelessWidget {
                   const SizedBox(height: 8),
 
                   _SidebarNavItem(
-                    icon: Icons.live_tv_rounded,
+                    icon: XtvIcons.tvMinimalPlay,
                     label: '直播',
                     tooltip: '电视直播 (频道选台)',
                     onTap: onLiveTap,
@@ -144,7 +145,7 @@ class DesktopSidebar extends StatelessWidget {
                   const SizedBox(height: 8),
 
                   _SidebarNavItem(
-                    icon: Icons.send_rounded,
+                    icon: XtvIcons.send,
                     label: '推送',
                     tooltip: '直链推送与 WebDAV',
                     onTap: onPushTap,
@@ -152,7 +153,7 @@ class DesktopSidebar extends StatelessWidget {
                   const SizedBox(height: 8),
 
                   _SidebarNavItem(
-                    icon: Icons.star_rounded,
+                    icon: XtvIcons.star,
                     label: '收藏',
                     tooltip: '我的收藏',
                     onTap: onFavoritesTap,
@@ -315,7 +316,7 @@ class _SidebarSettingsButtonState extends State<_SidebarSettingsButton> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
-                Icons.settings_rounded,
+                XtvIcons.settings,
                 size: 15,
                 color: _isHovered ? palette.accentInk : palette.textSub,
               ),

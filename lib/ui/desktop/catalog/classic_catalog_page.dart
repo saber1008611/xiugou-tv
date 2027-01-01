@@ -77,7 +77,7 @@ Widget _buildClassicBrowse(BuildContext context, CurtainBrowsePage page) {
                       child: IconButton(
                         tooltip: '清除筛选',
                         onPressed: () => page.onFilters(const {}),
-                        icon: const Icon(Icons.close_rounded, size: 16),
+                        icon: const Icon(XtvIcons.x, size: 16),
                         constraints: const BoxConstraints.tightFor(
                           width: 34,
                           height: 34,
@@ -98,8 +98,8 @@ Widget _buildClassicBrowse(BuildContext context, CurtainBrowsePage page) {
                       onPressed: () => listChanged(!results.list),
                       icon: Icon(
                         results.list
-                            ? Icons.grid_view_rounded
-                            : Icons.view_list_rounded,
+                            ? XtvIcons.layoutGrid
+                            : XtvIcons.list,
                         size: 16,
                       ),
                     ),
@@ -132,8 +132,8 @@ extension on CurtainCatalogResults {
     bool showBackToTop = false,
   }) {
     final p = context.palette;
-    final icon = emptyIcon == Icons.inbox_outlined
-        ? Icons.inbox_rounded
+    final icon = emptyIcon == XtvIcons.inbox
+        ? XtvIcons.inbox
         : emptyIcon;
     Widget content;
     if (loading) {
@@ -167,7 +167,7 @@ extension on CurtainCatalogResults {
       final failed = error != null;
       final action = failed ? '重试' : emptyAction;
       content = AppEmptyState(
-        icon: failed ? Icons.error_outline_rounded : icon,
+        icon: failed ? XtvIcons.circleAlert : icon,
         title: failed ? '暂时无法加载' : emptyTitle,
         message: error ?? emptyBody,
         action: action == null
@@ -176,8 +176,8 @@ extension on CurtainCatalogResults {
                 onPressed: failed ? onRetry : onEmptyAction,
                 icon: Icon(
                   search && !failed && action != '重试' || action == '清除筛选'
-                      ? Icons.clear_rounded
-                      : Icons.refresh_rounded,
+                      ? XtvIcons.x
+                      : XtvIcons.refreshCw,
                   size: 16,
                 ),
                 label: Text(action),

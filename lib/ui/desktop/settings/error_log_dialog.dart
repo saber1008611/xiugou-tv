@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -86,7 +87,7 @@ class _ErrorLogDialog extends StatelessWidget {
           CurtainButton(
             key: const ValueKey('error-log-copy'),
             label: '复制全部',
-            icon: Icons.copy_rounded,
+            icon: XtvIcons.copy,
             variant: CurtainButtonVariant.text,
             onPressed: entries.isEmpty
                 ? null
@@ -98,7 +99,7 @@ class _ErrorLogDialog extends StatelessWidget {
           CurtainButton(
             key: const ValueKey('error-log-clear'),
             label: '清除',
-            icon: Icons.delete_outline_rounded,
+            icon: XtvIcons.trash2,
             variant: CurtainButtonVariant.text,
             onPressed: entries.isEmpty
                 ? null

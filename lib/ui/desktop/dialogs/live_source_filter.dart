@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/live/live_source.dart';
@@ -58,7 +59,7 @@ class LiveSourceFilter extends StatelessWidget {
           : (context, _, label) => Row(
               children: [
                 Icon(
-                  Icons.signal_cellular_alt_rounded,
+                  XtvIcons.signal,
                   color: palette.t3,
                   size: 16,
                 ),

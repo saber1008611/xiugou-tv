@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
@@ -321,7 +322,7 @@ class _PushStreamDialogState extends State<PushStreamDialog> {
           if (backValue != null)
             TextButton.icon(
               onPressed: () => Navigator.of(dialogContext).pop(backValue),
-              icon: const Icon(Icons.arrow_upward),
+              icon: const Icon(XtvIcons.arrowUp),
               label: const Text('返回上一级'),
             ),
           TextButton(
@@ -435,7 +436,7 @@ class _PushStreamDialogState extends State<PushStreamDialog> {
                 Row(
                   children: [
                     Icon(
-                      Icons.send_rounded,
+                      XtvIcons.send,
                       color: palette.accentInk,
                       size: 26,
                     ),
@@ -465,7 +466,7 @@ class _PushStreamDialogState extends State<PushStreamDialog> {
                     IconButton(
                       tooltip: '关闭推送',
                       onPressed: _close,
-                      icon: Icon(Icons.close_rounded, color: palette.textSub),
+                      icon: Icon(XtvIcons.x, color: palette.textSub),
                     ),
                   ],
                 ),
@@ -506,17 +507,17 @@ class _PushStreamDialogState extends State<PushStreamDialog> {
                   children: [
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _fromClipboard,
-                      icon: const Icon(Icons.content_paste_rounded, size: 17),
+                      icon: const Icon(XtvIcons.clipboard, size: 17),
                       label: const Text('识别剪贴板'),
                     ),
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _fromFiles,
-                      icon: const Icon(Icons.folder_open_rounded, size: 17),
+                      icon: const Icon(XtvIcons.folderOpen, size: 17),
                       label: const Text('选择媒体文件'),
                     ),
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _fromWebDav,
-                      icon: const Icon(Icons.cloud_rounded, size: 17),
+                      icon: const Icon(XtvIcons.cloud, size: 17),
                       label: const Text('浏览 WebDAV'),
                     ),
                   ],
@@ -563,7 +564,7 @@ class _PushStreamDialogState extends State<PushStreamDialog> {
                     child: Column(
                       children: [
                         Icon(
-                          Icons.file_download_rounded,
+                          XtvIcons.download,
                           color: _dragging ? palette.danger : palette.textSub,
                         ),
                         const SizedBox(height: 6),
@@ -625,7 +626,7 @@ class _PushStreamDialogState extends State<PushStreamDialog> {
                       onPressed: _busy
                           ? null
                           : () => _run(() => _playInput(_url.text)),
-                      icon: const Icon(Icons.play_arrow_rounded),
+                      icon: const Icon(XtvIcons.play),
                       label: const Text('立即播放'),
                     ),
                   ],

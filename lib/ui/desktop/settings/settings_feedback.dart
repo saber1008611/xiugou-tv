@@ -160,7 +160,7 @@ class _SettingsStatusMessage extends StatelessWidget {
                   : IconButton(
                       tooltip: label,
                       onPressed: onAction,
-                      icon: const Icon(Icons.refresh_rounded),
+                      icon: const Icon(XtvIcons.refreshCw),
                     ),
             ),
         ],

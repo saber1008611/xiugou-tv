@@ -21,6 +21,7 @@
 /// 宿主未挂载时静默丢弃（与 `ScaffoldMessenger.maybeOf` 行为一致）。
 library;
 
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
@@ -206,8 +207,9 @@ class AppMessageHostState extends State<AppMessageHost> {
   @override
   Widget build(BuildContext context) {
     final confirmation = _confirmation;
-    if (_entries.isEmpty && confirmation == null)
+    if (_entries.isEmpty && confirmation == null) {
       return const SizedBox.shrink();
+    }
     final children = <Widget>[];
     for (final entry in _entries) {
       if (children.isNotEmpty) {
@@ -437,10 +439,10 @@ class _AppMessageCardState extends State<_AppMessageCard>
       AppMessageType.info => palette.accentInk,
     };
     final statusIcon = switch (data.type) {
-      AppMessageType.success => Icons.check_circle_rounded,
-      AppMessageType.warning => Icons.warning_amber_rounded,
-      AppMessageType.error => Icons.error_rounded,
-      AppMessageType.info => Icons.info_outline_rounded,
+      AppMessageType.success => XtvIcons.circleCheck,
+      AppMessageType.warning => XtvIcons.triangleAlert,
+      AppMessageType.error => XtvIcons.circleAlert,
+      AppMessageType.info => XtvIcons.info,
     };
 
     return SlideTransition(

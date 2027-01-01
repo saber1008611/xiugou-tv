@@ -25,8 +25,9 @@ class DashSegmentIndex {
     if (bytes.length < 32 || absoluteOffset < 0) invalid();
     final d = ByteData.sublistView(bytes);
     if (String.fromCharCodes(bytes.sublist(4, 8)) != 'sidx' ||
-        d.getUint32(0) != bytes.length)
+        d.getUint32(0) != bytes.length) {
       invalid();
+    }
     final version = d.getUint8(8), scale = d.getUint32(16);
     if (version > 1 || scale == 0) invalid();
     var p = 20;
@@ -48,8 +49,9 @@ class DashSegmentIndex {
     if (count == 0 ||
         count > 20000 ||
         p + count * 12 != bytes.length ||
-        absoluteOffset > _maxOffset - bytes.length - relative)
+        absoluteOffset > _maxOffset - bytes.length - relative) {
       invalid();
+    }
     var offset = absoluteOffset + bytes.length + relative;
     final entries = <DashSegment>[];
     for (var i = 0; i < count; i++, p += 12) {
@@ -58,8 +60,9 @@ class DashSegmentIndex {
           size >= 0x80000000 ||
           duration == 0 ||
           offset > _maxOffset - size ||
-          time > _maxOffset - duration)
+          time > _maxOffset - duration) {
         invalid();
+      }
       entries.add(DashSegment(offset, size, time, duration));
       offset += size;
       time += duration;
@@ -90,8 +93,9 @@ Future<String?> convertDashSegmentBase(
           'SegmentTemplate',
           'SegmentList',
         ].contains(e.name.local),
-      ))
+      )) {
     return null;
+  }
   final period = periods.single;
   final adaptations = children(period, 'AdaptationSet');
   final reps = adaptations
@@ -99,8 +103,9 @@ Future<String?> convertDashSegmentBase(
       .toList();
   if (reps.isEmpty ||
       reps.length > 32 ||
-      reps.any((r) => child(r, 'SegmentBase') == null))
+      reps.any((r) => child(r, 'SegmentBase') == null)) {
     return null;
+  }
   (int, int) range(String? raw) {
     final m = RegExp(r'^(\d+)-(\d+)$').firstMatch(raw ?? '');
     if (m == null) throw const FormatException('Missing DASH byte range');
@@ -118,8 +123,9 @@ Future<String?> convertDashSegmentBase(
 
   Uri baseAt(Uri parent, XmlElement element) {
     final bases = children(element, 'BaseURL');
-    if (bases.length > 1)
+    if (bases.length > 1) {
       throw const FormatException('Multiple DASH base URLs');
+    }
     final uri = bases.isEmpty
         ? parent
         : parent.resolve(bases.single.innerText.trim());
@@ -134,9 +140,9 @@ Future<String?> convertDashSegmentBase(
   final periodBase = baseAt(baseAt(origin, root), period);
   XmlElement element(String name, [Map<String, String> attrs = const {}]) =>
       XmlElement(
-        XmlName(name, root.name.prefix),
+        XmlName.parts(name, prefix: root.name.prefix),
         attrs.entries
-            .map((a) => XmlAttribute(XmlName(a.key), a.value))
+            .map((a) => XmlAttribute(XmlName.parts(a.key), a.value))
             .toList(),
       );
   final converted = <XmlElement>[];
@@ -146,15 +152,17 @@ Future<String?> convertDashSegmentBase(
       final media = baseAt(adaptationBase, rep);
       final sb = child(rep, 'SegmentBase')!;
       if (sb.getAttribute('presentationTimeOffset') != null ||
-          sb.getAttribute('timescale') != null)
+          sb.getAttribute('timescale') != null) {
         return null;
+      }
       final (start, end) = range(sb.getAttribute('indexRange'));
       final init = child(sb, 'Initialization');
       if (init == null || init.getAttribute('sourceURL') != null) return null;
       range(init.getAttribute('range'));
       final bytes = await read(media, start, end);
-      if (bytes.length != end - start + 1)
+      if (bytes.length != end - start + 1) {
         throw const FormatException('Incomplete DASH index response');
+      }
       final index = DashSegmentIndex.parse(bytes, absoluteOffset: start);
       // FFmpeg only reads an inherited SegmentTimeline if it occurs BEFORE
       // Representation, and indexes SegmentList fragments starting at zero.

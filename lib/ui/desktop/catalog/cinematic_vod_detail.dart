@@ -81,6 +81,8 @@ class _CinematicVodPage extends StatefulWidget {
 }
 
 class _CinematicVodPageState extends State<_CinematicVodPage> {
+  final _detailScroll = mediaScrollController();
+  final _episodeScroll = mediaScrollController();
   late _DetailEnrichment _metadata;
   late _DetailPlayback _playback;
   late int _source;
@@ -89,23 +91,6 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
   bool _descending = false;
   VideoDimensions _videoDimensions = const VideoDimensions();
   Object? _lastBackdropIdentity;
-  ArtworkTitleBarSample? _titleBarSample;
-  double? _titleBarScrollOffset = 0;
-  late final _titleBarSampler = ArtworkTitleBarSampler((sample) {
-    if (!mounted) return;
-    _titleBarSample = sample;
-    _updateTitleBar(_titleBarScrollOffset);
-  });
-
-  void _updateTitleBar(double? offset) {
-    _titleBarScrollOffset = offset;
-    if (offset == null) return;
-    DetailArtworkPaletteChanged(
-      null,
-      regions: _titleBarSample?.scrolled(offset),
-    ).dispatch(context);
-  }
-
   int _siteCount = 0;
 
   VodItem get _item => widget.detail.item;
@@ -151,7 +136,6 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
     super.initState();
     _playback = _DetailPlayback(widget);
     _restoreSource();
-    _titleBarScrollOffset = _viewState?._scroll ?? 0;
     _startMetadata();
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAutoPlay());
   }
@@ -208,7 +192,8 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
 
   @override
   void dispose() {
-    _titleBarSampler.dispose();
+    _detailScroll.dispose();
+    _episodeScroll.dispose();
     _metadata.dispose();
     AmbientPosterBackdropController.instance.clearOverride();
     super.dispose();
@@ -433,7 +418,7 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                         heading: '相似推荐',
                         pictureSize: const Size(156, 234),
                         tmdbScope: widget.tmdbScope,
-                        placeholder: Icons.movie_outlined,
+                        placeholder: XtvIcons.clapperboard,
                         onBrowse: widget.onBrowseCatalog == null
                             ? null
                             : () {
@@ -486,6 +471,7 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                       context,
                     ).copyWith(scrollbars: false),
                     child: SingleChildScrollView(
+                      controller: _detailScroll,
                       key: const ValueKey('curtain-detail-scroll'),
                       padding: EdgeInsets.fromLTRB(
                         hPad,
@@ -628,28 +614,28 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                         behavior: ScrollConfiguration.of(
                           context,
                         ).copyWith(scrollbars: false),
-                        child: SingleChildScrollView(
+                        child: CustomScrollView(
+                          controller: _detailScroll,
                           key: const ValueKey('curtain-detail-scroll'),
-                          padding: EdgeInsets.fromLTRB(
-                            hPad,
-                            2,
-                            hPad,
-                            28 + DesktopWindowFrame.bottomDockInsetOf(context),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              infoCard,
-                              if (_sources.isNotEmpty) ...[
-                                const SizedBox(height: 14),
-                                _buildEpisodePanel(scrollable: false),
-                              ],
-                              for (final section in lowerSections) ...[
-                                const SizedBox(height: 14),
-                                section,
-                              ],
-                            ],
-                          ),
+                          slivers: [
+                            SliverPadding(
+                              padding: EdgeInsets.fromLTRB(hPad, 2, hPad, 0),
+                              sliver: SliverToBoxAdapter(child: infoCard),
+                            ),
+                            if (_sources.isNotEmpty)
+                              SliverPadding(
+                                padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 0),
+                                sliver: _buildEpisodePanel(scrollable: false),
+                              ),
+                            for (final section in lowerSections)
+                              SliverPadding(
+                                padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 0),
+                                sliver: SliverToBoxAdapter(child: section),
+                              ),
+                            SliverToBoxAdapter(
+                              child: SizedBox(height: 28 + DesktopWindowFrame.bottomDockInsetOf(context)),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -667,7 +653,7 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
       color: const Color(0xFF0E1320),
       child: Center(
         child: Icon(
-          Icons.movie_outlined,
+          XtvIcons.clapperboard,
           size: 48,
           color: p.t3.withValues(alpha: 0.5),
         ),
@@ -763,7 +749,7 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                 children: [
                   if (isCurrent) ...[
                     const Icon(
-                      Icons.equalizer_rounded,
+                      XtvIcons.audioLines,
                       size: 14,
                       color: Colors.white,
                     ),
@@ -838,8 +824,8 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
             },
             icon: Icon(
               _descending
-                  ? Icons.arrow_downward_rounded
-                  : Icons.arrow_upward_rounded,
+                  ? XtvIcons.arrowDown
+                  : XtvIcons.arrowUp,
               size: 14,
             ),
             label: Text(_descending ? '倒序' : '正序'),
@@ -917,12 +903,19 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
           )
         : null;
 
-    final grid = GridView.builder(
-      shrinkWrap: !scrollable,
-      physics: scrollable
-          ? const BouncingScrollPhysics()
-          : const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(top: 2),
+    final controls = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        if (sourceChips != null) ...[
+          const SizedBox(height: 10),
+          sourceChips,
+        ],
+        const SizedBox(height: 14),
+      ],
+    );
+    final grid = SliverGrid.builder(
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 128,
         mainAxisExtent: 38,
@@ -932,27 +925,24 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
       itemCount: count,
       itemBuilder: (context, idx) => buildEpisodeTile(idx),
     );
-
+    if (!scrollable) {
+      return SliverMainAxisGroup(
+        slivers: [SliverToBoxAdapter(child: controls), grid],
+      );
+    }
     return Container(
-      decoration: scrollable
-          ? _frostedCardDecoration(
-              context,
-              lightAlpha: 0.24,
-              darkAlpha: 0.22,
-            )
-          : null,
-      padding: scrollable ? const EdgeInsets.all(14) : EdgeInsets.zero,
+      decoration: _frostedCardDecoration(context, lightAlpha: 0.24, darkAlpha: 0.22),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: scrollable ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          header,
-          if (sourceChips != null) ...[
-            const SizedBox(height: 10),
-            sourceChips,
-          ],
-          const SizedBox(height: 12),
-          if (scrollable) Expanded(child: grid) else grid,
+          controls,
+          Expanded(
+            child: CustomScrollView(
+              controller: _episodeScroll,
+              slivers: [grid],
+            ),
+          ),
         ],
       ),
     );
@@ -1004,7 +994,7 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                       posters,
                       fallback: ColoredBox(
                         color: p.s2,
-                        child: Icon(Icons.image_outlined, color: p.t3),
+                        child: Icon(XtvIcons.image, color: p.t3),
                       ),
                     ),
                   ),
@@ -1034,7 +1024,7 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.history_rounded, size: 13, color: p.accent),
+                          Icon(XtvIcons.history, size: 13, color: p.accent),
                           const SizedBox(width: 5),
                           Flexible(
                             child: Text(
@@ -1078,7 +1068,7 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                 FilledButton.icon(
                   key: const ValueKey('cinematic-resume'),
                   onPressed: widget.onEnterFullscreen,
-                  icon: const Icon(Icons.fullscreen_rounded, size: 20),
+                  icon: const Icon(XtvIcons.maximize, size: 20),
                   label: const Text('全屏观看'),
                   style: FilledButton.styleFrom(
                     backgroundColor: p.accent,
@@ -1098,7 +1088,7 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                 FilledButton.icon(
                   key: const ValueKey('cinematic-resume'),
                   onPressed: mainAction == null ? null : _triggerMainAction,
-                  icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                  icon: const Icon(XtvIcons.play, size: 20),
                   label: Text(
                     mainAction == null
                         ? '暂无选集'
@@ -1129,7 +1119,7 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                   child: IconButton(
                     key: const ValueKey('detail-refresh-tmdb'),
                     tooltip: '刷新 TMDB 资料',
-                    icon: const Icon(Icons.refresh_rounded),
+                    icon: const Icon(XtvIcons.refreshCw),
                     style: _detailOverlayButtonStyle(context),
                     onPressed: _metadata.waitingForPrimary
                         ? null
@@ -1140,7 +1130,7 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                 CurtainButton(
                   key: const ValueKey('vod-open-config-center'),
                   label: '在本机打开配置页',
-                  icon: Icons.open_in_browser_rounded,
+                  icon: XtvIcons.externalLink,
                   onPressed: open,
                   size: CurtainButtonSize.large,
                   variant: mainAction == null
@@ -1154,83 +1144,6 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
             _DetailOverview(synopsis ?? '暂无详细简介。'),
           ],
         ],
-      ),
-    );
-  }
-
-  static const _heroTextShadows = [
-    Shadow(color: Color(0xFF0B0C0F), blurRadius: 4, offset: Offset(0, 1)),
-    Shadow(color: Color(0xE60B0C0F), blurRadius: 12, offset: Offset(0, 2)),
-  ];
-
-  Widget _filmTitle(_DetailLogo? logo, {required bool compact}) {
-    final glass = context.isGlass;
-    final width = MediaQuery.sizeOf(context).width;
-    final long = _item.name.characters.length > 6;
-    final fontSize = glass
-        ? width <= 979
-              ? (long ? 28.0 : 36.0)
-              : width <= 1180
-              ? (long ? 32.0 : 44.0)
-              : width < 1600
-              ? (long ? 42.0 : 64.0)
-              : (long ? 56.0 : 82.0)
-        : compact
-        ? AppType.h1
-        : AppType.display;
-    final logoHeight = compact ? 82.0 : 124.0;
-    final textHeight = MediaQuery.textScalerOf(context).scale(fontSize) * 2.3;
-    final title = Text(
-      _item.name,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        color: AppOverlay.foreground,
-        fontSize: fontSize,
-        height: 1.15,
-        fontWeight: FontWeight.w700,
-        shadows: _heroTextShadows,
-      ),
-    );
-    return Semantics(
-      container: true,
-      header: true,
-      label: _item.name,
-      excludeSemantics: true,
-      child: SizedBox(
-        height: glass && logo == null ? null : math.max(logoHeight, textHeight),
-        child: Align(
-          alignment: Alignment.bottomLeft,
-          child: logo == null
-              ? title
-              : Image(
-                  key: ObjectKey(logo),
-                  image: logo.provider,
-                  width: glass
-                      ? width <= 575
-                            ? 230
-                            : width <= 1180
-                            ? 360
-                            : width < 1600
-                            ? 440
-                            : 520
-                      : compact
-                      ? 340
-                      : 540,
-                  height: logoHeight,
-                  fit: BoxFit.contain,
-                  alignment: Alignment.bottomLeft,
-                  frameBuilder: (_, child, frame, _) {
-                    if (frame == null) return title;
-                    logo.releaseAfterReattach();
-                    return KeyedSubtree(
-                      key: const ValueKey('detail-tmdb-logo'),
-                      child: child,
-                    );
-                  },
-                  errorBuilder: (_, _, _) => title,
-                ),
-        ),
       ),
     );
   }
@@ -1365,387 +1278,6 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
     ],
   );
 
-  void _requestTitleBarArtworkSample(
-    ui.Image? image,
-    Size viewport, {
-    bool fallback = false,
-    double? blurSigma,
-  }) {
-    _titleBarSampler.update(
-      image,
-      viewport: viewport,
-      alignment: const Alignment(0, -.4),
-      blurSigma: blurSigma ?? (fallback && widget.backdropImage == null ? 22 : 0),
-      masks: const [],
-    );
-  }
-
-  Widget _hero(TmdbMovie? movie, Size viewport, EdgeInsets insets) {
-    final width = viewport.width;
-    final wide = width >= 960;
-    final compact = width < 640;
-    final theme = Theme.of(context);
-    final scene = _metadata.artwork;
-    final showPoster =
-        (widget.nativeDetail != null && widget.posterImage != null) ||
-        (scene == null &&
-            (widget.posterImage != null || widget.backdropImage == null));
-    final posters = showPoster
-        ? [
-            ?widget.posterImage,
-            for (final pic in {
-              _item.pic.trim(),
-              ?widget.detail.siteCardPic?.trim(),
-            })
-              ?_sitePosterProvider(pic),
-          ]
-        : const <ImageProvider>[];
-    final posterWidth = math.min(
-      wide ? 168.0 : (compact ? 88.0 : 136.0),
-      (width - insets.horizontal) * (compact ? .24 : .3),
-    );
-    final textScale =
-        MediaQuery.textScalerOf(context).scale(AppType.body) / AppType.body;
-    // The stage and right slot depend on the viewport, never on decoded art.
-    final glass = context.isGlass;
-    final stageHeight = glass
-        ? switch (width) {
-            <= 575 => 490.0,
-            <= 720 => 475.0,
-            <= 979 => 465.0,
-            _ => (viewport.height * .63).clamp(450.0, 790.0),
-          }
-        : math.max(
-            wide ? 374.0 : (compact ? 350.0 : 360.0),
-            math.min(width * .53, math.min(viewport.height * .72, 680.0)),
-          );
-    final height = stageHeight + math.max(0.0, textScale - 1) * 180;
-    if (scene != null || (widget.backdropImage == null && posters.isEmpty)) {
-      _requestTitleBarArtworkSample(
-        scene?.image,
-        Size(width, height),
-        blurSigma: _metadata.artworkBlurred ? 16 : 0,
-      );
-    }
-    const p = AppPalette.dark;
-    return SizedBox(
-      key: const ValueKey('curtain-detail-hero'),
-      width: double.infinity,
-      height: height,
-      child: ColoredBox(
-        color: p.s2,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            RepaintBoundary(child: _backdrop(scene, posters, Size(width, height))),
-            Padding(
-              padding: insets.copyWith(
-                top: _detailChromeHeight(context) + AppSpacing.md,
-                bottom: glass
-                    ? (theme.brightness == Brightness.light ? 44 : 26)
-                    : AppSpacing.xl,
-              ),
-              child: _DetailContent(
-                child: Theme(
-                  data: theme.copyWith(
-                    extensions: [
-                      ...theme.extensions.values.where(
-                        (value) => value is! AppPalette,
-                      ),
-                      p,
-                    ],
-                  ),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: _heroDetails(
-                      movie,
-                      posters,
-                      showPoster: showPoster,
-                      posterWidth: posterWidth,
-                      wide: wide,
-                      compact: compact,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _backdrop(
-    ImageInfo? scene,
-    List<ImageProvider> posters,
-    Size viewport,
-  ) {
-    if (widget.backdropImage case final image? when scene == null) {
-      return _TitleBarBackdropFrame(
-        key: const ValueKey('detail-source-backdrop'),
-        providers: [image, ...posters],
-        previewProviders: posters,
-        animate: !MediaQuery.disableAnimationsOf(context),
-        onFrame: (frame, blurred) => _requestTitleBarArtworkSample(
-          frame,
-          viewport,
-          fallback: true,
-          blurSigma: blurred ? 16 : 0,
-        ),
-      );
-    }
-    if (scene != null) {
-      return _DetailScene(
-        key: ValueKey((_metadata, _metadata.primary?.tmdbId)),
-        frame: scene,
-        blurred: _metadata.artworkBlurred,
-        animate: !MediaQuery.disableAnimationsOf(context),
-      );
-    }
-    if (posters.isEmpty) return const SizedBox.shrink();
-    return ClipRect(
-      child: ImageFiltered(
-        key: const ValueKey('detail-blurred-backdrop'),
-        imageFilter: ui.ImageFilter.blur(
-          sigmaX: 22,
-          sigmaY: 22,
-          tileMode: TileMode.clamp,
-        ),
-        child: _TitleBarBackdropFrame(
-          providers: posters,
-          onFrame: (image, _) =>
-              _requestTitleBarArtworkSample(image, viewport, fallback: true),
-        ),
-      ),
-    );
-  }
-
-  Widget _heroDetails(
-    TmdbMovie? movie,
-    List<ImageProvider> posters, {
-    required bool showPoster,
-    required double posterWidth,
-    required bool wide,
-    required bool compact,
-  }) {
-    final siteContent = _item.content;
-    final synopsis = _firstText([
-      if (widget.nativeDetail != null) siteContent,
-      // A source-specific configuration page must keep its instructions intact.
-      if (widget.sourceLabel == null &&
-          localConfigCenterUrlOf(siteContent) != null)
-        siteContent,
-      movie?.overview,
-      _metadata.supplement?.overview,
-      siteContent,
-    ]);
-    final width = MediaQuery.sizeOf(context).width;
-    final introWidth = context.isGlass && width > 575
-        ? math.min(
-            580.0,
-            width *
-                switch (width) {
-                  <= 720 => .71,
-                  <= 979 => .58,
-                  <= 1180 => .49,
-                  _ => .44,
-                },
-          )
-        : double.infinity;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      spacing: wide ? AppSpacing.xxl : AppSpacing.md,
-      children: [
-        Flexible(
-          fit: context.isGlass ? FlexFit.loose : FlexFit.tight,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: introWidth),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.end,
-              spacing: context.isGlass ? 14 : AppSpacing.sm,
-              children: [
-                Flexible(
-                  // Keep the controls available if scaling or narrow widths
-                  // require the heading and facts to scroll within their space.
-                  child: SingleChildScrollView(
-                    key: _viewState == null
-                        ? null
-                        : const PageStorageKey('hero'),
-                    primary: false,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: AppSpacing.xs,
-                      children: [
-                        _filmTitle(_metadata.logo, compact: compact),
-                        _facts(movie),
-                        if (_playback.lastWatched case final last?)
-                          Row(
-                            spacing: 6,
-                            children: [
-                              Icon(
-                                Icons.history_rounded,
-                                size: 12,
-                                color: AppPalette.dark.ink,
-                                shadows: _heroTextShadows,
-                              ),
-                              Flexible(
-                                child: Text(
-                                  lastWatchedLabel(last),
-                                  key: const ValueKey('detail-last-watched'),
-                                  style: TextStyle(
-                                    color: AppPalette.dark.t1,
-                                    fontSize: AppType.caption,
-                                    height: 1.5,
-                                    fontFeatures: AppType.numbers,
-                                    shadows: _heroTextShadows,
-                                  ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        if (widget.error case final error?)
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              error,
-                              key: const ValueKey('detail-favorite-error'),
-                              style: TextStyle(
-                                color: AppPalette.dark.danger,
-                                shadows: _heroTextShadows,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (widget.sourceLabel == null || synopsis != null)
-                  _DetailOverview(synopsis ?? '暂无详细简介。'),
-                IconTheme.merge(
-                  data: const IconThemeData(shadows: _heroTextShadows),
-                  child: _actions(),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (!context.isGlass || (showPoster && width > 575))
-          SizedBox(
-            width: posterWidth,
-            height: posterWidth * 1.5,
-            child: showPoster ? _poster(posters) : null,
-          ),
-      ],
-    );
-  }
-
-  Widget _poster(List<ImageProvider> providers) {
-    final radius = BorderRadius.circular(
-      context.isGlass
-          ? GlassTokens.coverRadius(MediaQuery.sizeOf(context).width)
-          : AppRadii.sm,
-    );
-    final fallback = ColoredBox(
-      color: AppPalette.dark.s2,
-      child: Center(
-        child: Icon(Icons.image_outlined, size: 36, color: AppPalette.dark.t3),
-      ),
-    );
-    return ExcludeSemantics(
-      // The adjacent heading already reads the title.
-      child: Container(
-        key: const ValueKey('curtain-detail-poster'),
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          boxShadow: AppShadows.level3(Brightness.dark),
-        ),
-        clipBehavior: Clip.antiAlias,
-        foregroundDecoration: BoxDecoration(
-          borderRadius: radius,
-          border: Border.all(
-            color: AppOverlay.foreground.withValues(alpha: .70),
-            width: 2,
-          ),
-        ),
-        child: posterWithTags(
-          _sitePosterImage(providers, fallback: fallback),
-          _detailPosterTag(_item, widget.nativeDetail),
-        ),
-      ),
-    );
-  }
-
-  Widget _actions() {
-    final action = _playback.mainAction(
-      _source,
-      followSelectedSource: _selectedLineByUser,
-    );
-    return Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.xs,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        if (action != null || widget.openConfig == null)
-          _DetailMainButton(
-            key: const ValueKey('cinematic-resume'),
-            label: action == null
-                ? '暂无选集'
-                : action.record == null
-                ? '播放'
-                : '继续播放 ${action.episodeName}',
-            icon: Icons.play_arrow_rounded,
-            onPressed: action == null
-                ? null
-                : () {
-                    if (action.index case final index?) {
-                      _play(
-                        index,
-                        sourceIndex: action.source,
-                        resume: action.record,
-                      );
-                    } else if (action.record case final record?) {
-                      _closeForPlayback();
-                      widget.onResumeHistory?.call(record);
-                    }
-                  },
-          ),
-        if (widget.favorite case final favorite?) favorite,
-        ?widget.extraActions,
-        if (widget.share case final share?) share,
-        if (widget.reload case final reload?)
-          FocusOutline(
-            radius: AppRadii.pill,
-            child: IconButton(
-              key: const ValueKey('detail-refresh-tmdb'),
-              tooltip: '刷新 TMDB 资料',
-              icon: const Icon(Icons.refresh_rounded),
-              style: _detailOverlayButtonStyle(context),
-              onPressed: _metadata.waitingForPrimary
-                  ? null
-                  : () => unawaited(_metadata.start(reload, refresh: true)),
-            ),
-          ),
-        if (widget.openConfig case final open?)
-          CurtainButton(
-            key: const ValueKey('vod-open-config-center'),
-            label: '在本机打开配置页',
-            icon: Icons.open_in_browser_rounded,
-            onPressed: open,
-            size: CurtainButtonSize.large,
-            variant: action == null
-                ? CurtainButtonVariant.primary
-                : CurtainButtonVariant.secondary,
-          ),
-      ],
-    );
-  }
-
   Widget _cast(List<_DetailRailEntry> cast) {
     final directors = _firstText([_item.director]);
     final actors = widget.nativeDetail == null && _metadata.cast.isNotEmpty
@@ -1754,7 +1286,7 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _DetailSectionHeading(title: _DetailSection.cast.label),
+        const _DetailSectionHeading(title: '演职员'),
         if (directors != null || (actors != null && cast.isNotEmpty))
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -1775,11 +1307,11 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
           ),
         if (widget.sourceLabel == null || cast.isNotEmpty || actors != null)
           _DetailRail(
-            heading: _DetailSection.cast.label,
+            heading: '演职员',
             showHeading: false,
             circularPictures: true,
             pictureSize: const Size(64, 64),
-            placeholder: Icons.person_outline_rounded,
+            placeholder: XtvIcons.user,
             tmdbScope: widget.tmdbScope,
             emptyText: '暂无演员资料',
             onImageUnavailable: (entry) =>
@@ -2074,92 +1606,6 @@ class _DetailOverviewState extends State<_DetailOverview> {
         ),
       ],
     );
-  }
-}
-
-class _DetailMainButton extends StatelessWidget {
-  const _DetailMainButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    required this.icon,
-  });
-
-  final String label;
-  final VoidCallback? onPressed;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    const p = AppPalette.dark;
-    final glass = context.isGlass;
-    final width = MediaQuery.sizeOf(context).width;
-    final button = FocusOutline(
-      radius: AppRadii.pill,
-      color: p.focus,
-      child: TextButton(
-        onPressed: onPressed,
-        style:
-            TextButton.styleFrom(
-              animationDuration: Duration.zero,
-              visualDensity: VisualDensity.standard,
-              minimumSize: Size(44, _detailActionHeight(context)),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding: EdgeInsets.symmetric(
-                horizontal: glass && width <= 850 ? 16 : 24,
-                vertical: 6,
-              ),
-              shape: const StadiumBorder(),
-              textStyle: TextStyle(
-                fontFamily: glass ? AppType.family : null,
-                fontFamilyFallback: glass ? AppType.fallback : null,
-                fontSize: glass
-                    ? width <= 850
-                          ? 15
-                          : width <= 1180
-                          ? 16
-                          : width < 1600
-                          ? 18
-                          : 21
-                    : AppType.title,
-                fontWeight: FontWeight.w600,
-              ),
-              foregroundColor: glass ? GlassTokens.leadInk : p.onAccent,
-              disabledForegroundColor: p.t3,
-            ).copyWith(
-              backgroundColor: glass && onPressed != null
-                  ? const WidgetStatePropertyAll(Colors.transparent)
-                  : WidgetStateProperty.fromMap({
-                      WidgetState.disabled: p.s3,
-                      WidgetState.hovered: p.accentHover,
-                      WidgetState.any: p.accent,
-                    }),
-            ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 8,
-          children: [
-            Icon(icon, size: 20),
-            Flexible(
-              child: glass
-                  ? Tooltip(
-                      message: label,
-                      excludeFromSemantics: true,
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    )
-                  : Text(label, textAlign: TextAlign.center),
-            ),
-          ],
-        ),
-      ),
-    );
-    return glass && onPressed != null
-        ? LiquidGlass(primary: true, interactive: true, child: button)
-        : button;
   }
 }
 

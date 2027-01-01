@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'player_focus_guard.dart';
@@ -653,7 +654,7 @@ class _LiveChannelDrawerState extends State<LiveChannelPage> {
           ),
           child: Center(
             child: Icon(
-              Icons.live_tv_rounded,
+              XtvIcons.tvMinimalPlay,
               size: 16,
               color: palette.accentInk,
             ),
@@ -689,7 +690,7 @@ class _LiveChannelDrawerState extends State<LiveChannelPage> {
           radius: AppRadii.pill,
           child: IconButton(
             icon: Icon(
-              Icons.tune_rounded,
+              XtvIcons.slidersHorizontal,
               size: 18,
               color: palette.playerText.withValues(alpha: 0.85),
             ),
@@ -769,7 +770,7 @@ class _LiveChannelDrawerState extends State<LiveChannelPage> {
                   children: [
                     if (group.favorites) ...[
                       Icon(
-                        Icons.star_rounded,
+                        XtvIcons.star,
                         size: 14,
                         color: palette.accentInk,
                       ),
@@ -870,7 +871,7 @@ class _LiveChannelDrawerState extends State<LiveChannelPage> {
                   children: [
                     if (group.favorites) ...[
                       Icon(
-                        Icons.star_rounded,
+                        XtvIcons.star,
                         size: 14,
                         color: palette.accentInk,
                       ),

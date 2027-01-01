@@ -125,7 +125,9 @@ class SiteApi {
       }
       if (!retry || (isCancelled?.call() ?? false) ||
           generation != _scriptGeneration || companionManager.isClosed ||
-          !target.sameExecution(companionManager.firewallTarget)) rethrow;
+          !target.sameExecution(companionManager.firewallTarget)) {
+        rethrow;
+      }
     }
     // One replay after verified repair. Its failure propagates without another
     // prompt inside this request; the next user action may ask again.

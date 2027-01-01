@@ -8,10 +8,9 @@ import 'danmaku_models.dart' show parseDanmakuColor;
 import 'live_danmaku_models.dart';
 /// Owns one companion subscription independently of the player's media clock.
 class LiveDanmakuClient extends ChangeNotifier {
-  LiveDanmakuClient({Dio? dio, void Function()? onActivity})
+  LiveDanmakuClient({Dio? dio, this._onActivity})
       : _dio = dio ?? Dio(),
-        _ownsDio = dio == null,
-        _onActivity = onActivity;
+        _ownsDio = dio == null;
 
   final Dio _dio;
   final bool _ownsDio;

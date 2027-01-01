@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -253,7 +254,7 @@ class _PlaybackInfoOverlayState extends State<PlaybackInfoOverlay> {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              icon: const Icon(Icons.copy_rounded, size: 16),
+              icon: const Icon(XtvIcons.copy, size: 16),
               onPressed: () => _copy(facts),
               label: const Text('复制诊断信息'),
             ),

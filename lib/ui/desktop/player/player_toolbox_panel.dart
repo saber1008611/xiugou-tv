@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -58,19 +59,19 @@ class PlayerToolboxPanel extends StatelessWidget {
                 children: [
                   _ToolChip(
                     key: const ValueKey('player-tool-screenshot'),
-                    icon: Icons.camera_alt_outlined,
+                    icon: XtvIcons.camera,
                     label: '截图',
                     onTap: onScreenshot,
                   ),
                   _ToolChip(
                     key: const ValueKey('player-tool-frame-back'),
-                    icon: Icons.skip_previous_outlined,
+                    icon: XtvIcons.skipBack,
                     label: '上一帧',
                     onTap: () => onFrameStep(true),
                   ),
                   _ToolChip(
                     key: const ValueKey('player-tool-frame-next'),
-                    icon: Icons.skip_next_outlined,
+                    icon: XtvIcons.skipForward,
                     label: '下一帧',
                     onTap: () => onFrameStep(false),
                   ),
@@ -78,7 +79,7 @@ class PlayerToolboxPanel extends StatelessWidget {
                     valueListenable: engine.videoRotateNotifier,
                     builder: (context, deg, _) => _ToolChip(
                       key: const ValueKey('player-tool-rotate'),
-                      icon: Icons.rotate_right_rounded,
+                      icon: XtvIcons.rotateCw,
                       label: deg == 0 ? '旋转' : '旋转 $deg°',
                       active: deg != 0,
                       onTap: () => unawaited(
@@ -90,7 +91,7 @@ class PlayerToolboxPanel extends StatelessWidget {
                     valueListenable: engine.videoMirrorNotifier,
                     builder: (context, mirrored, _) => _ToolChip(
                       key: const ValueKey('player-tool-mirror'),
-                      icon: Icons.flip_rounded,
+                      icon: XtvIcons.flipHorizontal2,
                       label: mirrored ? '镜像 · 开' : '镜像',
                       active: mirrored,
                       onTap: () => unawaited(

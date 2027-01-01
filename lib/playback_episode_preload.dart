@@ -40,7 +40,9 @@ final class _EpisodePreloadCoordinator {
     final index = session.index + 1;
     final episode = session.episodes[index];
     if (isMovieEpisodeName(episode.name) &&
-        session.episodes.every((entry) => isMovieEpisodeName(entry.name))) return;
+        session.episodes.every((entry) => isMovieEpisodeName(entry.name))) {
+      return;
+    }
     if (episode.url.isEmpty || episode.url == session.episodes[session.index].url) {
       return;
     }
@@ -82,7 +84,9 @@ final class _EpisodePreloadCoordinator {
     );
     final resolved = result.spec;
     if (resolved == null || resolved.isLive || !identical(_job, job) ||
-        !job.isCurrent() || !job.engine.canPreloadNextEpisode) return;
+        !job.isCurrent() || !job.engine.canPreloadNextEpisode) {
+      return;
+    }
     final start = _episodeStartAt(ref, session.item.id,
         _episodeResumeMatch(ref, session.item, session.episodes, job.index)?.record);
     try {

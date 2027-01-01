@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -115,7 +116,7 @@ class NetflixTitleSearchBar extends StatelessWidget {
                       behavior: HitTestBehavior.opaque,
                       onTap: available ? focusNode.requestFocus : null,
                       child: Icon(
-                        Icons.search_rounded,
+                        XtvIcons.search,
                         size: glass ? 18 : 16,
                         color: style.color,
                         shadows: ink?.shadows,
@@ -226,7 +227,7 @@ class NetflixTitleSearchBar extends StatelessWidget {
                         maintainState: true,
                         child: _SearchAction(
                           label: '清空搜索',
-                          icon: Icons.close_rounded,
+                          icon: XtvIcons.x,
                           onTap: available ? onClear : null,
                           ink: ink,
                           color: style.color!,
@@ -248,7 +249,7 @@ class NetflixTitleSearchBar extends StatelessWidget {
                             )
                           : _SearchAction(
                               label: '执行搜索',
-                              icon: Icons.arrow_forward_rounded,
+                              icon: XtvIcons.arrowRight,
                               onTap:
                                   available && controller.text.trim().isNotEmpty
                                   ? () => onSearch(controller.text)

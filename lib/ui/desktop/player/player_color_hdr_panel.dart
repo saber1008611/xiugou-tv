@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -152,7 +153,7 @@ class _PlayerColorHdrPanelState extends State<PlayerColorHdrPanel> {
                         ),
                       );
                     },
-                    icon: const Icon(Icons.restart_alt_rounded, size: 15),
+                    icon: const Icon(XtvIcons.rotateCcw, size: 15),
                     label: const Text('重置色彩'),
                   ),
                 ),

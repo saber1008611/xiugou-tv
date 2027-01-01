@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -687,7 +688,7 @@ class _LiveChannelsDialogState extends State<LiveChannelsDialog> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.tv_off_outlined, size: 42, color: palette.textDim),
+          Icon(XtvIcons.monitorOff, size: 42, color: palette.textDim),
           const SizedBox(height: 12),
           Text(
             _busy && _channels.isEmpty ? '正在加载直播频道' : _emptyTitle(),
@@ -708,7 +709,7 @@ class _LiveChannelsDialogState extends State<LiveChannelsDialog> {
               child: FilledButton.icon(
                 key: const ValueKey('live-empty-import'),
                 onPressed: _selectedSource?.serviceEnabled == false ? _localScripts : _import,
-                icon: Icon(_selectedSource?.serviceEnabled == false ? Icons.code_rounded : Icons.playlist_add_rounded, size: 18),
+                icon: Icon(_selectedSource?.serviceEnabled == false ? XtvIcons.codeXml : XtvIcons.listPlus, size: 18),
                 label: Text(_selectedSource?.serviceEnabled == false ? '管理本地服务' : '导入直播源'),
               ),
             ),
@@ -748,14 +749,14 @@ class _LiveChannelsDialogState extends State<LiveChannelsDialog> {
         decoration: InputDecoration(
           hintText: '搜索频道或台号',
           hintStyle: TextStyle(color: p.t3),
-          prefixIcon: Icon(Icons.search_rounded, color: p.t3, size: 17),
+          prefixIcon: Icon(XtvIcons.search, color: p.t3, size: 17),
           prefixIconConstraints: const BoxConstraints(minWidth: 36),
           suffixIconConstraints: const BoxConstraints(minWidth: 28),
           suffixIcon: _keyword.isEmpty
               ? null
               : _LiveIconButton(
                   tooltip: '清除搜索',
-                  icon: Icons.close_rounded,
+                  icon: XtvIcons.x,
                   size: 32,
                   onPressed: () {
                     _search.clear();
@@ -820,7 +821,7 @@ class _LiveChannelsDialogState extends State<LiveChannelsDialog> {
                     children: [
                       if (group.value == _favoriteGroup) ...[
                         Icon(
-                          Icons.star_rounded,
+                          XtvIcons.star,
                           size: 14,
                           color: _group == group.value ? p.ink : p.t2,
                         ),
@@ -1134,8 +1135,8 @@ class _LiveChannelCardState extends State<_LiveChannelCard> {
                                 onPressed: widget.onToggleFavorite,
                                 icon: Icon(
                                   widget.favorited
-                                      ? Icons.star_rounded
-                                      : Icons.star_border_rounded,
+                                      ? XtvIcons.star
+                                      : XtvIcons.star,
                                   size: 20,
                                 ),
                                 color: widget.favorited
@@ -1158,7 +1159,7 @@ class _LiveChannelCardState extends State<_LiveChannelCard> {
                               ),
                               onPressed: widget.onDetails,
                               icon: Icon(
-                                Icons.event_note_rounded,
+                                XtvIcons.calendarDays,
                                 size: 18,
                                 color: palette.t2,
                               ),

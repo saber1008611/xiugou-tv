@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:file_selector/file_selector.dart';
@@ -202,7 +203,7 @@ class _LiveImportDialogState extends State<LiveImportDialog> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
-                  icon: const Icon(Icons.code_rounded),
+                  icon: const Icon(XtvIcons.codeXml),
                   label: const Text('部署 JS / Python / PHP 脚本'),
                   onPressed: _busy
                       ? null
@@ -223,7 +224,7 @@ class _LiveImportDialogState extends State<LiveImportDialog> {
               readOnly: fromFile,
               minLines: fromFile ? 1 : 3,
               maxLines: 6,
-              icon: fromFile ? Icons.folder_open_rounded : Icons.link_rounded,
+              icon: fromFile ? XtvIcons.folderOpen : XtvIcons.link,
               hint: fromFile ? null : 'https://example.com/live.m3u',
             ),
             CurtainDialogField(
@@ -245,7 +246,7 @@ class _LiveImportDialogState extends State<LiveImportDialog> {
               label: '备注（可选）',
               controller: _note,
               enabled: !_busy,
-              icon: Icons.edit_note_rounded,
+              icon: XtvIcons.squarePen,
               hint: '例如：央视卫视、家庭主力',
               helper: '用于区分用途或提示；留空时保留同地址已有备注',
             ),
@@ -261,7 +262,7 @@ class _LiveImportDialogState extends State<LiveImportDialog> {
           ),
           CurtainButton(
             label: '选择本地文件',
-            icon: Icons.folder_open_rounded,
+            icon: XtvIcons.folderOpen,
             variant: CurtainButtonVariant.secondary,
             onPressed: _busy ? null : _selectFile,
           ),

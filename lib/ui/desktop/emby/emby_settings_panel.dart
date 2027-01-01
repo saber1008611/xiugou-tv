@@ -1,3 +1,4 @@
+import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -186,7 +187,7 @@ class _EmbySettingsPanelState extends State<EmbySettingsPanel> {
                 onPressed: busy || repo.loading || repo.error != null
                     ? null
                     : _login,
-                icon: Icons.add_rounded,
+                icon: XtvIcons.plus,
                 label: '添加服务器',
               ),
             ),
@@ -399,8 +400,8 @@ class _ServerFormState extends State<_ServerForm> {
                     onPressed: () => setState(() => obscure = !obscure),
                     icon: Icon(
                       obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+                          ? XtvIcons.eye
+                          : XtvIcons.eyeOff,
                       size: 18,
                     ),
                   ),

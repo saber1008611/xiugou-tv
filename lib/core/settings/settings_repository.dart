@@ -53,8 +53,6 @@ class SettingsRepository {
   AppearancePreferences _appearancePreferences = AppearancePreferences.none;
   AppearancePreferences _activeThemePreferences = AppearancePreferences.none;
   AppearancePreferences? _pendingThemePreferences;
-  AppearanceProfile? _activeAppearanceProfile;
-  AppearanceProfile? _savedAppearanceProfile;
   bool _appearanceReadFailed = false;
   Future<void> _appearanceSaveChain = Future.value();
   NetworkPreferences _networkPreferences = const NetworkPreferences();
@@ -290,17 +288,6 @@ class SettingsRepository {
     if (!_disposed) _activeThemeController.add(preferences);
   }
 
-  /// 本次启动采用的样式；保存或重新读取偏好不会热切换主界面。
-  AppearanceProfile get activeAppearanceProfile =>
-      _activeAppearanceProfile ?? AppearanceProfile.popular;
-
-  bool get appearanceRestartRequired =>
-      _appearancePreferences.profile != activeAppearanceProfile;
-
-  /// 当前选中的下次启动样式是否已落盘，独立于深浅色等其他外观设置。
-  bool get appearanceProfileSaved =>
-      _appearancePreferences.profile == _savedAppearanceProfile;
-
   /// 外观偏好文件读取失败（结构损坏等）；修复文件前禁止覆盖写入
   bool get appearanceReadFailed => _appearanceReadFailed;
 
@@ -397,8 +384,6 @@ class SettingsRepository {
     _playSkipPreferencesController.add(_playSkipPreferences);
     _appearancePreferences = appearance.value;
     _appearanceReadFailed = appearance.failed;
-    _savedAppearanceProfile = _appearanceReadFailed ? null : _appearancePreferences.profile;
-    _activeAppearanceProfile ??= _appearancePreferences.profile;
     _publishActiveTheme(_appearancePreferences);
     _appearancePreferencesController.add(_appearancePreferences);
     _networkPreferences = network.value;
@@ -832,12 +817,10 @@ class SettingsRepository {
       _appearancePreferences = await _storage.readAppearancePreferences() ??
           AppearancePreferences.none;
       _appearanceReadFailed = false;
-      _savedAppearanceProfile = _appearancePreferences.profile;
       _pendingThemePreferences = null;
       _publishActiveTheme(_appearancePreferences);
     } catch (_) {
       _appearanceReadFailed = true;
-      _savedAppearanceProfile = null;
     }
     _appearancePreferencesController.add(_appearancePreferences);
   }
@@ -857,7 +840,6 @@ class SettingsRepository {
     final next = _enqueueSave(SettingsSaveTarget.appearance, _appearanceSaveChain, () async {
       final snapshot = _appearancePreferences.withThemeFrom(request);
       await _storage.saveAppearancePreferences(snapshot);
-      _savedAppearanceProfile = snapshot.profile;
       _appearancePreferences = _appearancePreferences.withThemeFrom(snapshot);
       _publishActiveTheme(snapshot);
       if (identical(_pendingThemePreferences, request)) _pendingThemePreferences = null;
@@ -872,7 +854,6 @@ class SettingsRepository {
     final next = _enqueueSave(SettingsSaveTarget.appearance, _appearanceSaveChain, () async {
       final rebased = snapshot.withThemeFrom(_activeThemePreferences);
       await _storage.saveAppearancePreferences(rebased);
-      _savedAppearanceProfile = rebased.profile;
     });
     _appearanceSaveChain = next;
     return next;
