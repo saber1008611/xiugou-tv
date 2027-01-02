@@ -10,11 +10,16 @@ class VodGridSkeleton extends StatelessWidget {
   const VodGridSkeleton({
     super.key,
     this.count = 12,
-    this.asSliver = false,
+    this.sliverWidth,
     this.horizontal = false,
   });
   final int count;
-  final bool asSliver, horizontal;
+  final bool horizontal;
+
+  // Width is owned by the parent LayoutBuilder. A SliverLayoutBuilder here
+  // would recreate the grid delegate and all mounted children on every tick.
+  final double? sliverWidth;
+  bool get asSliver => sliverWidth != null;
 
   @override
   Widget build(BuildContext context) {
@@ -109,9 +114,7 @@ class VodGridSkeleton extends StatelessWidget {
     }
 
     return asSliver
-        ? SliverLayoutBuilder(
-            builder: (context, c) => grid(context, c.crossAxisExtent),
-          )
+        ? grid(context, sliverWidth!)
         : LayoutBuilder(builder: (context, c) => grid(context, c.maxWidth));
   }
 }

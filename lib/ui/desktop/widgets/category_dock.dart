@@ -75,23 +75,26 @@ class _CategoryDockState extends State<CategoryDock> {
   }
 
   @override
-  Widget build(BuildContext context) => SliverLayoutBuilder(
-    builder: (context, constraints) {
-      final pinned =
-          constraints.scrollOffset > 0 ||
-          constraints.remainingPaintExtent >=
-              constraints.viewportMainAxisExtent - widget.headerHeight + 16;
-      if (_pinned != pinned) {
-        _pinned = pinned;
-        _publish();
-      }
-      return SliverToBoxAdapter(
-        child: pinned
-            ? const SizedBox(height: 68)
-            : widget.builder(false, controller),
-      );
-    },
-  );
+  Widget build(BuildContext context) {
+    Widget? pills;
+    const spacer = SliverToBoxAdapter(child: SizedBox(height: 68));
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final pinned =
+            constraints.scrollOffset > 0 ||
+            constraints.remainingPaintExtent >=
+                constraints.viewportMainAxisExtent - widget.headerHeight + 16;
+        if (_pinned != pinned) {
+          _pinned = pinned;
+          _publish();
+        }
+        if (pinned) return spacer;
+        return pills ??= SliverToBoxAdapter(
+          child: widget.builder(false, controller),
+        );
+      },
+    );
+  }
 }
 
 /// Share the gesture arena with the vertical grid and horizontal filter lists.
@@ -119,35 +122,71 @@ class _CoverCategorySwipeState extends State<CoverCategorySwipe> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final insets = MediaQuery.systemGestureInsetsOf(context);
-    return GestureDetector(
-      supportedDevices: const {PointerDeviceKind.touch},
+    return RawGestureDetector(
       excludeFromSemantics: true,
-      dragStartBehavior: DragStartBehavior.down,
-      onHorizontalDragStart: (d) {
-        final x = d.globalPosition.dx;
-        _origin = widget.selected;
-        _start = x > insets.left && x < width - insets.right
-            ? d.globalPosition
-            : null;
-        _delta = Offset.zero;
-      },
-      onHorizontalDragUpdate: (d) {
-        if (_start != null) _delta = d.globalPosition - _start!;
-      },
-      onHorizontalDragCancel: () => _start = null,
-      onHorizontalDragEnd: (d) {
-        if (_start == null || _origin != widget.selected) return;
-        _start = null;
-        final dx = _delta.dx, speed = d.primaryVelocity ?? 0;
-        if (dx.abs() < 1.35 * _delta.dy.abs()) return;
-        if (dx.abs() >= (width * .14).clamp(56, 112) ||
-            (dx.abs() >= 26 && speed.abs() >= 500 && speed.sign == dx.sign)) {
-          widget.onStep(dx < 0 ? 1 : -1);
-        }
+      gestures: {
+        _CategoryDrag: GestureRecognizerFactoryWithHandlers<_CategoryDrag>(
+          () => _CategoryDrag(),
+          (r) => r
+            ..left = insets.left
+            ..right = width - insets.right
+            ..gestureSettings = MediaQuery.gestureSettingsOf(context)
+            ..dragStartBehavior = DragStartBehavior.down
+            ..onDown = (d) {
+              r.startY = d.globalPosition.dy;
+            }
+            ..onStart = (d) {
+              _origin = widget.selected;
+              _start = d.globalPosition;
+              _delta = Offset.zero;
+            }
+            ..onUpdate = (d) {
+              if (_start != null) _delta = d.globalPosition - _start!;
+            }
+            ..onCancel = () {
+              _start = null;
+            }
+            ..onEnd = (d) {
+              if (_start == null || _origin != widget.selected) return;
+              _start = null;
+              final dx = _delta.dx, speed = d.primaryVelocity ?? 0;
+              if (dx.abs() < _CategoryDrag.dominance * _delta.dy.abs()) return;
+              if (dx.abs() >= (width * .14).clamp(56, 112) ||
+                  (dx.abs() >= 26 &&
+                      speed.abs() >= 500 &&
+                      speed.sign == dx.sign)) {
+                widget.onStep(dx < 0 ? 1 : -1);
+              }
+            },
+        ),
       },
       child: widget.child,
     );
   }
+}
+
+// Apply the direction test before winning the arena. Rejecting only at
+// release used to leave the vertical grid with no events after a diagonal start.
+class _CategoryDrag extends HorizontalDragGestureRecognizer {
+  _CategoryDrag() : super(supportedDevices: const {PointerDeviceKind.touch});
+
+  static const dominance = 1.35;
+  late double left, right, startY;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      event.position.dx > left &&
+      event.position.dx < right &&
+      super.isPointerAllowed(event);
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind kind,
+    double? slop,
+  ) =>
+      super.hasSufficientGlobalDistanceToAccept(kind, slop) &&
+      globalDistanceMoved.abs() >=
+          dominance * (lastPosition.global.dy - startY).abs();
 }
 
 /// Reveal only the active pill on its horizontal axis. Calling the static

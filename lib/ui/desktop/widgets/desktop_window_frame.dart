@@ -151,7 +151,7 @@ class DesktopWindowFrame extends StatelessWidget {
             // 现在标题栏彻底不渲染，窗口三键与拖动由播放页顶栏接管。
             final hideTitleBar = onSettingsBack == null && (pip || immersive);
             final detailBack = hideTitleBar ? null : onDetailBack;
-            return SafeArea(
+            final content = SafeArea(
               top: Theme.of(context).platform == TargetPlatform.android &&
                   !hideTitleBar,
               bottom: false,
@@ -173,10 +173,6 @@ class DesktopWindowFrame extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (hideTitleBar)
-                      const ColoredBox(color: Colors.black)
-                    else
-                      const Positioned.fill(child: GlobalAmbientBackdrop()),
                     // 固定内容槽位，切换普通顶栏、悬浮顶栏或沉浸模式时不重新挂载页面。
                     Column(
                       children: [
@@ -251,6 +247,18 @@ class DesktopWindowFrame extends StatelessWidget {
                 ),
               ),
               ),
+            );
+            // Extend the background through the status inset without shifting
+            // the title bar or changing the viewport when switching pages.
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                if (hideTitleBar)
+                  const ColoredBox(color: Colors.black)
+                else
+                  const GlobalAmbientBackdrop(),
+                content,
+              ],
             );
           },
         ),

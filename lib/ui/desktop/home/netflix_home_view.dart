@@ -552,13 +552,13 @@ class NetflixHomeView extends StatelessWidget {
         }.values.toList(growable: false);
 
         final defaultGrid = horizontalGallery && gridItems.isNotEmpty
-            ? _GalleryCategoryGrid(this, gridItems)
+            ? _GalleryCategoryGrid(this, gridItems, width)
             : VodGridView(
                 items: gridItems,
                 onItemTap: onItemTap,
                 onItemSearch: onItemSearch,
                 imageProviderFor: gridImageProviderFor,
-                asSliver: true,
+                sliverWidth: width,
               );
 
         final scrollView = CustomScrollView(

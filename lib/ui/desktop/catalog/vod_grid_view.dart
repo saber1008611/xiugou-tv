@@ -128,15 +128,20 @@ class VodGridView extends StatelessWidget {
     this.searchResults = false,
     this.horizontalRows = false,
     this.searchQuery,
-    this.asSliver = false,
+    this.sliverWidth,
   });
   final List<VodItem> items;
   final ValueChanged<VodItem> onItemTap;
   final ValueChanged<VodItem>? onItemSearch;
   final ImageProvider? Function(VodItem)? imageProviderFor;
   final ScrollController? controller;
-  final bool searchResults, horizontalRows, asSliver;
+  final bool searchResults, horizontalRows;
   final String? searchQuery;
+
+  // Width is owned by the parent LayoutBuilder. A SliverLayoutBuilder here
+  // would recreate the grid delegate and all mounted children on every tick.
+  final double? sliverWidth;
+  bool get asSliver => sliverWidth != null;
 
   @override
   Widget build(BuildContext context) {
@@ -240,9 +245,7 @@ class VodGridView extends StatelessWidget {
     }
 
     return asSliver
-        ? SliverLayoutBuilder(
-            builder: (context, c) => grid(context, c.crossAxisExtent),
-          )
+        ? grid(context, sliverWidth!)
         : LayoutBuilder(builder: (context, c) => grid(context, c.maxWidth));
   }
 }
@@ -311,6 +314,8 @@ class _CatalogCardState extends State<_CatalogCard> {
           : widget.glass?.radius ?? AppRadii.sm,
     );
     return Tooltip(
+      // A desktop hint must not claim the Android long press before MediaHold.
+      triggerMode: TooltipTriggerMode.manual,
       message: widget.onSearch == null ? item.name : '${item.name}\n长按左键搜索此片',
       excludeFromSemantics: true,
       child: Focus(

@@ -3,9 +3,39 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import 'reader_drag_motion.dart';
+
+/// VeneraX's ReaderVelocityTracker thins the estimator's 20-sample history,
+/// never the pointer stream. Batched Android input can otherwise exhaust the
+/// history before the finger has travelled the minimum fling distance.
+class MediaScrollBehavior extends MaterialScrollBehavior {
+  const MediaScrollBehavior();
+
+  @override
+  GestureVelocityTrackerBuilder velocityTrackerBuilder(BuildContext context) {
+    final fallback = super.velocityTrackerBuilder(context);
+    if (getPlatform(context) != TargetPlatform.android) return fallback;
+    return (event) => event.kind == PointerDeviceKind.touch
+        ? _TouchVelocityTracker(event.kind)
+        : fallback(event);
+  }
+}
+
+class _TouchVelocityTracker extends VelocityTracker {
+  _TouchVelocityTracker(super.kind) : super.withKind();
+
+  int? _last;
+  @override
+  void addPosition(Duration time, Offset position) {
+    final now = time.inMicroseconds;
+    final last = _last;
+    if (last != null && now >= last && now - last < 2000) return;
+    _last = now;
+    super.addPosition(time, position);
+  }
+}
 
 /// Use this only on vertical media lists. Keep desktop wheel and mouse physics.
 ScrollController mediaScrollController() =>
@@ -111,6 +141,19 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
       super.applyUserOffset(delta);
       return;
     }
+    // Never queue travel into a clamped edge. Otherwise the finger must
+    // undo all of the overscroll before the list can move back.
+    if ((pixels == minScrollExtent && delta > 0) ||
+        (pixels == maxScrollExtent && delta < 0)) {
+      _cancelStep();
+      _motion.reset();
+      _roundingError = 0;
+      _lastStep = null;
+      _recentSteps.clear();
+      _recentDts.clear();
+      super.applyUserOffset(delta);
+      return;
+    }
     _motion.add(delta);
     _pump();
   }
@@ -157,7 +200,8 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
       // Keep the subpixel remainder from rounding an incremental position.
       final requested = step + _roundingError;
       super.applyUserOffset(requested);
-      _roundingError = outOfRange ? 0 : requested - (before - pixels);
+      // Only pixel alignment is recoverable. Never carry rejected distance.
+      _roundingError = atEdge || outOfRange ? 0 : requested - (before - pixels);
     }
     _lastAppliedStep = pixels - before;
     if (_brakeHeldTouch && input == 0 && !_motion.pending) {

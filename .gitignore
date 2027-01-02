@@ -34,6 +34,7 @@ doc/
 *.ppt
 *.pptx
 !/README.md
+!/ANDROID_SCROLL.md
 !LICENSE
 !LICENSE.*
 !COPYING

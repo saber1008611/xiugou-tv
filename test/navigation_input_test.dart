@@ -7,6 +7,32 @@ import 'package:xiugou_tv/ui/desktop/keyboard/mouse_side_back.dart';
 import 'package:xiugou_tv/ui/desktop/widgets/category_dock.dart';
 
 void main() {
+  testWidgets('a slightly diagonal start does not swallow vertical scroll', (
+    tester,
+  ) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CoverCategorySwipe(
+          selected: '0',
+          onStep: (_) => fail('unexpected category change'),
+          child: ListView(
+            controller: scroll,
+            children: const [SizedBox(height: 3000)],
+          ),
+        ),
+      ),
+    );
+    final finger = await tester.startGesture(const Offset(280, 450));
+    await finger.moveBy(const Offset(20, -17));
+    await finger.moveBy(const Offset(3, -58));
+    await finger.moveBy(const Offset(1, -90));
+    await tester.pump();
+    expect(scroll.offset, greaterThan(60));
+    await finger.up();
+    await tester.pumpAndSettle();
+  });
   testWidgets(
     'Android cover swipes move by one, respect bounds and leave vertical scroll and pills alone',
     (tester) async {

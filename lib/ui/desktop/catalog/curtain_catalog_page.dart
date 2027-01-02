@@ -406,7 +406,7 @@ class CurtainCatalogResults {
                 child: Center(child: DesktopConfigLoading(label: '正在切换站源…')),
               )
             else if (loading && !search)
-              VodGridSkeleton(asSliver: true, horizontal: list)
+              VodGridSkeleton(sliverWidth: bounds.maxWidth, horizontal: list)
             else if (loading || error != null || items.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: true,
@@ -442,7 +442,7 @@ class CurtainCatalogResults {
                 items: items,
                 onItemTap: onItem,
                 onItemSearch: onItemSearch,
-                asSliver: true,
+                sliverWidth: bounds.maxWidth,
                 searchResults: search,
                 horizontalRows: list || search,
                 searchQuery: query,

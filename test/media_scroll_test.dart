@@ -5,6 +5,64 @@ import 'package:xiugou_tv/ui/performance/media_scroll.dart';
 import 'package:xiugou_tv/ui/performance/reader_drag_motion.dart';
 
 void main() {
+  testWidgets('batched Android touch preserves the fling estimation window', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        scrollBehavior: const MediaScrollBehavior(),
+        theme: ThemeData(platform: TargetPlatform.android),
+        home: const SizedBox(),
+      ),
+    );
+    final context = tester.element(find.byType(SizedBox).last);
+    final tracker = const MediaScrollBehavior().velocityTrackerBuilder(context)(
+      const PointerDownEvent(),
+    );
+    for (int i = 0; i <= 200; i++) {
+      tracker.addPosition(Duration(microseconds: 200 * i), Offset(0, -i * 0.4));
+    }
+    final estimate = tracker.getVelocityEstimate()!;
+    expect(estimate.duration.inMilliseconds, greaterThanOrEqualTo(36));
+    expect(estimate.pixelsPerSecond.dy, closeTo(-2000, 10));
+  });
+
+  testWidgets('overscroll does not consume a reverse drag at either edge', (
+    tester,
+  ) async {
+    final scroll = MediaScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ListView.builder(
+          controller: scroll,
+          itemExtent: 60,
+          itemCount: 50,
+          itemBuilder: (_, i) => Text('item $i'),
+        ),
+      ),
+    );
+    const frame = Duration(milliseconds: 7);
+    for (final sign in [1.0, -1.0]) {
+      final edge = sign > 0 ? 0.0 : scroll.position.maxScrollExtent;
+      scroll.jumpTo(edge);
+      await tester.pump();
+      final finger = await tester.startGesture(const Offset(200, 300));
+      for (var i = 0; i < 8; i++) {
+        await finger.moveBy(Offset(0, 20 * sign));
+        await tester.pump(frame);
+      }
+      expect(scroll.offset, edge);
+      for (var i = 0; i < 3; i++) {
+        await finger.moveBy(Offset(0, -16 * sign));
+        await tester.pump(frame);
+      }
+      expect((scroll.offset - edge) * sign, greaterThan(10));
+      await finger.up();
+      await tester.pumpAndSettle();
+    }
+  });
+
   test('a five-frame pause cannot turn steady input into a double step', () {
     final motion = ReaderDragMotion();
     var travel = 0.0;

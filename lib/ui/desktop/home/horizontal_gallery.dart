@@ -159,42 +159,36 @@ Widget _galleryCard(
 }
 
 class _GalleryCategoryGrid extends StatelessWidget {
-  const _GalleryCategoryGrid(this.home, this.items);
+  const _GalleryCategoryGrid(this.home, this.items, this.width);
+  final double width;
   final NetflixHomeView home;
   final List<VodItem> items;
 
   @override
   Widget build(BuildContext context) {
     final tagsFor = posterTagsFor(items);
-    return SliverLayoutBuilder(
-      builder: (context, constraints) {
-        final layout = CoverGridScope.layout(
+    final layout = CoverGridScope.layout(context, width);
+    final size = Size(layout.tileWidth, layout.tileWidth * 9 / 16);
+    final decode = _homeDecodeFor(context, size, cover: true);
+    return SliverPadding(
+      padding: EdgeInsets.symmetric(horizontal: layout.inset),
+      sliver: SliverGrid.builder(
+        itemCount: items.length,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: layout.columns,
+          crossAxisSpacing: layout.gap,
+          mainAxisSpacing: layout.gap * 1.5,
+          mainAxisExtent: size.height,
+        ),
+        itemBuilder: (context, i) => _galleryCard(
           context,
-          constraints.crossAxisExtent,
-        );
-        final size = Size(layout.tileWidth, layout.tileWidth * 9 / 16);
-        final decode = _homeDecodeFor(context, size, cover: true);
-        return SliverPadding(
-          padding: EdgeInsets.symmetric(horizontal: layout.inset),
-          sliver: SliverGrid.builder(
-            itemCount: items.length,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: layout.columns,
-              crossAxisSpacing: layout.gap,
-              mainAxisSpacing: layout.gap * 1.5,
-              mainAxisExtent: size.height,
-            ),
-            itemBuilder: (context, i) => _galleryCard(
-              context,
-              home,
-              items[i],
-              size,
-              decode,
-              tagsFor(items[i]),
-            ),
-          ),
-        );
-      },
+          home,
+          items[i],
+          size,
+          decode,
+          tagsFor(items[i]),
+        ),
+      ),
     );
   }
 }

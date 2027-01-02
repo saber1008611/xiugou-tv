@@ -1,5 +1,11 @@
 # 修狗TV 交接日志
 
+## 修狗TV 1.0.8 · 2027-01-02 · Android 平板验证
+
+- 从 1.0.7（c55fc31）继续。复用网格布局与分类条，修复斜滑被横向识别器提前接管、边界反向拖动被抵消，补齐 VeneraX 触屏估速策略，分离鼠标提示与长按。顶部背景覆盖状态栏安全区，保持控件位置。复用步骤、旧版复现与长帧数据见 [Android 滑动排查](ANDROID_SCROLL.md)。
+- flutter analyze 通过，73 项测试通过。Android arm64 APK 与 1.0.7 签名一致，TB371FC 保留数据升级并复测。首轮最大间隔 97.17 ms，随后未复现，仍需关注冷启动与起滑表现。没有更新 Windows 包或线上发行版。
+- 清理项为本次临时平板截图和构建测试输出日志。帧间隔采集仅在主机内存完成，应用内没有埋入测量代码，保留了自动回归测试。
+
 ## 修狗TV 1.0.7 · 2027-01-02
 
 - **Android 应用内更新修复**：更新清单按平台精确匹配安装包（Android 选 `xiugou-tv-android-arm64-v<version>.apk`，Windows 选 `xiugou-tv-windows-x64-v<version>-setup.exe`）；修正 Android 被误判为 Windows 便携版 ZIP 的问题；补齐 `REQUEST_INSTALL_PACKAGES` 权限、`FileProvider`（`res/xml/file_paths.xml`）与 `AndroidSystemBridge.installApk` / `openExternalUrl` 原生调起链路，支持未授权时自动引导开启「安装未知应用」后继续安装，且不再在 Android 安装时自杀退出进程；过期包清理补齐 `.apk`。

@@ -12,6 +12,87 @@ import 'package:xiugou_tv/ui/desktop/home/netflix_home_view.dart';
 import 'package:xiugou_tv/ui/desktop/window/desktop_window_manager.dart';
 
 void main() {
+  testWidgets('a real cover distinguishes tap, hold and vertical drag', (
+    tester,
+  ) async {
+    int taps = 0, holds = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NetflixHomeView(
+            activeItems: List.generate(
+              90,
+              (i) => VodItem(id: '$i', name: 'Film $i', pic: ''),
+            ),
+            billboardItems: const [],
+            categories: const [],
+            categoryItemsMap: const {},
+            onItemTap: (_) => taps++,
+            onItemSearch: (_) => holds++,
+            onCategoryTap: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final target = find.text('Film 0').first;
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+    expect(taps, 1);
+    final hold = await tester.startGesture(tester.getCenter(target));
+    await tester.pump(const Duration(milliseconds: 1499));
+    expect(holds, 0);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(holds, 1);
+    await hold.up();
+    await tester.drag(target, const Offset(0, -140));
+    await tester.pumpAndSettle();
+    expect((taps, holds), (1, 1));
+  });
+
+  testWidgets('scroll reuses mounted grid cells and resize updates geometry', (
+    tester,
+  ) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    var builds = 0;
+    final items = List.generate(
+      120,
+      (i) => VodItem(id: '$i', name: 'Film $i', pic: ''),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NetflixHomeView(
+            scrollController: scroll,
+            activeItems: items,
+            billboardItems: const [],
+            categories: const [],
+            categoryItemsMap: const {},
+            onItemTap: (_) {},
+            onCategoryTap: (_) {},
+            gridImageProviderFor: (item) {
+              if (item.id == '0') builds++;
+              return null;
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final initial = builds;
+    expect(initial, greaterThan(0));
+    for (var i = 1; i <= 12; i++) {
+      scroll.jumpTo(i * 2.0);
+      await tester.pump();
+    }
+    expect(builds, initial);
+    await tester.binding.setSurfaceSize(const Size(390, 780));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpAndSettle();
+    expect(builds, greaterThan(initial));
+  });
+
   test('cover counts follow width and persist independently of the mode', () {
     const android = TargetPlatform.android;
     const win = TargetPlatform.windows;
