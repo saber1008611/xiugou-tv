@@ -21,6 +21,7 @@ class _LocalPackageConfig {
   }) async {
     final documents = <String, _PackageDocument>{};
     final names = files.keys.toList()..sort();
+    final availableFiles = names.toSet();
     for (final name in names) {
       if (!{
         '.json',
@@ -36,6 +37,7 @@ class _LocalPackageConfig {
         final document = _PackageDocument.decode(
           name,
           ConfigDecoder.decode(await files[name]!.readAsString()),
+          availableFiles: availableFiles,
         );
         if (document != null) documents[name] = document;
       } on FormatException {
@@ -204,9 +206,9 @@ class _LocalPackageConfig {
       }
       if (api.toLowerCase().contains('.php')) {
         if (!_isHttp(api)) {
-          throw const CatLocalPackageException(
-            'PHP 站点需要 HTTP(S) 服务地址，不能直接执行包内 PHP 文件',
-          );
+          document.skippedSites.add(index);
+          final label = site.name.trim().isEmpty ? site.key : site.name.trim();
+          document.missingResources.add('$label（不支持包内 PHP）');
         }
         continue;
       }
@@ -231,9 +233,9 @@ class _LocalPackageConfig {
         continue;
       }
       if (!site.usesCompanion && {0, 1, 2}.contains(site.type)) continue;
-      throw CatLocalPackageException(
-        '配置中第 ${index + 1} 个站点的引擎无法识别，请使用现有引擎支持的 api/type 声明',
-      );
+      document.skippedSites.add(index);
+      final label = site.name.trim().isEmpty ? site.key : site.name.trim();
+      document.missingResources.add('$label（不支持引擎 type:${site.type}）');
     }
   }
 

@@ -46,7 +46,7 @@ class CatLocalPackageImporter {
   final String? _dataRoot;
 
   /// ZIP 中央目录的文件和目录合计上限，与配置站点数和解压体积无关。
-  static const int maxEntries = 2048;
+  static const int maxEntries = 10000;
 
   /// 单个条目解压后大小上限。
   static const int maxEntryBytes = 128 * 1024 * 1024;
@@ -98,7 +98,11 @@ class CatLocalPackageImporter {
           siteCount: 0, // The service enumerates the sites on load.
         );
       }
-      await (_unzip ?? extractWithSystemTar)(archive, staging);
+      if (_unzip != null) {
+        await _unzip(archive, staging);
+      } else {
+        await _extractZipBytes(bytes, entries, staging);
+      }
       final verified = await _verify(staging, entries: entries, packageId: id);
       if (verified.configRelative == _LocalPackageConfig.generatedEntry) {
         await confirmScripts?.call(verified.siteCount, startsService: false);
@@ -243,7 +247,97 @@ class CatLocalPackageImporter {
   // 解压
   // ---------------------------------------------------------------------
 
-  /// 默认解压：Windows 10+ 自带 `tar.exe`（libarchive），不引入新依赖。
+  /// 纯 Dart 跨平台 ZIP 解压（支持 STORE / DEFLATE，兼容 Android / Windows / macOS）。
+  static Future<void> extractZipArchive(
+    File archive,
+    Directory destination,
+  ) async {
+    final bytes = await _readArchive(archive);
+    final entries = _validatedEntries(bytes);
+    await _extractZipBytes(bytes, entries, destination);
+  }
+
+  static Future<void> _extractZipBytes(
+    Uint8List bytes,
+    List<_ZipEntry> entries,
+    Directory destination,
+  ) async {
+    final destRoot = p.normalize(p.absolute(destination.path));
+    await Isolate.run(
+      () => _extractZipInIsolate(bytes, entries, destRoot),
+    );
+  }
+
+  static void _extractZipInIsolate(
+    Uint8List bytes,
+    List<_ZipEntry> entries,
+    String destRoot,
+  ) {
+    final data = ByteData.sublistView(bytes);
+    final rootDir = Directory(destRoot);
+    if (!rootDir.existsSync()) rootDir.createSync(recursive: true);
+    var totalWritten = 0;
+
+    for (final entry in entries) {
+      final normalized = _normalizeEntryName(entry.name);
+      if (normalized.isEmpty) continue;
+      final outPath = p.normalize(
+        p.join(destRoot, normalized.split('/').join(p.separator)),
+      );
+      if (outPath != destRoot && !p.isWithin(destRoot, outPath)) {
+        throw CatLocalPackageException(
+          '本地包内包含越级路径（${entry.name}），已拒绝导入',
+        );
+      }
+      if (entry.isDirectory) {
+        Directory(outPath).createSync(recursive: true);
+        continue;
+      }
+      final local = entry.localHeaderOffset;
+      if (local + 30 > bytes.length ||
+          data.getUint32(local, Endian.little) != 0x04034b50) {
+        throw CatLocalPackageException('压缩包条目头无效：${entry.name}');
+      }
+      final localNameLen = data.getUint16(local + 26, Endian.little);
+      final localExtraLen = data.getUint16(local + 28, Endian.little);
+      final dataStart = local + 30 + localNameLen + localExtraLen;
+      final dataEnd = dataStart + entry.compressedSize;
+      if (dataEnd > bytes.length || dataEnd < dataStart) {
+        throw CatLocalPackageException('压缩包条目数据越界：${entry.name}');
+      }
+      final raw = Uint8List.sublistView(bytes, dataStart, dataEnd);
+      final List<int> decoded;
+      if (entry.compressionMethod == 0) {
+        decoded = raw;
+      } else if (entry.compressionMethod == 8) {
+        try {
+          decoded = ZLibDecoder(raw: true).convert(raw);
+        } on FormatException catch (error) {
+          throw CatLocalPackageException(
+            '解压条目失败（${entry.name}）：${error.message}',
+          );
+        }
+      } else {
+        throw CatLocalPackageException(
+          '本地包使用了不支持的 ZIP 压缩方式（${entry.compressionMethod}）：${entry.name}',
+        );
+      }
+      if (decoded.length > CatLocalPackageImporter.maxEntryBytes) {
+        throw CatLocalPackageException(
+          '本地包里的文件过大（${entry.name} 超过 128 MB），已拒绝导入',
+        );
+      }
+      totalWritten += decoded.length;
+      if (totalWritten > CatLocalPackageImporter.maxTotalBytes) {
+        throw const CatLocalPackageException('本地包解压后超过 256 MB，已拒绝导入');
+      }
+      final outFile = File(outPath);
+      outFile.parent.createSync(recursive: true);
+      outFile.writeAsBytesSync(decoded, flush: false);
+    }
+  }
+
+  /// 默认解压兼容函数：Windows 10+ 自带 `tar.exe`（libarchive）。
   ///
   /// tar 缺失或退出码非 0 都抛中文异常，绝不静默跳过。
   static Future<void> extractWithSystemTar(
@@ -443,6 +537,10 @@ class _ZipEntry {
   const _ZipEntry({
     required this.name,
     required this.uncompressedSize,
+    required this.compressedSize,
+    required this.compressionMethod,
+    required this.flags,
+    required this.localHeaderOffset,
     required this.isDirectory,
     required this.isSymlink,
     required this.centralOffset,
@@ -450,6 +548,10 @@ class _ZipEntry {
 
   final String name;
   final int uncompressedSize;
+  final int compressedSize;
+  final int compressionMethod;
+  final int flags;
+  final int localHeaderOffset;
   final bool isDirectory;
   final bool isSymlink;
   final int centralOffset;
@@ -503,11 +605,14 @@ class _ZipDirectory {
       }
       final madeBy = data.getUint16(offset + 4, Endian.little);
       final flags = data.getUint16(offset + 8, Endian.little);
+      final compressionMethod = data.getUint16(offset + 10, Endian.little);
+      final compressed = data.getUint32(offset + 20, Endian.little);
       final uncompressed = data.getUint32(offset + 24, Endian.little);
       final nameLength = data.getUint16(offset + 28, Endian.little);
       final extraLength = data.getUint16(offset + 30, Endian.little);
       final commentLength = data.getUint16(offset + 32, Endian.little);
       final externalAttributes = data.getUint32(offset + 38, Endian.little);
+      final localHeaderOffset = data.getUint32(offset + 42, Endian.little);
       if (offset + 46 + nameLength > bytes.length) {
         throw const CatLocalPackageException('压缩包已损坏：文件名超出文件范围');
       }
@@ -523,6 +628,10 @@ class _ZipDirectory {
         _ZipEntry(
           name: name,
           uncompressedSize: uncompressed,
+          compressedSize: compressed,
+          compressionMethod: compressionMethod,
+          flags: flags,
+          localHeaderOffset: localHeaderOffset,
           isDirectory:
               name.endsWith('/') || (unix && (mode & 0xF000) == 0x4000),
           isSymlink: unix && (mode & 0xF000) == 0xA000,

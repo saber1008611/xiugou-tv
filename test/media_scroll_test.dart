@@ -1,10 +1,15 @@
 // Adapted from VeneraX 4.43.3 test/reader_drag_motion_test.dart (GPL-3.0).
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xiugou_tv/core/settings/models/appearance_preferences.dart';
+import 'package:xiugou_tv/ui/desktop/catalog/cover_grid.dart';
 import 'package:xiugou_tv/ui/performance/media_scroll.dart';
 import 'package:xiugou_tv/ui/performance/reader_drag_motion.dart';
 
 void main() {
+  tearDown(() {
+    MediaScrollConfig.speedMultiplier = MediaScrollConfig.defaultSpeed;
+  });
   testWidgets('batched Android touch preserves the fling estimation window', (
     tester,
   ) async {
@@ -305,4 +310,185 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  test('AppearancePreferences scrollSpeed defaults, clamps, and round-trips', () {
+    const defaults = AppearancePreferences.none;
+    expect(defaults.scrollSpeed, 1.5);
+    expect(defaults.toJson().containsKey('scrollSpeed'), isFalse);
+    expect(
+      AppearancePreferences.fromJson({'version': 2}).scrollSpeed,
+      1.5,
+    );
+    expect(AppearancePreferences.normalizeScrollSpeed(double.nan), 1.5);
+    expect(AppearancePreferences.normalizeScrollSpeed(double.infinity), 1.5);
+    expect(AppearancePreferences.normalizeScrollSpeed(0.1), 0.5);
+    expect(AppearancePreferences.normalizeScrollSpeed(4.0), 2.5);
+    expect(AppearancePreferences.normalizeScrollSpeed(1.66), 1.7);
+
+    final updated = defaults.withScrollSpeed(2.5);
+    expect(updated.scrollSpeed, 2.5);
+    expect(updated == defaults, isFalse);
+    expect(updated.hashCode == defaults.hashCode, isFalse);
+    expect(updated.toJson()['scrollSpeed'], 2.5);
+    final decoded = AppearancePreferences.fromJson(updated.toJson());
+    expect(decoded.scrollSpeed, 2.5);
+    expect(decoded, updated);
+
+    final preserved = updated.withCoverColumns(4);
+    expect(preserved.scrollSpeed, 2.5);
+    expect(preserved.coverColumns, 4);
+  });
+
+  testWidgets('MediaScrollController drag and fling scale with speedMultiplier', (
+    tester,
+  ) async {
+    Future<({double drag, double fling})> measure(double multiplier) async {
+      MediaScrollConfig.speedMultiplier = multiplier;
+      final controller = MediaScrollController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ListView.builder(
+            key: ValueKey('list-$multiplier'),
+            controller: controller,
+            itemExtent: 60,
+            itemCount: 800,
+            itemBuilder: (_, i) => Text('row $i'),
+          ),
+        ),
+      );
+      const dt = Duration(microseconds: 6944);
+      final finger = await tester.startGesture(const Offset(300, 540));
+      for (var i = 0; i < 14; i++) {
+        await finger.moveBy(const Offset(0, -18));
+        await tester.pump(dt);
+      }
+      for (var i = 0; i < 7; i++) {
+        await tester.pump(dt);
+      }
+      final drag = controller.offset;
+      await finger.up();
+      await tester.pumpAndSettle();
+
+      controller.jumpTo(0);
+      await tester.pump();
+      await tester.fling(
+        find.byKey(ValueKey('list-$multiplier')),
+        const Offset(0, -240),
+        1800,
+      );
+      await tester.pumpAndSettle();
+      return (drag: drag, fling: controller.offset);
+    }
+
+    final base = await measure(1.0);
+    final mid = await measure(1.5);
+    final fast = await measure(2.5);
+
+    expect(mid.drag, closeTo(base.drag * 1.5, 4));
+    expect(fast.drag, closeTo(base.drag * 2.5, 6));
+    expect(mid.fling, greaterThan(base.fling * 1.35));
+    expect(fast.fling, greaterThan(mid.fling * 1.4));
+  });
+
+  testWidgets(
+    'desktop mediaScrollController scales wheel and drag offsets',
+    (tester) async {
+      final controller = mediaScrollController();
+      expect(controller, isA<MediaScrollController>());
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ListView.builder(
+            controller: controller,
+            itemExtent: 60,
+            itemCount: 200,
+            itemBuilder: (_, i) => Text('row $i'),
+          ),
+        ),
+      );
+
+      MediaScrollConfig.speedMultiplier = 1.0;
+      controller.position.pointerScroll(100);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(controller.offset, greaterThan(0));
+      expect(controller.offset, lessThan(100));
+      await tester.pumpAndSettle();
+      expect(controller.offset, closeTo(100, 1.5));
+
+      MediaScrollConfig.speedMultiplier = 1.5;
+      controller.position.pointerScroll(100);
+      await tester.pumpAndSettle();
+      expect(controller.offset, closeTo(250, 2.0));
+
+      // Reversing mid-scroll turns around immediately from the current offset.
+      MediaScrollConfig.speedMultiplier = 1.0;
+      controller.position.pointerScroll(120);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      final mid = controller.offset;
+      expect(mid, greaterThan(250));
+      controller.position.pointerScroll(-60);
+      await tester.pumpAndSettle();
+      expect(controller.offset, closeTo(mid - 60, 2.0));
+
+      final dragStart = controller.offset;
+      MediaScrollConfig.speedMultiplier = 2.5;
+      final position = controller.position as ScrollPositionWithSingleContext;
+      final drag = position.drag(DragStartDetails(), () {});
+      drag.update(
+        DragUpdateDetails(
+          globalPosition: Offset.zero,
+          delta: const Offset(0, -40),
+          primaryDelta: -40,
+        ),
+      );
+      drag.end(DragEndDetails(primaryVelocity: 0));
+      expect(controller.offset, closeTo(dragStart + 100, 0.5));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets('ScrollSpeedSlider displays speed and resets to default 1.5', (
+    tester,
+  ) async {
+    double speed = 1.5;
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) => MaterialApp(
+          home: Scaffold(
+            body: CoverGridScope(
+              columns: null,
+              onChanged: (_) {},
+              scrollSpeed: speed,
+              onScrollSpeedChanged: (v) => setState(() => speed = v),
+              child: const ScrollSpeedSlider(),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('滑动速度'), findsOneWidget);
+    expect(find.text('1.5×'), findsOneWidget);
+    expect(
+      tester.widget<TextButton>(find.widgetWithText(TextButton, '默认')).onPressed,
+      isNull,
+    );
+
+    final sliderFinder = find.byKey(const ValueKey('more-scroll-speed-slider'));
+    await tester.drag(sliderFinder, const Offset(150, 0));
+    await tester.pump();
+    expect(speed, greaterThan(1.5));
+    expect(
+      tester.widget<TextButton>(find.widgetWithText(TextButton, '默认')).onPressed,
+      isNotNull,
+    );
+
+    await tester.tap(find.widgetWithText(TextButton, '默认'));
+    await tester.pump();
+    expect(speed, 1.5);
+    expect(find.text('1.5×'), findsOneWidget);
+  });
 }

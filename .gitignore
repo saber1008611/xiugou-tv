@@ -202,6 +202,7 @@ $RECYCLE.BIN/
 !/test/player_platform_test.dart
 !/test/flow_player_test.dart
 !/test/navigation_input_test.dart
+!/test/local_package_import_test.dart
 /android-bridge/test/
 /web/
 /scripts/tests/

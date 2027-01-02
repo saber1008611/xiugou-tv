@@ -1317,7 +1317,7 @@ class _MenuColumn extends StatefulWidget {
   double get prefixHeight =>
       _headingHeight +
       (feedback == null ? 0 : _feedbackHeight) +
-      (coverSlider ? CoverCountSlider.height : 0);
+      (coverSlider ? CoverCountSlider.height + ScrollSpeedSlider.height : 0);
   double get height => prefixHeight + _rowHeight * rows.length;
 
   @override
@@ -1427,8 +1427,10 @@ class _MenuColumnState extends State<_MenuColumn> {
               ),
             ),
           ),
-        if (widget.coverSlider)
-          const SliverToBoxAdapter(child: CoverCountSlider()),
+        if (widget.coverSlider) ...const [
+          SliverToBoxAdapter(child: CoverCountSlider()),
+          SliverToBoxAdapter(child: ScrollSpeedSlider()),
+        ],
         SliverFixedExtentList.builder(
           itemExtent: _MenuColumn._rowHeight,
           itemCount: widget.rows.length,

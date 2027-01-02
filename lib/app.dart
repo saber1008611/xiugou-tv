@@ -3788,9 +3788,23 @@ class _ConfigDialogState extends State<ConfigDialog> {
 
   /// 系统文件选择对话框（配置 / 订阅文件）
   Future<String?> _pickConfigFile() async {
+    if (Platform.isAndroid) {
+      final file = await openFile(acceptedTypeGroups: const []);
+      return file?.path;
+    }
     const typeGroup = XTypeGroup(
       label: '配置文件、本地包或 Python 脚本',
-      extensions: ['json', 'txt', 'm3u', 'm3u8', 'conf', 'zip', 'py'],
+      extensions: [
+        'json',
+        'json5',
+        'txt',
+        'm3u',
+        'm3u8',
+        'conf',
+        'config',
+        'zip',
+        'py',
+      ],
     );
     final file = await openFile(acceptedTypeGroups: [typeGroup]);
     return file?.path;
@@ -4884,8 +4898,10 @@ class XiugouTvApp extends ConsumerWidget {
             Consumer(builder: (_, viewRef, _) {
               final preferences = viewRef.watch(appearancePreferencesProvider).valueOrNull ??
                   viewRef.read(settingsRepositoryProvider).appearancePreferences;
+              MediaScrollConfig.speedMultiplier = preferences.scrollSpeed;
               return CoverGridScope(
                 columns: preferences.coverColumns,
+                scrollSpeed: preferences.scrollSpeed,
                 onChanged: (columns) async {
                   final repo = viewRef.read(settingsRepositoryProvider);
                   try {
@@ -4894,6 +4910,19 @@ class XiugouTvApp extends ConsumerWidget {
                     );
                   } catch (_) {
                     showAppMessage('封面数量保存失败', type: AppMessageType.error);
+                  }
+                },
+                onScrollSpeedChanged: (speed) async {
+                  final normalized =
+                      AppearancePreferences.normalizeScrollSpeed(speed);
+                  MediaScrollConfig.speedMultiplier = normalized;
+                  final repo = viewRef.read(settingsRepositoryProvider);
+                  try {
+                    await repo.updateAppearancePreferences(
+                      repo.appearancePreferences.withScrollSpeed(normalized),
+                    );
+                  } catch (_) {
+                    showAppMessage('滑动速度保存失败', type: AppMessageType.error);
                   }
                 },
                 child: CoverActivity(child: child ?? const SizedBox.shrink()),

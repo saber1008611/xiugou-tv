@@ -1,6 +1,5 @@
 // Adapted from saber1008611/VeneraX 4.43.3 (GPL-3.0), lib/pages/reader/.
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/material.dart';
@@ -37,11 +36,26 @@ class _TouchVelocityTracker extends VelocityTracker {
   }
 }
 
-/// Use this only on vertical media lists. Keep desktop wheel and mouse physics.
-ScrollController mediaScrollController() =>
-    defaultTargetPlatform == TargetPlatform.android
-    ? MediaScrollController()
-    : ScrollController();
+/// Shared runtime multiplier for vertical scroll speed across all platforms.
+class MediaScrollConfig {
+  static const double defaultSpeed = 1.5;
+  static const double minSpeed = 0.5;
+  static const double maxSpeed = 2.5;
+
+  static double _speedMultiplier = defaultSpeed;
+
+  static double get speedMultiplier => _speedMultiplier;
+
+  static set speedMultiplier(double value) {
+    _speedMultiplier = value.isFinite
+        ? value.clamp(minSpeed, maxSpeed)
+        : defaultSpeed;
+  }
+}
+
+/// Use this only on vertical media lists. All platforms share the same
+/// high-refresh smoothing, pixel alignment, and continuous-tail fling engine.
+ScrollController mediaScrollController() => MediaScrollController();
 
 class MediaScrollController extends ScrollController {
   @override
@@ -86,13 +100,16 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
       _cancelStep();
       _motion.reset();
     }
+    if (newActivity is! _OwnFlingScrollActivity) {
+      _stopOwnFling();
+    }
     super.beginActivity(newActivity);
   }
 
   @override
   double setPixels(double newPixels) {
     final dpr = _devicePixelRatio();
-    if (!_brakeHeldTouch ||
+    if ((!_brakeHeldTouch && _flingTicker == null) ||
         newPixels <= minScrollExtent ||
         newPixels >= maxScrollExtent) {
       return super.setPixels(newPixels);
@@ -138,7 +155,9 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
       _cancelStep();
       _motion.reset();
       _roundingError = 0;
-      super.applyUserOffset(delta);
+      super.applyUserOffset(
+        outOfRange ? delta : delta * MediaScrollConfig.speedMultiplier,
+      );
       return;
     }
     // Never queue travel into a clamped edge. Otherwise the finger must
@@ -154,7 +173,7 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
       super.applyUserOffset(delta);
       return;
     }
-    _motion.add(delta);
+    _motion.add(delta * MediaScrollConfig.speedMultiplier);
     _pump();
   }
 
@@ -226,12 +245,13 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
     if (_brakeHeldTouch && velocity == 0 && _motion.brakingOnHold) {
       _motion.reset();
     }
+    final scaledVelocity = velocity * MediaScrollConfig.speedMultiplier;
     if (outOfRange || !_brakeHeldTouch) {
-      super.goBallistic(velocity);
+      super.goBallistic(scaledVelocity);
       return;
     }
     final picture = _pictureVelocity();
-    final speed = _matchFlingToPicture(velocity, picture);
+    final speed = _matchFlingToPicture(scaledVelocity, picture);
     // Never apply a second drag step during DragEndDetails. The new activity
     // consumes any last input together with the remaining filtered travel.
     if (_motion.pending || speed.abs() >= 1) {
@@ -241,8 +261,41 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
     }
   }
 
+  @override
+  void pointerScroll(double delta) {
+    if (delta == 0 || !hasPixels) return;
+    final scaled = delta * MediaScrollConfig.speedMultiplier;
+    if ((pixels <= minScrollExtent && scaled < 0) ||
+        (pixels >= maxScrollExtent && scaled > 0)) {
+      _stopOwnFling();
+      goIdle();
+      return;
+    }
+    // Keep tiny high-precision touchpad movements 1:1 with zero latency.
+    if (scaled.abs() < 8.0 && _flingTicker == null) {
+      super.pointerScroll(scaled);
+      return;
+    }
+    final velocity = scaled.sign * (scaled.abs() * _wheelFriction + _cutoff);
+    if (_flingTicker != null && _isWheelFling && _flingSpeed * scaled > 0) {
+      if (_tailDeceleration != 0) {
+        final rem = (_tailEnd - pixels).abs();
+        _flingSpeed =
+            scaled.sign * ((rem + scaled.abs()) * _wheelFriction + _cutoff);
+        _tailDeceleration = 0;
+      } else {
+        _flingSpeed += scaled * _wheelFriction;
+      }
+      return;
+    }
+    _cancelStep();
+    _motion.reset();
+    _startOwnFling(velocity, isWheel: true);
+  }
+
   // ----- Own fling -----
   Ticker? _flingTicker;
+  _OwnFlingScrollActivity? _flingActivity;
   double _flingSpeed = 0;
   int? _flingLastMicros;
   double _releaseLead = 0;
@@ -251,7 +304,18 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
   double _tailDeceleration = 0;
   double _tailEnd = 0;
   double _flingPeriod = 0;
-  static const double _flingFriction = 3.4;
+  bool _isWheelFling = false;
+  static const double _wheelFriction = 7.5;
+  double get _flingFriction =>
+      3.4 / (0.85 + 0.15 * MediaScrollConfig.speedMultiplier);
+  double get _activeFriction =>
+      _isWheelFling ? _wheelFriction : _flingFriction;
+
+  void _updateRefreshRate() {
+    final rate = View.of(context.storageContext).display.refreshRate;
+    _hz = rate.isFinite && rate >= 30 ? rate : 60;
+  }
+
   @override
   Drag drag(DragStartDetails details, VoidCallback dragCancelCallback) {
     _stopOwnFling();
@@ -260,8 +324,7 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
         details.kind == PointerDeviceKind.touch && axis == Axis.vertical;
     _cancelStep();
     _motion.reset();
-    final rate = View.of(context.storageContext).display.refreshRate;
-    _hz = rate.isFinite && rate >= 30 ? rate : 60;
+    _updateRefreshRate();
     _lastStep = null;
     _lastStepDt = 1 / _hz;
     _roundingError = 0;
@@ -270,21 +333,26 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
     return super.drag(details, dragCancelCallback);
   }
 
-  void _startOwnFling(double velocity) {
+  void _startOwnFling(double velocity, {bool isWheel = false}) {
     _stopOwnFling();
     if (!hasPixels) {
       goIdle();
       return;
     }
+    _updateRefreshRate();
+    _isWheelFling = isWheel;
     _flingNominalDt = 1 / _hz;
     _flingDebt = 0;
     _tailDeceleration = 0;
     _flingPeriod = _flingNominalDt;
+    if (isWheel) _roundingError = 0;
     // Convert the remaining drag distance into time at the release speed.
     // The last pointer batch can be a fraction of a frame. Treating it as
     // one whole frame used to brake the strip for 2-3 frames after lift-off.
     _releaseLead = 0;
-    if (velocity.abs() >= _cutoff && _motion.remaining * velocity <= 0) {
+    if (!isWheel &&
+        velocity.abs() >= _cutoff &&
+        _motion.remaining * velocity <= 0) {
       _releaseLead = -_motion.remaining / velocity;
       // At a lower presentation cadence a steady drag can cover more
       // distance per frame than velocity / refreshRate. Starting at the
@@ -303,7 +371,9 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
     }
     _flingSpeed = velocity;
     _flingLastMicros = null;
-    beginActivity(_OwnFlingScrollActivity(this));
+    final activity = _OwnFlingScrollActivity(this, ignorePointer: !isWheel);
+    _flingActivity = activity;
+    beginActivity(activity);
     _flingTicker = context.vsync.createTicker(_onOwnFlingTick)..start();
   }
 
@@ -345,8 +415,8 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
       final elapsed = dt - lead;
       const cutoff = _cutoff;
       if (speed.abs() > 2 * cutoff || elapsed <= 0) {
-        final decay = math.exp(-_flingFriction * elapsed);
-        step -= speed * (lead + (1 - decay) / _flingFriction);
+        final decay = math.exp(-_activeFriction * elapsed);
+        step -= speed * (lead + (1 - decay) / _activeFriction);
         _flingSpeed = speed * decay;
       } else {
         // The previous exponential stopped dead at 60 logical px/s. At
@@ -355,7 +425,7 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
         if (_tailDeceleration == 0) {
           final start = before - _roundingError + speed * lead;
           final remaining = math.max(
-            (speed.abs() - cutoff) / _flingFriction,
+            (speed.abs() - cutoff) / _activeFriction,
             speed.abs() * 0.04,
           );
           final end = start + speed.sign * remaining;
@@ -389,8 +459,11 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
   void _stopOwnFling() {
     final ticker = _flingTicker;
     _flingTicker = null;
+    _flingActivity = null;
     _flingSpeed = 0;
     _flingLastMicros = null;
+    _isWheelFling = false;
+    _tailDeceleration = 0;
     if (ticker == null) return;
     _motion.reset();
     ticker.stop(canceled: false);
@@ -468,13 +541,15 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
 }
 
 class _OwnFlingScrollActivity extends ScrollActivity {
-  _OwnFlingScrollActivity(super.delegate);
+  _OwnFlingScrollActivity(super.delegate, {required this.ignorePointer});
+
+  final bool ignorePointer;
 
   @override
   bool get isScrolling => true;
 
   @override
-  bool get shouldIgnorePointer => true;
+  bool get shouldIgnorePointer => ignorePointer;
 
   @override
   double get velocity {
@@ -488,7 +563,9 @@ class _OwnFlingScrollActivity extends ScrollActivity {
   @override
   void dispose() {
     final d = delegate;
-    if (d is _MediaPosition) d._stopOwnFling();
+    if (d is _MediaPosition && identical(d._flingActivity, this)) {
+      d._stopOwnFling();
+    }
     super.dispose();
   }
 }

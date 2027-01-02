@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
+import '../../../core/settings/models/appearance_preferences.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/xtv_icons.dart';
 
@@ -11,10 +12,14 @@ class CoverGridScope extends InheritedWidget {
     super.key,
     required this.columns,
     required this.onChanged,
+    this.scrollSpeed = AppearancePreferences.defaultScrollSpeed,
+    this.onScrollSpeedChanged,
     required super.child,
   });
   final int? columns;
   final ValueChanged<int?> onChanged;
+  final double scrollSpeed;
+  final ValueChanged<double>? onScrollSpeedChanged;
 
   static CoverGridScope? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<CoverGridScope>();
@@ -47,7 +52,9 @@ class CoverGridScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(CoverGridScope oldWidget) =>
-      oldWidget.columns != columns;
+      oldWidget.columns != columns ||
+      oldWidget.scrollSpeed != scrollSpeed ||
+      oldWidget.onScrollSpeedChanged != onScrollSpeedChanged;
 }
 
 class CoverCountSlider extends StatefulWidget {
@@ -145,6 +152,106 @@ class _CoverCountSliderState extends State<CoverCountSlider> {
                 setState(() => _dragging = null);
                 grid.onChanged(v.round());
               },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ScrollSpeedSlider extends StatelessWidget {
+  const ScrollSpeedSlider({super.key});
+  static const double height = 82;
+
+  @override
+  Widget build(BuildContext context) {
+    final grid = CoverGridScope.of(context);
+    final onChanged = grid?.onScrollSpeedChanged;
+    if (grid == null || onChanged == null) {
+      return const SizedBox.shrink();
+    }
+    final value = AppearancePreferences.normalizeScrollSpeed(grid.scrollSpeed);
+    final isDefault = value == AppearancePreferences.defaultScrollSpeed;
+    final palette = context.palette;
+    return Container(
+      height: height,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: palette.divider)),
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+      child: Column(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Icon(XtvIcons.gauge, size: 17, color: palette.textBody),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '滑动速度',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      color: palette.textTitle,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${value.toStringAsFixed(1)}×',
+                  style: TextStyle(color: palette.textSub, fontSize: 13),
+                ),
+                const SizedBox(width: 10),
+                Semantics(
+                  selected: isDefault,
+                  child: TextButton(
+                    onPressed: isDefault
+                        ? null
+                        : () => onChanged(
+                              AppearancePreferences.defaultScrollSpeed,
+                            ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: isDefault
+                          ? palette.accent
+                          : palette.textSub,
+                      disabledForegroundColor: palette.accent,
+                      backgroundColor: isDefault
+                          ? palette.accent.withValues(alpha: .12)
+                          : palette.wash,
+                      disabledBackgroundColor:
+                          palette.accent.withValues(alpha: .12),
+                      minimumSize: const Size(48, 28),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      '默认',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 40,
+            child: Slider(
+              key: const ValueKey('more-scroll-speed-slider'),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              min: AppearancePreferences.minScrollSpeed,
+              max: AppearancePreferences.maxScrollSpeed,
+              divisions: 20,
+              activeColor: palette.accent,
+              value: value,
+              semanticFormatterCallback: (v) =>
+                  '滑动速度 ${v.toStringAsFixed(1)} 倍',
+              onChanged: (v) =>
+                  onChanged(AppearancePreferences.normalizeScrollSpeed(v)),
             ),
           ),
         ],

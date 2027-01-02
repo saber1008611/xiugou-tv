@@ -17,7 +17,11 @@ class _PackageDocument {
   bool hasUndeclaredJar = false;
   bool _changed = false;
 
-  static _PackageDocument? decode(String name, dynamic decoded) {
+  static _PackageDocument? decode(
+    String name,
+    dynamic decoded, {
+    Set<String> availableFiles = const {},
+  }) {
     if (decoded is List) {
       final sites = <Site>[];
       for (final item in decoded.whereType<Map>()) {
@@ -59,7 +63,7 @@ class _PackageDocument {
       final value = raw.trim();
       if (!_android.hasMatch(value)) return raw;
       changed = true;
-      return _relativeAndroidPath(name, value);
+      return _relativeAndroidPath(name, value, availableFiles);
     }
 
     void field(Map map, String key) {
@@ -77,6 +81,13 @@ class _PackageDocument {
             field(row, key);
           }
         }
+      }
+    }
+    final lives = data['lives'];
+    if (lives is List) {
+      for (final (i, item) in lives.indexed) {
+        if (item is Map) field(item, 'url');
+        if (item is String) lives[i] = rewrite(item);
       }
     }
     if (useUrls && urls is List) {
@@ -109,11 +120,15 @@ class _PackageDocument {
       (row is Map ? row['url'] : row)?.toString().trim() ?? '';
 
   static final _android = RegExp(
-    r'^(?:clan|file)://localhost/',
+    r'^(?:(?:clan|file)://localhost/|file:///(?:sdcard|storage/emulated/0)/)',
     caseSensitive: false,
   );
 
-  static String _relativeAndroidPath(String config, String value) {
+  static String _relativeAndroidPath(
+    String config,
+    String value,
+    Set<String> availableFiles,
+  ) {
     // 在 Uri 归一化之前检查原始分段，避免绝对 URI 吞掉越界的 ..。
     final tail = value.substring(_android.firstMatch(value)!.end);
     final path = tail.split(';').first;
@@ -144,8 +159,32 @@ class _PackageDocument {
         throw invalid;
       }
     }
+    var targetPath = parts.join('/');
+    if (availableFiles.isNotEmpty) {
+      final configDir = p.posix.dirname(config);
+      final candidates = <String>[
+        targetPath,
+        if (configDir != '.') p.posix.normalize(p.posix.join(configDir, targetPath)),
+        if (parts.length >= 2) parts.skip(1).join('/'),
+        if (parts.length >= 2 && configDir != '.')
+          p.posix.normalize(p.posix.join(configDir, parts.skip(1).join('/'))),
+      ];
+      for (final candidate in candidates) {
+        if (availableFiles.contains(candidate)) {
+          targetPath = candidate;
+          break;
+        }
+        final ciMatches = availableFiles
+            .where((file) => file.toLowerCase() == candidate.toLowerCase())
+            .toList();
+        if (ciMatches.length == 1) {
+          targetPath = ciMatches.single;
+          break;
+        }
+      }
+    }
     final relative = p.posix.relative(
-      '/${parts.join('/')}',
+      '/$targetPath',
       from: p.posix.dirname('/$config'),
     );
     final encoded = relative.split('/').map(Uri.encodeComponent).join('/');

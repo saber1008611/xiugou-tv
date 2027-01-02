@@ -73,6 +73,17 @@ enum GlassEffectMode {
 class AppearancePreferences {
   static const int formatVersion = 2;
 
+  /// Default, minimum, and maximum vertical scroll speed multipliers.
+  static const double defaultScrollSpeed = 1.5;
+  static const double minScrollSpeed = 0.5;
+  static const double maxScrollSpeed = 2.5;
+
+  static double normalizeScrollSpeed(double value) {
+    if (!value.isFinite) return defaultScrollSpeed;
+    final clamped = value.clamp(minScrollSpeed, maxScrollSpeed);
+    return (clamped * 10).round() / 10.0;
+  }
+
   /// 可读取的历史版本：1 没有主题字段。
   static const Set<int> readableVersions = {1, 2};
 
@@ -88,6 +99,7 @@ class AppearancePreferences {
   final bool horizontalGallery;
   /// Null tracks the available grid width across rotation and window resizes.
   final int? coverColumns;
+  final double scrollSpeed;
   final bool embyContinueExpanded;
   final MdblistPreferences mdblist;
   final TmdbPreferences tmdb;
@@ -106,6 +118,7 @@ class AppearancePreferences {
     this.themeMode = AppThemeMode.system,
     this.horizontalGallery = false,
     this.coverColumns,
+    this.scrollSpeed = defaultScrollSpeed,
     this.embyContinueExpanded = false,
     this.tmdb = const TmdbPreferences(),
     this.mdblist = const MdblistPreferences(),
@@ -131,6 +144,7 @@ class AppearancePreferences {
         themeMode: themeMode,
         horizontalGallery: horizontalGallery,
         coverColumns: coverColumns,
+        scrollSpeed: scrollSpeed,
         embyContinueExpanded: embyContinueExpanded,
         themeSelection: themeSelection,
         customTheme: customTheme,
@@ -148,6 +162,7 @@ class AppearancePreferences {
         mdblist: mdblist,
         horizontalGallery: horizontalGallery,
         coverColumns: coverColumns,
+        scrollSpeed: scrollSpeed,
         embyContinueExpanded: embyContinueExpanded,
         themeSelection: themeSelection,
         customTheme: customTheme,
@@ -163,6 +178,7 @@ class AppearancePreferences {
         themeMode: themeMode,
         horizontalGallery: value,
         coverColumns: coverColumns,
+        scrollSpeed: scrollSpeed,
         embyContinueExpanded: embyContinueExpanded,
         tmdb: tmdb,
         mdblist: mdblist,
@@ -180,6 +196,25 @@ class AppearancePreferences {
         themeMode: themeMode,
         horizontalGallery: horizontalGallery,
         coverColumns: value,
+        scrollSpeed: scrollSpeed,
+        embyContinueExpanded: embyContinueExpanded,
+        tmdb: tmdb,
+        mdblist: mdblist,
+        themeSelection: themeSelection,
+        customTheme: customTheme,
+        navBarAlignment: navBarAlignment,
+        glassEffectMode: glassEffectMode,
+        damagedThemeFields: damagedThemeFields,
+        themeWarning: themeWarning,
+      );
+
+  AppearancePreferences withScrollSpeed(double value) =>
+      AppearancePreferences(
+        wallpaperFileName: wallpaperFileName,
+        themeMode: themeMode,
+        horizontalGallery: horizontalGallery,
+        coverColumns: coverColumns,
+        scrollSpeed: normalizeScrollSpeed(value),
         embyContinueExpanded: embyContinueExpanded,
         tmdb: tmdb,
         mdblist: mdblist,
@@ -197,6 +232,7 @@ class AppearancePreferences {
         themeMode: themeMode,
         horizontalGallery: horizontalGallery,
         coverColumns: coverColumns,
+        scrollSpeed: scrollSpeed,
         embyContinueExpanded: value,
         tmdb: tmdb,
         mdblist: mdblist,
@@ -214,6 +250,7 @@ class AppearancePreferences {
         themeMode: themeMode,
         horizontalGallery: horizontalGallery,
         coverColumns: coverColumns,
+        scrollSpeed: scrollSpeed,
         embyContinueExpanded: embyContinueExpanded,
         tmdb: value,
         mdblist: mdblist,
@@ -230,6 +267,7 @@ class AppearancePreferences {
         themeMode: themeMode,
         horizontalGallery: horizontalGallery,
         coverColumns: coverColumns,
+        scrollSpeed: scrollSpeed,
         embyContinueExpanded: embyContinueExpanded,
         tmdb: tmdb,
         mdblist: value,
@@ -247,6 +285,7 @@ class AppearancePreferences {
         themeMode: themeMode,
         horizontalGallery: horizontalGallery,
         coverColumns: coverColumns,
+        scrollSpeed: scrollSpeed,
         embyContinueExpanded: embyContinueExpanded,
         tmdb: tmdb,
         mdblist: mdblist,
@@ -264,6 +303,7 @@ class AppearancePreferences {
         themeMode: themeMode,
         horizontalGallery: horizontalGallery,
         coverColumns: coverColumns,
+        scrollSpeed: scrollSpeed,
         embyContinueExpanded: embyContinueExpanded,
         tmdb: tmdb,
         mdblist: mdblist,
@@ -284,6 +324,7 @@ class AppearancePreferences {
     themeMode: themeMode,
     horizontalGallery: horizontalGallery,
     coverColumns: coverColumns,
+    scrollSpeed: scrollSpeed,
     embyContinueExpanded: embyContinueExpanded,
     tmdb: tmdb,
     mdblist: mdblist,
@@ -300,6 +341,7 @@ class AppearancePreferences {
         themeMode: themeMode,
         horizontalGallery: horizontalGallery,
         coverColumns: coverColumns,
+        scrollSpeed: scrollSpeed,
         embyContinueExpanded: embyContinueExpanded,
         tmdb: tmdb,
         mdblist: mdblist,
@@ -333,6 +375,13 @@ class AppearancePreferences {
     final rawColumns = json['coverColumns'];
     final coverColumns = rawColumns is int && rawColumns >= 2 && rawColumns <= 10
         ? rawColumns : null;
+    final rawScrollSpeed = json['scrollSpeed'];
+    if (rawScrollSpeed != null && rawScrollSpeed is! num) {
+      throw const FormatException('外观偏好格式无效');
+    }
+    final scrollSpeed = rawScrollSpeed == null
+        ? defaultScrollSpeed
+        : normalizeScrollSpeed(rawScrollSpeed.toDouble());
     final rawEmbyContinueExpanded = json['embyContinueExpanded'];
     if (rawEmbyContinueExpanded != null && rawEmbyContinueExpanded is! bool) {
       throw const FormatException('外观偏好格式无效');
@@ -392,6 +441,7 @@ class AppearancePreferences {
       themeMode: themeMode,
       horizontalGallery: horizontalGallery,
       coverColumns: coverColumns,
+      scrollSpeed: scrollSpeed,
       embyContinueExpanded: embyContinueExpanded,
       tmdb: TmdbPreferences.fromJson(json['tmdb']),
       mdblist: MdblistPreferences.fromJson(json['mdblist']),
@@ -410,6 +460,7 @@ class AppearancePreferences {
     'themeMode': themeMode.name,
     if (horizontalGallery) 'horizontalGallery': true,
     if (coverColumns != null) 'coverColumns': coverColumns,
+    if (scrollSpeed != defaultScrollSpeed) 'scrollSpeed': scrollSpeed,
     if (embyContinueExpanded) 'embyContinueExpanded': true,
     if (navBarAlignment != NavBarAlignment.center)
       'navBarAlignment': navBarAlignment.name,
@@ -433,6 +484,7 @@ class AppearancePreferences {
       other.themeMode == themeMode &&
       other.horizontalGallery == horizontalGallery &&
       other.coverColumns == coverColumns &&
+      other.scrollSpeed == scrollSpeed &&
       other.embyContinueExpanded == embyContinueExpanded &&
       other.themeSelection == themeSelection &&
       other.customTheme == customTheme &&
@@ -449,6 +501,7 @@ class AppearancePreferences {
     themeMode,
     horizontalGallery,
     coverColumns,
+    scrollSpeed,
     embyContinueExpanded,
     themeSelection,
     customTheme,
@@ -462,7 +515,7 @@ class AppearancePreferences {
   @override
   String toString() =>
       'AppearancePreferences(wallpaperFileName: $wallpaperFileName, '
-      'themeMode: ${themeMode.name}, horizontalGallery: $horizontalGallery, embyContinueExpanded: $embyContinueExpanded, navBarAlignment: ${navBarAlignment.name}, glassEffectMode: ${glassEffectMode.name})';
+      'themeMode: ${themeMode.name}, horizontalGallery: $horizontalGallery, scrollSpeed: $scrollSpeed, embyContinueExpanded: $embyContinueExpanded, navBarAlignment: ${navBarAlignment.name}, glassEffectMode: ${glassEffectMode.name})';
 }
 
 String _damageCode(Object? value) =>
