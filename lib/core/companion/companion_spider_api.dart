@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/services.dart' show MethodChannel;
 import '../api/models/vod_models.dart';
 import '../api/playback_resolution.dart';
 import '../api/search_cancel_token.dart';
@@ -506,6 +508,38 @@ class CompanionSpiderApi {
           {required String flag, required String id}) async =>
       (await fetchPlayResult(site, flag: flag, id: id)).playbackUrl;
 
+  static const _androidCompanionChannel =
+      MethodChannel('xiugou/android_companion');
+
+  /// Bypass loopback 127.0.0.1 HTTP on Android by calling FongMiEngine in-process.
+  Future<({int status, dynamic data})?> _androidDirectRpc(
+    String path,
+    Map<String, dynamic> body, {
+    Duration? timeout,
+  }) async {
+    if (!Platform.isAndroid) return null;
+    try {
+      final call = _androidCompanionChannel.invokeMapMethod<String, Object?>(
+        'rpc',
+        {'path': path, 'body': jsonEncode(body)},
+      );
+      final res = timeout == null ? await call : await call.timeout(timeout);
+      if (res == null) return null;
+      final status = (res['status'] as num?)?.toInt() ?? 200;
+      final raw = res['body']?.toString() ?? '{}';
+      return (status: status, data: jsonDecode(raw));
+    } on TimeoutException {
+      throw DioException(
+        requestOptions: RequestOptions(path: path),
+        type: DioExceptionType.receiveTimeout,
+      );
+    } on FormatException {
+      rethrow;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// 每次 RPC 的唯一序号，用于生成取消标签（见 CallRegistry 的 rpcId 口径）。
   static int _rpcSeq = 0;
 
@@ -687,30 +721,44 @@ class CompanionSpiderApi {
         ...params,
       };
 
-      final res = await _dio.post<dynamic>(
-        '${processManager.baseUrl}/spider/call',
-        data: reqBody,
-        cancelToken: dioCancelToken,
-        options: Options(
-          receiveTimeout: receiveTimeout ?? rpcReceiveTimeout,
-          validateStatus: (status) => status != null,
-        ),
+      final int statusCode;
+      final dynamic decodedBody;
+      final direct = await _androidDirectRpc(
+        '/spider/call',
+        reqBody,
+        timeout: receiveTimeout ?? rpcReceiveTimeout,
       );
+      if (direct != null) {
+        statusCode = direct.status;
+        decodedBody = direct.data;
+      } else {
+        final res = await _dio.post<dynamic>(
+          '${processManager.baseUrl}/spider/call',
+          data: reqBody,
+          cancelToken: dioCancelToken,
+          options: Options(
+            receiveTimeout: receiveTimeout ?? rpcReceiveTimeout,
+            validateStatus: (status) => status != null,
+          ),
+        );
+        statusCode = res.statusCode ?? 500;
+        decodedBody =
+            res.data is String ? jsonDecode(res.data as String) : res.data;
+      }
 
       if (cancelToken?.isCancelled ?? false) return '';
-      final dynamic data =
-          res.data is String ? jsonDecode(res.data as String) : res.data;
+      final dynamic data = decodedBody;
       if (data is! Map) throw const FormatException('站源服务响应格式无效');
-      if (res.statusCode != 200 || data['code'] != 0) {
+      if (statusCode != 200 || data['code'] != 0) {
         final stage = data['stage']?.toString() ??
-            (res.statusCode == 504 ? 'timeout' : null);
-        if (interactive && stage == 'browser' && res.statusCode == 428) {
+            (statusCode == 504 ? 'timeout' : null);
+        if (interactive && stage == 'browser' && statusCode == 428) {
           browserVerification.record(
               site, method, data['browserChallenge'], verificationGeneration);
         }
         final message = switch (stage) {
           'browser' =>
-            res.statusCode == 503 ? '站源服务繁忙，请稍后重试' : '站点需要网页验证，请打开验证网页后重试',
+            statusCode == 503 ? '站源服务繁忙，请稍后重试' : '站点需要网页验证，请打开验证网页后重试',
           'download' || 'resolve' || 'md5' => '站点资源加载失败，请稍后重试',
           'decrypt' ||
           'dex2jar' ||
@@ -725,19 +773,19 @@ class CompanionSpiderApi {
           'upstream' ||
           'interaction' =>
             data['detail']?.toString() ?? '站源未返回内容',
-          'call' => res.statusCode == 503
+          'call' => statusCode == 503
               ? '站源服务繁忙，请稍后重试'
               : _gmPlaybackMessage(site, method, data['detail']?.toString()) ??
                   data['error']?.toString() ??
                   '站源请求失败',
-          _ => res.statusCode == 503
+          _ => statusCode == 503
               ? '站源服务繁忙，请稍后重试'
               : data['error']?.toString() ?? '站源请求失败',
         };
         throw SpiderCallException(message,
             stage: stage,
             detail: data['detail']?.toString(),
-            httpStatus: res.statusCode,
+            httpStatus: statusCode,
             siteKey: site.key,
             method: method,
             rpcId: rpcId);

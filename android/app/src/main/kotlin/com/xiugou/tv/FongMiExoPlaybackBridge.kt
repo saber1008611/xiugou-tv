@@ -269,8 +269,8 @@ class FongMiExoPlaybackBridge(
                     .setBufferDurationsMs(
                         if (isLive) 15_000 else DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
                         if (isLive) 30_000 else DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
-                        if (isLive) 1_500 else DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
-                        if (isLive) 2_500 else DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+                        if (isLive) 1_000 else 600,
+                        if (isLive) 2_000 else 1_500,
                     )
                     .build()
             )

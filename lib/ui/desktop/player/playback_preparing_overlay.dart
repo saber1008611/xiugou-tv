@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/player/playback_intent.dart';
+import '../../../core/player/player_engine.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_tokens.dart';
 import '../catalog/poster_image.dart';
+import 'buffering_speed_label.dart';
 import 'playback_source_nav.dart';
 import 'playback_error_panel.dart';
 
@@ -22,6 +24,7 @@ class PlaybackPreparingOverlay extends StatefulWidget {
   const PlaybackPreparingOverlay({
     super.key,
     required this.intent,
+    this.engine,
     this.onRetry,
     this.onCancel,
     this.sourceSwitchNav,
@@ -29,6 +32,7 @@ class PlaybackPreparingOverlay extends StatefulWidget {
   });
 
   final PlaybackIntent intent;
+  final PlayerEngine? engine;
 
   /// 失败态「重试」回调；为空时不显示该按钮。
   final VoidCallback? onRetry;
@@ -220,9 +224,25 @@ class _PlaybackPreparingOverlayState extends State<PlaybackPreparingOverlay> {
               : const SizedBox.shrink(),
         ),
         const SizedBox(height: AppSpacing.md),
-        Text(
-          '正在准备播放…',
-          style: TextStyle(fontSize: AppType.label, color: palette.textSub),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '正在准备播放…',
+              style: TextStyle(fontSize: AppType.label, color: palette.textSub),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            BufferingSpeedLabel(
+              engine: widget.engine,
+              hideWhenZero: true,
+              style: TextStyle(
+                fontSize: AppType.caption,
+                fontWeight: FontWeight.w600,
+                color: palette.accentInk,
+                fontFeatures: AppType.numbers,
+              ),
+            ),
+          ],
         ),
       ],
     );

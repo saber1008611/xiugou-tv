@@ -1,5 +1,13 @@
 # 修狗TV 交接日志
 
+## 修狗TV 1.0.7 · 2027-01-02
+
+- **Android 应用内更新修复**：更新清单按平台精确匹配安装包（Android 选 `xiugou-tv-android-arm64-v<version>.apk`，Windows 选 `xiugou-tv-windows-x64-v<version>-setup.exe`）；修正 Android 被误判为 Windows 便携版 ZIP 的问题；补齐 `REQUEST_INSTALL_PACKAGES` 权限、`FileProvider`（`res/xml/file_paths.xml`）与 `AndroidSystemBridge.installApk` / `openExternalUrl` 原生调起链路，支持未授权时自动引导开启「安装未知应用」后继续安装，且不再在 Android 安装时自杀退出进程；过期包清理补齐 `.apk`。
+- **详情秒开与外围资料延迟策略**：点击封面 0ms 直接进入详情页并在页内异步加载选集与自动起播，去掉门外阻塞弹窗；取消进详情页自动并发搜索 35 个站源，改为按需点击「查找其他站点」；外围扩展资料（TMDB / 豆瓣热评 / 剧照 / MDBList 评分）在设置中默认关闭，手动开启后也严格等待视频成功起播满 10 秒后才后台请求。
+- **播放与解析全链路提速（保持 `mpv` 优先）**：取消 `mpv._open()` 前同步下载分析完整 m3u8 清单的 0.5–4s 阻塞，改为秒开原始流、后台异步分析并按时间轴跳过广告；点播改用纯内存缓冲（`cache-on-disk: no`）并差量并发写入流属性；`ParseEngine` 多 JSON 解析接口改为并发竞速；Android 爬虫 RPC 增加进程内 `MethodChannel` 直通快车道绕过 `127.0.0.1` HTTP；兜底 ExoPlayer 点播起播缓冲门槛由 `2500ms` 降至 `600ms`。
+- **全端实时网速显示**：新增 `PlayerSpeedBadge` / `BufferingSpeedLabel`，在详情小窗与全屏播放器的视频分辨率正上方随播放器控件同步显隐（同时覆盖准备态与缓冲态），Android 使用 `TrafficStats.getUidRxBytes`，桌面端使用 `mpv` 原生 `cache-speed`。
+- **默认配置调整**：所有端「自动检查更新」默认关闭；「应用内 HTTP 代理」默认设为「直连（不使用代理）」。
+
 ## 修狗TV 1.0.6 · 2027-01-01
 
 - 再次排查分类空白。在热重载版运行中的 Java 服务请求线上脚本，首页有 12 个分类，第一分类 0 条。线上和本地脚本内容相同。完整 JDK 返回 14 条，旧精简 JRE 21.0.6 对同一请求报 PKIX 验证失败。换用新版公共证书库即可通过验证，精简 JRE 21.0.12.1 也返回 14 条。原先的 UTF-8 修复同样需要保留。

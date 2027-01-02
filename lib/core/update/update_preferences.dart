@@ -11,7 +11,7 @@ class UpdatePreferences {
   final String mirrorsUrl;
 
   const UpdatePreferences({
-    this.autoCheck = true,
+    this.autoCheck = false,
     this.source = '',
     this.skippedVersion,
     this.useMirror = true,
@@ -80,7 +80,7 @@ class UpdatePreferences {
     }
     final skipped = (json['skippedVersion'] as String?)?.trim();
     return UpdatePreferences(
-      autoCheck: json['autoCheck'] as bool? ?? true,
+      autoCheck: json['autoCheck'] as bool? ?? false,
       source: source,
       skippedVersion: skipped == null || skipped.isEmpty ? null : skipped,
       useMirror: json['useMirror'] as bool? ?? true,

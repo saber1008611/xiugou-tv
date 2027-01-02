@@ -207,4 +207,36 @@ class AndroidSystemBridge {
     if (path == null || path.isEmpty) return null;
     return (path: path, displayName: res?['displayName']?.toString());
   }
+
+  Future<bool> installApk(String path) async {
+    if (!Platform.isAndroid || path.trim().isEmpty) return false;
+    try {
+      return await _channel.invokeMethod<bool>('installApk', {'path': path}) ??
+          false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<bool> openExternalUrl(String url) async {
+    if (!Platform.isAndroid || url.trim().isEmpty) return false;
+    try {
+      return await _channel.invokeMethod<bool>('openExternalUrl', {
+            'url': url,
+          }) ??
+          false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<int?> getAppRxBytes() async {
+    if (!Platform.isAndroid) return null;
+    try {
+      final bytes = await _channel.invokeMethod<int>('getAppRxBytes');
+      return bytes != null && bytes >= 0 ? bytes : null;
+    } on PlatformException {
+      return null;
+    }
+  }
 }

@@ -43,6 +43,7 @@ import 'danmaku_search_dialog.dart';
 import 'danmaku_settings_panel.dart';
 import 'episode_drawer.dart';
 import 'hls_ad_panel.dart';
+import 'buffering_speed_label.dart';
 import 'playback_preparing_overlay.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/horizontal_scroll_area.dart';
@@ -2137,9 +2138,31 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
         initialData: engine.status,
         builder: (context, snapshot) {
           if (snapshot.data == PlaybackStatus.buffering) {
-            return CircularProgressIndicator(
-              color: context.palette.accentInk,
-              strokeWidth: 3.5,
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              decoration: BoxDecoration(
+                color: const Color(0x990A0D16),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  width: 0.85,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(
+                      color: context.palette.accentInk,
+                      strokeWidth: 3.0,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  BufferingSpeedLabel(engine: engine),
+                ],
+              ),
             );
           }
           if (snapshot.data != PlaybackStatus.error) {
@@ -2518,7 +2541,6 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                           ),
                         ),
                         if (!pip &&
-                            widget.showResolution &&
                             !_showPlaybackInfo &&
                             widget.preparing == null)
                           Padding(
@@ -2527,7 +2549,20 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                               top: _topChromeZone - _PlayerTopBar.height,
                             ),
                             child: IgnorePointer(
-                              child: _buildResolutionBadge(),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  PlayerSpeedBadge(
+                                    engine: widget.playerEngine,
+                                    active: _chromeVisible,
+                                  ),
+                                  if (widget.showResolution) ...[
+                                    const SizedBox(height: 6),
+                                    _buildResolutionBadge(),
+                                  ],
+                                ],
+                              ),
                             ),
                           ),
                       ],
@@ -2698,6 +2733,7 @@ class _DesktopVideoPlayerState extends ConsumerState<DesktopVideoPlayer> {
                 if (widget.preparing != null)
                   PlaybackPreparingOverlay(
                     intent: widget.preparing!,
+                    engine: widget.playerEngine,
                     onRetry: widget.onRetryPrepare,
                     onCancel: widget.onCancelPrepare,
                     sourceSwitchNav: pip ? null : widget.sourceSwitchNav,

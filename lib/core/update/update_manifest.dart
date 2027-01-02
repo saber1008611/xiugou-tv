@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'app_version.dart';
 
 /// 发布包中的一个可下载资产。
@@ -16,8 +18,15 @@ class UpdateAsset {
     this.sha256,
   });
 
-  /// 安装版安装包（`*-setup.exe`）。
-  bool get isInstaller => name.toLowerCase().endsWith('-setup.exe');
+  /// Windows 安装版安装包（`*-setup.exe`）。
+  bool get isWindowsInstaller => name.toLowerCase().endsWith('-setup.exe');
+
+  /// Android 安装包（`*.apk`）。
+  bool get isAndroidApk => name.toLowerCase().endsWith('.apk');
+
+  /// 当前运行平台对应的安装包。
+  bool get isInstaller =>
+      Platform.isAndroid ? isAndroidApk : isWindowsInstaller;
 
   /// 校验和清单（`SHA256SUMS` / `sha256sums.txt`）。
   bool get isChecksums =>
@@ -65,14 +74,42 @@ class UpdateManifest {
   /// 只要版本号比本地新就会提示更新。
   bool get isPrerelease => prerelease || AppVersion.isPrereleaseTag(tag);
 
-  /// 挑选安装版资产：优先精确命名，其次任意 `*-setup.exe`（容忍发布时命名微调）。
-  UpdateAsset? installerFor(String version) {
-    final exact = 'xtv-windows-x64-v$version-setup.exe'.toLowerCase();
-    for (final asset in assets) {
-      if (asset.name.toLowerCase() == exact) return asset;
+  /// 挑选当前平台安装版资产：
+  /// - Android：优先 `xiugou-tv-android-arm64-v<version>.apk`，其次 `*arm64*.apk`，最后任意 `*.apk`。
+  /// - Windows：优先 `xiugou-tv-windows-x64-v<version>-setup.exe`，其次任意 `*-setup.exe`。
+  UpdateAsset? installerFor(String version, {bool? forAndroid}) {
+    final android = forAndroid ?? Platform.isAndroid;
+    if (android) {
+      final exactCandidates = [
+        'xiugou-tv-android-arm64-v$version.apk',
+        'xiugou-tv-android-arm64-$version.apk',
+        'xtv-android-arm64-v$version.apk',
+      ];
+      for (final exact in exactCandidates) {
+        for (final asset in assets) {
+          if (asset.name.toLowerCase() == exact.toLowerCase()) return asset;
+        }
+      }
+      for (final asset in assets) {
+        final lower = asset.name.toLowerCase();
+        if (asset.isAndroidApk && lower.contains('arm64')) return asset;
+      }
+      for (final asset in assets) {
+        if (asset.isAndroidApk) return asset;
+      }
+      return null;
+    }
+    final exactCandidates = [
+      'xiugou-tv-windows-x64-v$version-setup.exe',
+      'xtv-windows-x64-v$version-setup.exe',
+    ];
+    for (final exact in exactCandidates) {
+      for (final asset in assets) {
+        if (asset.name.toLowerCase() == exact.toLowerCase()) return asset;
+      }
     }
     for (final asset in assets) {
-      if (asset.isInstaller) return asset;
+      if (asset.isWindowsInstaller) return asset;
     }
     return null;
   }

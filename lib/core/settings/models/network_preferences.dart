@@ -62,7 +62,7 @@ class NetworkPreferences {
   const NetworkPreferences({
     this.dohProvider = off,
     this.customDohUrl = '',
-    this.proxyMode = OutboundProxyMode.legacy,
+    this.proxyMode = OutboundProxyMode.direct,
     this.customProxyAddress = '',
   });
 
@@ -187,7 +187,7 @@ class NetworkPreferences {
       customDohUrl: url as String? ?? '',
       proxyMode: OutboundProxyMode.values.firstWhere(
         (mode) => mode.name == proxyMode,
-        orElse: () => OutboundProxyMode.legacy,
+        orElse: () => OutboundProxyMode.direct,
       ),
       customProxyAddress: _safeProxyAddress(proxyAddress as String? ?? ''),
     );

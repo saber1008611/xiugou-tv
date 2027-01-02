@@ -10,13 +10,16 @@ import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
+import android.net.TrafficStats
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.provider.Settings
+import androidx.core.content.FileProvider
 import android.util.Rational
 import android.view.Gravity
 import android.view.ViewGroup
@@ -52,6 +55,7 @@ class AndroidSystemBridge(
     private var pendingCreateBackup: Pair<String, MethodChannel.Result>? = null
     private var pendingPython: MethodChannel.Result? = null
     private var pendingOpenBackup: MethodChannel.Result? = null
+    private var pendingInstallApk: Pair<String, MethodChannel.Result>? = null
 
     init {
         channel.setMethodCallHandler(this)
@@ -138,6 +142,15 @@ class AndroidSystemBridge(
                 }
             }
             "openBackupDocument" -> openBackupDocument(result)
+            "installApk" -> installApk(call, result)
+            "openExternalUrl" -> {
+                val url = call.argument<String>("url")?.trim().orEmpty()
+                result.success(openExternalUrl(url))
+            }
+            "getAppRxBytes" -> {
+                val rx = TrafficStats.getUidRxBytes(Process.myUid())
+                result.success(if (rx == TrafficStats.UNSUPPORTED.toLong()) -1L else rx)
+            }
             else -> result.notImplemented()
         }
     }
@@ -550,7 +563,80 @@ class AndroidSystemBridge(
                 }.start()
                 return true
             }
+            REQ_INSTALL_PERMISSION -> {
+                val pending = pendingInstallApk ?: return false
+                pendingInstallApk = null
+                val (apkPath, result) = pending
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    !activity.packageManager.canRequestPackageInstalls()) {
+                    result.success(false)
+                } else {
+                    result.success(launchApkInstallerIntent(File(apkPath)))
+                }
+                return true
+            }
             else -> return false
+        }
+    }
+
+    private fun installApk(call: MethodCall, result: MethodChannel.Result) {
+        val path = call.argument<String>("path")?.trim().orEmpty()
+        val file = File(path)
+        if (path.isEmpty() || !file.isFile) {
+            result.success(false)
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !activity.packageManager.canRequestPackageInstalls()) {
+            pendingInstallApk?.second?.success(false)
+            pendingInstallApk = path to result
+            try {
+                val settingsIntent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${activity.packageName}"),
+                )
+                activity.startActivityForResult(settingsIntent, REQ_INSTALL_PERMISSION)
+            } catch (_: Throwable) {
+                pendingInstallApk = null
+                result.success(launchApkInstallerIntent(file))
+            }
+            return
+        }
+        result.success(launchApkInstallerIntent(file))
+    }
+
+    private fun launchApkInstallerIntent(file: File): Boolean {
+        return try {
+            val uri = FileProvider.getUriForFile(
+                activity,
+                "${activity.packageName}.fileprovider",
+                file,
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            activity.startActivity(intent)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun openExternalUrl(url: String): Boolean {
+        if (url.isEmpty()) return false
+        return try {
+            val uri = Uri.parse(url)
+            val scheme = uri.scheme?.lowercase()
+            if (scheme != "http" && scheme != "https") return false
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            activity.startActivity(intent)
+            true
+        } catch (_: Throwable) {
+            false
         }
     }
 
@@ -570,6 +656,8 @@ class AndroidSystemBridge(
         pendingPython = null
         pendingOpenBackup?.success(null)
         pendingOpenBackup = null
+        pendingInstallApk?.second?.success(false)
+        pendingInstallApk = null
         clearMediaSession()
         channel.setMethodCallHandler(null)
     }
@@ -577,8 +665,9 @@ class AndroidSystemBridge(
     companion object {
         private const val CHANNEL_NAME = "xiugou/android_system"
         private const val REQ_CREATE_BACKUP = 9401
-        private const val REQ_PYTHON = 9403
         private const val REQ_OPEN_BACKUP = 9402
+        private const val REQ_PYTHON = 9403
+        private const val REQ_INSTALL_PERMISSION = 9404
         private const val MAX_SAF_IMPORT_BYTES = 320L * 1024L * 1024L
     }
 }

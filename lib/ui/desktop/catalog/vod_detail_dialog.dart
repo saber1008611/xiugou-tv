@@ -20,7 +20,9 @@ import '../../../core/config/models/vod_config.dart';
 import '../../../core/player/cross_site_failover_planner.dart';
 import '../../../core/player/cross_site_search_service.dart';
 import '../../../core/player/line_switch_planner.dart';
-import '../../../core/player/models/player_state.dart' show VideoDimensions;
+import '../../../core/player/models/player_state.dart'
+    show PlaybackStatus, VideoDimensions;
+import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import '../../theme/ambient_poster_backdrop.dart';
 import '../../theme/app_appearance.dart';
 import '../../theme/app_palette.dart';
@@ -322,6 +324,16 @@ class VodDetailDialog extends StatefulWidget {
   /// Whether an inline playback session is currently active for this detail.
   final bool isInlinePlaying;
 
+  /// True while `detailContent` is still being fetched after instant card entry.
+  final bool isLoadingDetail;
+  final String? detailLoadError;
+  final VoidCallback? onRetryLoadDetail;
+
+  /// Playback status stream used to enforce the 10s-after-playing enrichment gate.
+  final Stream<PlaybackStatus>? playbackStatusStream;
+  final PlaybackStatus initialPlaybackStatus;
+  final Duration enrichmentAfterPlayDelay;
+
   const VodDetailDialog({
     super.key,
     required this.detail,
@@ -362,6 +374,12 @@ class VodDetailDialog extends StatefulWidget {
     this.onPlayInline,
     this.onEnterFullscreen,
     this.isInlinePlaying = false,
+    this.isLoadingDetail = false,
+    this.detailLoadError,
+    this.onRetryLoadDetail,
+    this.playbackStatusStream,
+    this.initialPlaybackStatus = PlaybackStatus.idle,
+    this.enrichmentAfterPlayDelay = const Duration(seconds: 10),
   });
 
   @override
@@ -812,7 +830,7 @@ class _VodDetailDialogState extends State<VodDetailDialog> {
     }
     final crossSite = _crossSiteSection(item);
     return _CinematicVodPage(
-      key: ValueKey(_detailIdentity(item)),
+      key: ValueKey(_cinematicIdentity(item)),
       detail: widget.detail,
       posterImage: widget.posterImage,
       backdropImage: widget.backdropImage,
@@ -886,6 +904,12 @@ class _VodDetailDialogState extends State<VodDetailDialog> {
       onPlayInline: widget.onPlayInline,
       onEnterFullscreen: widget.onEnterFullscreen,
       isInlinePlaying: widget.isInlinePlaying,
+      isLoadingDetail: widget.isLoadingDetail,
+      detailLoadError: widget.detailLoadError,
+      onRetryLoadDetail: widget.onRetryLoadDetail,
+      playbackStatusStream: widget.playbackStatusStream,
+      initialPlaybackStatus: widget.initialPlaybackStatus,
+      enrichmentAfterPlayDelay: widget.enrichmentAfterPlayDelay,
     );
   }
 }
@@ -914,6 +938,9 @@ Widget _sourceBadge(String label, AppPalette palette) => DecoratedBox(
 
 Object _detailIdentity(VodItem item) =>
     (item.siteKey, item.id, item.name, item.year, item.typeName, item.doubanId);
+
+Object _cinematicIdentity(VodItem item) =>
+    item.id.trim().isNotEmpty ? (item.siteKey, item.id) : _detailIdentity(item);
 
 double _detailChromeHeight(BuildContext context) =>
     context.isGlass ? desktopTitleBarHeightOf(context) : kDesktopTitleBarHeight;

@@ -38,6 +38,12 @@ class _CinematicVodPage extends StatefulWidget {
     this.onPlayInline,
     this.onEnterFullscreen,
     this.isInlinePlaying = false,
+    this.isLoadingDetail = false,
+    this.detailLoadError,
+    this.onRetryLoadDetail,
+    this.playbackStatusStream,
+    this.initialPlaybackStatus = PlaybackStatus.idle,
+    this.enrichmentAfterPlayDelay = const Duration(seconds: 10),
   });
 
   final VodDetail detail;
@@ -75,6 +81,12 @@ class _CinematicVodPage extends StatefulWidget {
   final PlayEpisodeCallback? onPlayInline;
   final VoidCallback? onEnterFullscreen;
   final bool isInlinePlaying;
+  final bool isLoadingDetail;
+  final String? detailLoadError;
+  final VoidCallback? onRetryLoadDetail;
+  final Stream<PlaybackStatus>? playbackStatusStream;
+  final PlaybackStatus initialPlaybackStatus;
+  final Duration enrichmentAfterPlayDelay;
 
   @override
   State<_CinematicVodPage> createState() => _CinematicVodPageState();
@@ -92,6 +104,15 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
   VideoDimensions _videoDimensions = const VideoDimensions();
   Object? _lastBackdropIdentity;
   int _siteCount = 0;
+  bool _enrichmentUnlocked = false;
+  Timer? _enrichmentTimer;
+  StreamSubscription<PlaybackStatus>? _playbackStatusSub;
+
+  bool get _hasExternalLoaders =>
+      widget.load != null ||
+      widget.loadDoubanMetadata != null ||
+      widget.loadHotComments != null ||
+      widget.loadMdblistRatings != null;
 
   VodItem get _item => widget.detail.item;
   List<PlayFrom> get _sources => widget.detail.sources;
@@ -115,6 +136,7 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
 
   void _maybeAutoPlay() {
     if (_autoPlayTriggered ||
+        widget.isLoadingDetail ||
         !mounted ||
         widget.onPlayInline == null ||
         widget.openConfig != null ||
@@ -137,27 +159,71 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
     _playback = _DetailPlayback(widget);
     _restoreSource();
     _startMetadata();
+    _bindPlaybackEnrichmentGate();
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAutoPlay());
   }
 
+  void _bindPlaybackEnrichmentGate() {
+    _playbackStatusSub?.cancel();
+    _playbackStatusSub = null;
+    _enrichmentTimer?.cancel();
+    _enrichmentTimer = null;
+    if (!_hasExternalLoaders || _enrichmentUnlocked) return;
+    void onStatus(PlaybackStatus status) {
+      if (!mounted || _enrichmentUnlocked || !_hasExternalLoaders) return;
+      if (status == PlaybackStatus.playing) {
+        _enrichmentTimer ??= Timer(widget.enrichmentAfterPlayDelay, () {
+          _enrichmentTimer = null;
+          if (!mounted || _enrichmentUnlocked || !_hasExternalLoaders) return;
+          setState(() {
+            _enrichmentUnlocked = true;
+            _metadata.dispose();
+            _startMetadata();
+          });
+        });
+      } else {
+        _enrichmentTimer?.cancel();
+        _enrichmentTimer = null;
+      }
+    }
+    onStatus(widget.initialPlaybackStatus);
+    _playbackStatusSub = widget.playbackStatusStream?.listen(onStatus);
+  }
+
   void _startMetadata() {
+    final allowRemote = _enrichmentUnlocked;
     _metadata = _DetailEnrichment(
-      widget.loadDoubanMetadata,
+      allowRemote ? widget.loadDoubanMetadata : null,
       widget.tmdbScope,
       allowLogo: widget.nativeDetail == null,
       allowBackdrop: widget.allowBackdrop,
     );
     unawaited(
-      _metadata.start(widget.load, cachedMetadata: widget.cachedMetadata),
+      _metadata.start(
+        allowRemote ? widget.load : null,
+        cachedMetadata: widget.cachedMetadata,
+      ),
     );
   }
 
   @override
   void didUpdateWidget(covariant _CinematicVodPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.detail.item.id != widget.detail.item.id ||
-        oldWidget.detail.item.siteKey != widget.detail.item.siteKey) {
+    final switchedItem = oldWidget.detail.item.id != widget.detail.item.id ||
+        oldWidget.detail.item.siteKey != widget.detail.item.siteKey;
+    if (switchedItem) {
       _videoDimensions = const VideoDimensions();
+      _autoPlayTriggered = false;
+      _enrichmentUnlocked = false;
+      _bindPlaybackEnrichmentGate();
+    } else if (!identical(
+          oldWidget.playbackStatusStream,
+          widget.playbackStatusStream,
+        ) ||
+        (_hasExternalLoaders &&
+            !_enrichmentUnlocked &&
+            _playbackStatusSub == null)) {
+      _bindPlaybackEnrichmentGate();
     }
     if (widget.crossSite == null) _siteCount = 0;
     if (oldWidget.cinematicPreferences != widget.cinematicPreferences ||
@@ -188,10 +254,16 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
     if (!identical(oldWidget.detail.sources, _sources) || !sameEpisode) {
       _restoreSource();
     }
+    if ((oldWidget.isLoadingDetail && !widget.isLoadingDetail) ||
+        (oldWidget.detail.sources.isEmpty && _sources.isNotEmpty)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAutoPlay());
+    }
   }
 
   @override
   void dispose() {
+    _enrichmentTimer?.cancel();
+    _playbackStatusSub?.cancel();
     _detailScroll.dispose();
     _episodeScroll.dispose();
     _metadata.dispose();
@@ -370,7 +442,10 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                     movie?.recommendations ?? const <TmdbRecommendation>[];
 
                 final fallbackArtwork = _buildPlayerFallback(scene, posters);
-                final playerColWidth = wideStage && _sources.isNotEmpty
+                final hasEpisodeSlot = _sources.isNotEmpty ||
+                    widget.isLoadingDetail ||
+                    widget.detailLoadError != null;
+                final playerColWidth = wideStage && hasEpisodeSlot
                     ? (contentWidth - 18) * 0.64
                     : wideStage
                     ? (contentWidth - 18) * 0.56
@@ -381,14 +456,16 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                   wideStage: wideStage,
                 );
                 final playerWidget = widget.inlinePlayerBuilder != null &&
-                        _sources.isNotEmpty &&
+                        hasEpisodeSlot &&
                         widget.openConfig == null
                     ? widget.inlinePlayerBuilder!(
                         context,
                         fallbackArtwork: fallbackArtwork,
                         stageHeight: stageHeight,
                         onDimensionsChanged: _onVideoDimensionsChanged,
-                        onPlayDefault: _triggerMainAction,
+                        onPlayDefault: _sources.isNotEmpty
+                            ? _triggerMainAction
+                            : widget.onRetryLoadDetail,
                       )
                     : ClipRRect(
                         borderRadius: BorderRadius.circular(20),
@@ -396,7 +473,8 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                       );
 
                 final lowerSections = <Widget>[
-                  if (widget.crossSite case final crossSite?)
+                  if (widget.crossSite case final crossSite?
+                      when !widget.isLoadingDetail)
                     _frostedSectionCard(
                       crossSite((count) {
                         if (mounted && count != _siteCount) {
@@ -408,8 +486,9 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                       cast.isNotEmpty ||
                       _firstText([_item.director, _item.actor]) != null)
                     _frostedSectionCard(_cast(cast)),
-                  if (widget.loadHotComments case final load?)
-                    _frostedSectionCard(_DetailComments(load: load)),
+                  if (_enrichmentUnlocked)
+                    if (widget.loadHotComments case final load?)
+                      _frostedSectionCard(_DetailComments(load: load)),
                   if (native != null && native.similar.isNotEmpty)
                     _frostedSectionCard(_similarRail(native))
                   else if (suggestions.isNotEmpty)
@@ -551,14 +630,18 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                                         CrossAxisAlignment.stretch,
                                     children: [
                                       Expanded(
-                                        flex: _sources.isNotEmpty ? 64 : 56,
+                                        flex: hasEpisodeSlot ? 64 : 56,
                                         child: playerWidget,
                                       ),
                                       const SizedBox(width: 18),
                                       Expanded(
-                                        flex: _sources.isNotEmpty ? 36 : 44,
+                                        flex: hasEpisodeSlot ? 36 : 44,
                                         child: _sources.isNotEmpty
                                             ? _buildEpisodePanel(
+                                                scrollable: true,
+                                              )
+                                            : hasEpisodeSlot
+                                            ? _buildPendingEpisodePanel(
                                                 scrollable: true,
                                               )
                                             : infoCard,
@@ -566,7 +649,7 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                                     ],
                                   ),
                                 ),
-                                if (_sources.isNotEmpty) ...[
+                                if (hasEpisodeSlot) ...[
                                   const SizedBox(height: 18),
                                   infoCard,
                                 ],
@@ -626,6 +709,15 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                               SliverPadding(
                                 padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 0),
                                 sliver: _buildEpisodePanel(scrollable: false),
+                              )
+                            else if (hasEpisodeSlot)
+                              SliverPadding(
+                                padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 0),
+                                sliver: SliverToBoxAdapter(
+                                  child: _buildPendingEpisodePanel(
+                                    scrollable: false,
+                                  ),
+                                ),
                               ),
                             for (final section in lowerSections)
                               SliverPadding(
@@ -699,6 +791,90 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
         padding: const EdgeInsets.only(top: 18),
         child: child,
       );
+
+  Widget _buildPendingEpisodePanel({required bool scrollable}) {
+    final p = context.palette;
+    final error = widget.detailLoadError;
+    final body = Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (error == null) ...[
+              CupertinoActivityIndicator(radius: 13, color: p.t2),
+              const SizedBox(height: 12),
+              Text(
+                '正在加载选集列表…',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: p.t2,
+                ),
+              ),
+            ] else ...[
+              Icon(XtvIcons.circleAlert, size: 24, color: p.danger),
+              const SizedBox(height: 8),
+              Text(
+                error,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: p.t2, height: 1.45),
+              ),
+              if (widget.onRetryLoadDetail != null) ...[
+                const SizedBox(height: 12),
+                CurtainButton(
+                  label: '重新加载选集',
+                  icon: XtvIcons.refreshCw,
+                  size: CurtainButtonSize.small,
+                  variant: CurtainButtonVariant.secondary,
+                  onPressed: widget.onRetryLoadDetail,
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+    return Container(
+      decoration: _frostedCardDecoration(
+        context,
+        lightAlpha: 0.24,
+        darkAlpha: 0.22,
+      ),
+      padding: const EdgeInsets.all(14),
+      child: scrollable
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '选集',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: p.t1,
+                  ),
+                ),
+                Expanded(child: body),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '选集',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: p.t1,
+                  ),
+                ),
+                body,
+              ],
+            ),
+    );
+  }
 
   Widget _buildEpisodePanel({required bool scrollable}) {
     final p = context.palette;
@@ -1240,15 +1416,18 @@ class _CinematicVodPageState extends State<_CinematicVodPage> {
                 ),
             ],
           ),
-          if (widget.loadMdblistRatings case final load?)
-            if (movie?.tmdbId case final id?)
-              MdblistRatingLine(
-                key: ValueKey((id, movie!.kind)),
-                tmdbId: id,
-                mediaType: movie.kind == '剧集' ? 'show' : 'movie',
-                load: load,
-                primaryScore: score,
-              )
+          if (_enrichmentUnlocked)
+            if (widget.loadMdblistRatings case final load?)
+              if (movie?.tmdbId case final id?)
+                MdblistRatingLine(
+                  key: ValueKey((id, movie!.kind)),
+                  tmdbId: id,
+                  mediaType: movie.kind == '剧集' ? 'show' : 'movie',
+                  load: load,
+                  primaryScore: score,
+                )
+              else
+                DetailRatingStrip(primaryScore: score)
             else
               DetailRatingStrip(primaryScore: score)
           else

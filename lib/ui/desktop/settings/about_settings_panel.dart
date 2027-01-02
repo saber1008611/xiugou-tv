@@ -106,6 +106,13 @@ class _AboutPanelState extends State<AboutPanel> {
 
   static Future<bool> _defaultOpen(String target) async {
     try {
+      if (Platform.isAndroid) {
+        return await AndroidSystemBridge.instance.openExternalUrl(target);
+      }
+      if (Platform.isMacOS) {
+        await Process.start('open', [target], mode: ProcessStartMode.detached);
+        return true;
+      }
       await Process.start('rundll32.exe', [
         'url.dll,FileProtocolHandler',
         target,

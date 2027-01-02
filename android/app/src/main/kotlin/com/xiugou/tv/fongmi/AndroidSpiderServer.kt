@@ -78,9 +78,18 @@ class AndroidSpiderServer(
                 path == "/config/proxy" -> handleConfigProxy(files)
                 path == "/config/cloud-accounts" -> handleConfigCloudAccounts(files)
                 path == "/config/site-cookie" -> handleConfigSiteCookie(files)
-                path == "/spider/load" -> handleSpiderLoad(files)
-                path == "/spider/call" -> handleSpiderCall(files)
-                path == "/spider/cancel" -> handleSpiderCancel(files)
+                path == "/spider/load" -> {
+                    val (code, body) = spiderLoadInternal(readJsonBody(files))
+                    newFixedLengthResponse(Response.Status.lookup(code) ?: Response.Status.OK, "application/json; charset=utf-8", body)
+                }
+                path == "/spider/call" -> {
+                    val (code, body) = spiderCallInternal(readJsonBody(files))
+                    newFixedLengthResponse(Response.Status.lookup(code) ?: Response.Status.OK, "application/json; charset=utf-8", body)
+                }
+                path == "/spider/cancel" -> {
+                    val (code, body) = spiderCancelInternal(readJsonBody(files))
+                    newFixedLengthResponse(Response.Status.lookup(code) ?: Response.Status.OK, "application/json; charset=utf-8", body)
+                }
                 path == "/spider/reset" -> {
                     engine.clear()
                     jsonResponse(Response.Status.OK, JSONObject().put("code", 0))
@@ -257,8 +266,21 @@ class AndroidSpiderServer(
         }
     }
 
-    private fun handleSpiderLoad(files: Map<String, String>): Response {
-        val payload = readJsonBody(files)
+    fun dispatchDirect(path: String, rawBody: String): Pair<Int, String> {
+        val payload = if (rawBody.isBlank()) JSONObject() else runCatching { JSONObject(rawBody) }.getOrDefault(JSONObject())
+        return when (path) {
+            "/spider/load" -> spiderLoadInternal(payload)
+            "/spider/call" -> spiderCallInternal(payload)
+            "/spider/cancel" -> spiderCancelInternal(payload)
+            "/spider/reset" -> {
+                engine.clear()
+                200 to "{\"code\":0}"
+            }
+            else -> 404 to JSONObject().put("code", -1).put("error", "Not Found: $path").toString()
+        }
+    }
+
+    private fun spiderLoadInternal(payload: JSONObject): Pair<Int, String> {
         val siteKey = payload.optString("key")
         val api = payload.optString("api")
         val ext = payload.optString("ext")
@@ -275,23 +297,17 @@ class AndroidSpiderServer(
         }
         return result.fold(
             onSuccess = {
-                jsonResponse(
-                    Response.Status.OK,
-                    JSONObject().put("code", 0).put("msg", "loaded").put("siteKey", it)
-                )
+                200 to JSONObject().put("code", 0).put("msg", "loaded").put("siteKey", it).toString()
             },
             onFailure = { err ->
                 val stage = if (err is TimeoutException) "timeout" else "init"
-                jsonResponse(
-                    if (stage == "timeout") Response.Status.REQUEST_TIMEOUT else Response.Status.OK,
-                    JSONObject().put("code", -1).put("stage", stage).put("detail", err.message ?: stage)
-                )
+                val status = if (stage == "timeout") 408 else 200
+                status to JSONObject().put("code", -1).put("stage", stage).put("detail", err.message ?: stage).toString()
             }
         )
     }
 
-    private fun handleSpiderCall(files: Map<String, String>): Response {
-        val payload = readJsonBody(files)
+    private fun spiderCallInternal(payload: JSONObject): Pair<Int, String> {
         val siteKey = payload.optString("siteKey")
         val api = payload.optString("api")
         val ext = payload.optString("ext")
@@ -301,10 +317,10 @@ class AndroidSpiderServer(
         val timeoutMs = payload.optString("timeoutMs").toLongOrNull()?.coerceIn(1000L, 300_000L) ?: 30_000L
 
         if (method == "setSelfCheck" || method == "selfCheckConfig") {
-            return jsonResponse(Response.Status.OK, JSONObject().put("code", 0).put("data", JSONObject().put("enabled", false)))
+            return 200 to JSONObject().put("code", 0).put("data", JSONObject().put("enabled", false)).toString()
         }
         if (method == "selfCheck") {
-            return jsonResponse(Response.Status.OK, JSONObject().put("code", -1).put("stage", "disabled").put("detail", "self-check disabled"))
+            return 200 to JSONObject().put("code", -1).put("stage", "disabled").put("detail", "self-check disabled").toString()
         }
 
         val callRes = runWithTimeout(rpcId, timeoutMs) {
@@ -362,10 +378,7 @@ class AndroidSpiderServer(
                 val trimmed = raw.trim()
                 val mustHaveContent = method == "detailContent" || method == "playerContent"
                 if (mustHaveContent && (trimmed.isEmpty() || trimmed == "{}" || trimmed == "[]")) {
-                    jsonResponse(
-                        Response.Status.OK,
-                        JSONObject().put("code", -1).put("stage", "empty").put("detail", "站点未返回内容")
-                    )
+                    200 to JSONObject().put("code", -1).put("stage", "empty").put("detail", "站点未返回内容").toString()
                 } else {
                     val body = StringBuilder("{\"code\":0,\"data\":")
                     if (isJsonLiteral(trimmed)) {
@@ -374,16 +387,14 @@ class AndroidSpiderServer(
                         body.append(JSONObject.quote(raw))
                     }
                     body.append("}")
-                    newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", body.toString())
+                    200 to body.toString()
                 }
             },
             onFailure = { err ->
                 val stage = if (err is TimeoutException) "timeout" else "call"
+                val status = if (stage == "timeout") 408 else 200
                 Log.w(TAG, "RPC failed $method@$siteKey: ${err.message}")
-                jsonResponse(
-                    if (stage == "timeout") Response.Status.REQUEST_TIMEOUT else Response.Status.OK,
-                    JSONObject().put("code", -1).put("stage", stage).put("detail", err.message ?: stage)
-                )
+                status to JSONObject().put("code", -1).put("stage", stage).put("detail", err.message ?: stage).toString()
             }
         )
     }
@@ -448,8 +459,7 @@ class AndroidSpiderServer(
         }
     }
 
-    private fun handleSpiderCancel(files: Map<String, String>): Response {
-        val payload = readJsonBody(files)
+    private fun spiderCancelInternal(payload: JSONObject): Pair<Int, String> {
         val rpcId = payload.optString("rpcId").ifBlank { payload.optString("tag") }
         var cancelled = 0
         if (rpcId.isNotBlank()) {
@@ -457,7 +467,7 @@ class AndroidSpiderServer(
                 if (it.cancel(true)) cancelled++
             }
         }
-        return jsonResponse(Response.Status.OK, JSONObject().put("code", 0).put("cancelled", cancelled))
+        return 200 to JSONObject().put("code", 0).put("cancelled", cancelled).toString()
     }
 
     @Suppress("UNCHECKED_CAST")

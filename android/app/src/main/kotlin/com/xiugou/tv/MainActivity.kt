@@ -2,6 +2,8 @@ package com.xiugou.tv
 
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.Handler
+import android.os.Looper
 import com.github.catvod.Init
 import com.github.catvod.Runtime as CatVodRuntime
 import com.xiugou.tv.fongmi.AndroidSpiderServer
@@ -10,6 +12,7 @@ import com.xiugou.tv.fongmi.FongMiSourceExtractors
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private var secretStore: AndroidSecretStore? = null
@@ -18,6 +21,8 @@ class MainActivity : FlutterActivity() {
     private var companionChannel: MethodChannel? = null
     private var fongMiEngine: FongMiEngine? = null
     private var spiderServer: AndroidSpiderServer? = null
+    private val rpcExecutor = Executors.newCachedThreadPool()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     // Same-resolution mode selection as VeneraX's display_mode. The window
     // preference is local to this app and never changes the device's settings.
@@ -81,6 +86,27 @@ class MainActivity : FlutterActivity() {
                         )
                     )
                 }
+                "rpc" -> {
+                    val server = spiderServer
+                    val path = call.argument<String>("path")?.trim().orEmpty()
+                    val body = call.argument<String>("body").orEmpty()
+                    if (server == null || !server.isAlive) {
+                        result.error("COMPANION_NOT_RUNNING", "Spider server is not running", null)
+                    } else {
+                        rpcExecutor.execute {
+                            try {
+                                val (status, json) = server.dispatchDirect(path, body)
+                                mainHandler.post {
+                                    result.success(mapOf("status" to status, "body" to json))
+                                }
+                            } catch (t: Throwable) {
+                                mainHandler.post {
+                                    result.error("RPC_FAILED", t.message ?: t.javaClass.simpleName, null)
+                                }
+                            }
+                        }
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -112,6 +138,7 @@ class MainActivity : FlutterActivity() {
         companionChannel = null
         runCatching { spiderServer?.shutdownServer() }
         spiderServer = null
+        rpcExecutor.shutdownNow()
         fongMiEngine = null
         runCatching { FongMiSourceExtractors.exit() }
         systemBridge?.dispose()

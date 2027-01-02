@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/services.dart' show MethodChannel;
 import 'dart:convert';
-import 'dart:io' show Directory, File, FileSystemException, Platform;
+import 'dart:io' show Directory, File, Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:media_kit/media_kit.dart';
@@ -247,6 +247,8 @@ class MpvPlayerEngine
   bool _subtitleAutoFallback = false;
 
   /// ④ 诊断闭环：mpv 最近日志环形缓冲（40 条），供错误面板展示与「复制诊断」。
+  /// 当前会话已应用的流缓冲属性缓存，避免每次切集重复串行下发未变更值。
+  final Map<String, String> _lastStreamProperties = {};
   final RecentLogBuffer _recentLogs = RecentLogBuffer();
 
   final _statusController = StreamController<PlaybackStatus>.broadcast();
@@ -1387,13 +1389,20 @@ class MpvPlayerEngine
       cacheSecs: playbackSettings.cacheSecs,
     );
     _cacheBudget = int.parse(properties['demuxer-max-bytes']!);
+    final writes = <Future<void>>[];
     for (final entry in properties.entries) {
-      if (!_isCurrentSession(epoch)) return;
-      try {
-        await platform.setProperty(entry.key, entry.value);
-      } catch (_) {
-        // 个别 mpv 构建不支持某属性：保持默认，不影响播放主链路。
-      }
+      if (_lastStreamProperties[entry.key] == entry.value) continue;
+      _lastStreamProperties[entry.key] = entry.value;
+      // Batch property updates concurrently instead of awaiting 6–8 serial roundtrips.
+      writes.add(
+        platform.setProperty(entry.key, entry.value).catchError((Object _) {
+          // 个别 mpv 构建不支持某属性：保持默认，不影响播放主链路。
+          _lastStreamProperties.remove(entry.key);
+        }),
+      );
+    }
+    if (writes.isNotEmpty && _isCurrentSession(epoch)) {
+      await Future.wait(writes);
     }
   }
 

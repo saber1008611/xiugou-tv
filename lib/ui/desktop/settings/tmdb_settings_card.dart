@@ -33,7 +33,7 @@ class _TmdbSettingsCardState extends State<TmdbSettingsCard> {
   }
 
   Future<void> _save({
-    bool? cinematic,
+    bool? externalEnrichment,
     int? imageProbeMinutes,
     bool applyKey = false,
   }) async {
@@ -52,10 +52,12 @@ class _TmdbSettingsCardState extends State<TmdbSettingsCard> {
       _error = null;
       _feedback = null;
     });
+    final nextEnabled = externalEnrichment ?? old.externalEnrichment;
     try {
       await widget.onSave(
         TmdbPreferences(
-          cinematic: cinematic ?? old.cinematic,
+          cinematic: nextEnabled,
+          externalEnrichment: nextEnabled,
           endpoint: old.endpoint,
           imageEndpoint: old.imageEndpoint,
           imageProbeMinutes: imageProbeMinutes ?? old.imageProbeMinutes,
@@ -81,18 +83,23 @@ class _TmdbSettingsCardState extends State<TmdbSettingsCard> {
       note: const SelectableText('TMDB 官网：https://www.themoviedb.org/'),
       children: [
         SettingsRow(
-          icon: XtvIcons.clapperboard, title: '补充 TMDB 在线资料',
-          description: '关闭后仍可查看站源和豆瓣提供的影片资料。',
+          icon: XtvIcons.clapperboard,
+          title: '补充在线扩展资料（豆瓣 / TMDB / 剧照）',
+          searchLabels: const ['补充 TMDB 在线资料', '豆瓣热评', '剧照', '评分'],
+          description:
+              '默认关闭以优先保障视频秒开；开启后仅在视频成功起播满 10 秒后后台补齐豆瓣热评、TMDB 剧照与评分。',
           controlWidth: 56,
           trailing: Semantics(
-            label: '补充 TMDB 在线资料',
+            label: '补充在线扩展资料',
             child: Switch.adaptive(
-              value: prefs.cinematic,
-              onChanged: _saving ? null : (value) => _save(cinematic: value),
+              value: prefs.externalEnrichment,
+              onChanged: _saving
+                  ? null
+                  : (value) => _save(externalEnrichment: value),
             ),
           ),
         ),
-        if (prefs.cinematic)
+        if (prefs.externalEnrichment)
           SettingsRow(
             icon: XtvIcons.clock, title: '线路复测间隔',
             searchLabels: const ['TMDB 线路复测间隔'],

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import '../config/models/vod_config.dart';
@@ -35,46 +36,18 @@ class ParseEngine {
       return MediaPlaySpec(url: trimmed);
     }
 
-    // 2. 遍历配置中的有效解析规则进行直链嗅探/接口解析
+    // 2. 并发竞速配置中的 JSON 解析规则：首个返回有效直链即刻采用，并取消其余请求
+    final jsonParses = parses.where((item) => item.type == 1).toList();
     PlaybackParserFailure? refusal;
-    for (final parseItem in parses) {
-      try {
-        if (parseItem.type == 1) {
-          // JSON 接口解析
-          final parseApi = parseItem.url;
-          final targetUrl = '$parseApi$trimmed';
-
-          final headers = <String, dynamic>{
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 xiugou-tv/5.6.3',
-          };
-          if (parseItem.header != null) {
-            headers.addAll(parseItem.header!);
-          }
-
-          final response = await _dio.get(
-            targetUrl,
-            cancelToken: cancelToken,
-            options: Options(headers: headers, responseType: ResponseType.plain),
-          );
-          _checkCancellation(cancelToken);
-
-          final result = _extractUrlFromJson(response.data);
-          if (result != null && result.isNotEmpty) {
-            PlaybackParserFailure.checkAddress(result);
-            return MediaPlaySpec(
-              url: result,
-              headers: parseItem.header,
-            );
-          }
-        }
-      } on PlaybackParserFailure catch (error) {
-        _checkCancellation(cancelToken);
-        refusal ??= error;
-      } catch (_) {
-        _checkCancellation(cancelToken);
-        // 单个解析接口失败时轮询下一个备用解析
-        continue;
-      }
+    if (jsonParses.isNotEmpty) {
+      final raced = await _raceJsonParses(
+        jsonParses,
+        trimmed,
+        parentCancelToken: cancelToken,
+      );
+      _checkCancellation(cancelToken);
+      if (raced.spec != null) return raced.spec!;
+      refusal = raced.refusal;
     }
 
     if (requireResolved) {
@@ -145,6 +118,69 @@ class ParseEngine {
       }
     }
     return MediaPlaySpec(url: url, headers: headers.isEmpty ? null : headers);
+  }
+
+  Future<({MediaPlaySpec? spec, PlaybackParserFailure? refusal})> _raceJsonParses(
+    List<Parse> jsonParses,
+    String trimmed, {
+    CancelToken? parentCancelToken,
+  }) async {
+    final raceToken = CancelToken();
+    final completer =
+        Completer<({MediaPlaySpec? spec, PlaybackParserFailure? refusal})>();
+    var remaining = jsonParses.length;
+    PlaybackParserFailure? refusal;
+
+    if (parentCancelToken != null) {
+      unawaited(parentCancelToken.whenCancel.then((err) {
+        if (!raceToken.isCancelled) raceToken.cancel(err.error);
+        if (!completer.isCompleted) {
+          completer.complete((spec: null, refusal: refusal));
+        }
+      }));
+    }
+
+    for (final parseItem in jsonParses) {
+      unawaited(() async {
+        try {
+          if (raceToken.isCancelled) return;
+          final targetUrl = '${parseItem.url}$trimmed';
+          final headers = <String, dynamic>{
+            'User-Agent':
+                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 xiugou-tv/5.6.3',
+            if (parseItem.header != null) ...parseItem.header!,
+          };
+          final response = await _dio.get<dynamic>(
+            targetUrl,
+            cancelToken: raceToken,
+            options: Options(headers: headers, responseType: ResponseType.plain),
+          );
+          if (raceToken.isCancelled) return;
+          final result = _extractUrlFromJson(response.data);
+          if (result != null && result.isNotEmpty) {
+            PlaybackParserFailure.checkAddress(result);
+            if (!completer.isCompleted) {
+              completer.complete((
+                spec: MediaPlaySpec(url: result, headers: parseItem.header),
+                refusal: null,
+              ));
+              raceToken.cancel('resolved');
+            }
+          }
+        } on PlaybackParserFailure catch (error) {
+          refusal ??= error;
+        } catch (_) {
+          // 单个解析接口失败忽略，继续等待其他并发接口
+        } finally {
+          remaining--;
+          if (remaining == 0 && !completer.isCompleted) {
+            completer.complete((spec: null, refusal: refusal));
+          }
+        }
+      }());
+    }
+
+    return completer.future;
   }
 
   static void _checkCancellation(CancelToken? token) {

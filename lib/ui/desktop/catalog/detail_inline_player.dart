@@ -2,6 +2,7 @@ import '../../theme/xtv_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../player/buffering_speed_label.dart';
 import '../player/flow_controls.dart';
 import '../player/player_taps.dart';
 import '../player/video_resolution_badge.dart';
@@ -46,6 +47,10 @@ class DetailInlinePlayer extends StatefulWidget {
     this.onRetryPrepare,
     this.onPlayDefault,
     this.onDimensionsChanged,
+    this.isDetailLoading = false,
+    this.detailLoadError,
+    this.onRetryDetailLoad,
+    this.speedBadge,
   });
 
   final MpvPlayerEngine engine;
@@ -67,6 +72,10 @@ class DetailInlinePlayer extends StatefulWidget {
   final VoidCallback? onRetryPrepare;
   final VoidCallback? onPlayDefault;
   final ValueChanged<VideoDimensions>? onDimensionsChanged;
+  final bool isDetailLoading;
+  final String? detailLoadError;
+  final VoidCallback? onRetryDetailLoad;
+  final Widget? speedBadge;
 
   @override
   State<DetailInlinePlayer> createState() => _DetailInlinePlayerState();
@@ -348,8 +357,15 @@ class _DetailInlinePlayerState extends State<DetailInlinePlayer> {
                   onTapCancel: _taps.cancel,
                 ),
 
-                // Status overlays (preparing / buffering / error / idle play).
-                if (isPrepareFailed)
+                // Status overlays (detail loading / preparing / buffering / error / idle play).
+                if (widget.detailLoadError != null && !hasSpec && !isPreparing)
+                  _buildErrorOverlay(
+                    widget.detailLoadError!,
+                    onRetry: widget.onRetryDetailLoad,
+                  )
+                else if (widget.isDetailLoading && !hasSpec && !isPreparing)
+                  _buildStatusPill('正在获取剧集与播放链接…')
+                else if (isPrepareFailed)
                   _buildErrorOverlay(
                     intent.error ?? '播放加载失败',
                     onRetry: widget.onRetryPrepare ?? widget.onPlayDefault,
@@ -402,12 +418,28 @@ class _DetailInlinePlayerState extends State<DetailInlinePlayer> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        if (showVideo && widget.showResolution && intent == null &&
+                        if (showVideo &&
+                            intent == null &&
                             _status != PlaybackStatus.error)
                           Positioned(
                             left: 12,
                             top: 54,
-                            child: IgnorePointer(child: VideoResolutionBadge(_dimensions)),
+                            child: IgnorePointer(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  PlayerSpeedBadge(
+                                    engine: widget.engine,
+                                    active: controlsVisible,
+                                  ),
+                                  if (widget.showResolution) ...[
+                                    const SizedBox(height: 6),
+                                    VideoResolutionBadge(_dimensions),
+                                  ],
+                                ],
+                              ),
+                            ),
                           ),
                         Align(
                           alignment: Alignment.topCenter,
@@ -514,6 +546,8 @@ class _DetailInlinePlayerState extends State<DetailInlinePlayer> {
               ),
             ),
           ),
+          const SizedBox(width: 8),
+          widget.speedBadge ?? BufferingSpeedLabel(engine: widget.engine),
         ],
       ),
     ),

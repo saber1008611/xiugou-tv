@@ -59,8 +59,8 @@ Map<String, String> sessionStreamProperties({
         'demuxer-max-bytes': '16777216', // 16 MiB
       }
     : {
-        'cache-on-disk': 'yes',
-        'cache-pause-wait': '${cacheSecs.clamp(1, 3)}',
+        'cache-on-disk': 'no',
+        'cache-pause-wait': '${cacheSecs.clamp(1, 2)}',
         'network-timeout': '60',
         'stream-lavf-o': mpvVodManifestStreamOptions(url),
         // mpv's curl stream ignores stream-lavf-o and probes with a Range.

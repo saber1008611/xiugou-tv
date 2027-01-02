@@ -84,7 +84,8 @@ enum TmdbImageEndpoint {
 
 class TmdbPreferences {
   const TmdbPreferences({
-    this.cinematic = true,
+    this.cinematic = false,
+    this.externalEnrichment = false,
     this.endpoint = defaultEndpoint,
     this.imageEndpoint = defaultImageEndpoint,
     this.imageProbeMinutes = defaultImageProbeMinutes,
@@ -97,12 +98,14 @@ class TmdbPreferences {
   static const imageProbeIntervals = [1, defaultImageProbeMinutes, 10, 30];
 
   final bool cinematic;
+  /// 是否允许在视频起播满 10 秒后请求非核心外围资料（TMDB / 豆瓣详情与热评 / 评分）。默认关闭。
+  final bool externalEnrichment;
   final TmdbEndpoint endpoint;
   final TmdbImageEndpoint imageEndpoint;
   final int imageProbeMinutes;
 
   Duration? get routeProbeInterval =>
-      cinematic ? Duration(minutes: imageProbeMinutes) : null;
+      (cinematic && externalEnrichment) ? Duration(minutes: imageProbeMinutes) : null;
 
   /// 只存个人覆盖值；内置密钥不写入用户数据或备份。
   final String apiKey;
@@ -113,7 +116,16 @@ class TmdbPreferences {
   factory TmdbPreferences.fromJson(Object? value) {
     if (value == null) return const TmdbPreferences();
     if (value is! Map) throw const FormatException('影片详情设置格式无效');
-    final cinematic = value['cinematic'] ?? true;
+    final externalRaw = value['externalEnrichment'];
+    if (externalRaw != null && externalRaw is! bool) {
+      throw const FormatException('影片详情设置格式无效');
+    }
+    final externalEnrichment = externalRaw == true;
+    final cinematicRaw = value['cinematic'];
+    if (cinematicRaw != null && cinematicRaw is! bool) {
+      throw const FormatException('影片详情设置格式无效');
+    }
+    final cinematic = cinematicRaw is bool ? cinematicRaw : externalEnrichment;
     final host = value['endpoint'] ?? defaultEndpoint.name;
     final imageRoute = value['imageEndpoint'] ?? defaultImageEndpoint.name;
     final minutes = value['imageProbeMinutes'];
@@ -124,8 +136,7 @@ class TmdbPreferences {
     final imageEndpoint = TmdbImageEndpoint.values
         .where((e) => e.name == imageRoute)
         .firstOrNull;
-    if (cinematic is! bool ||
-        endpoint == null ||
+    if (endpoint == null ||
         imageEndpoint == null ||
         key is! String ||
         !acceptsKey(key)) {
@@ -133,6 +144,7 @@ class TmdbPreferences {
     }
     return TmdbPreferences(
       cinematic: cinematic,
+      externalEnrichment: externalEnrichment,
       endpoint: endpoint,
       imageEndpoint: imageEndpoint,
       imageProbeMinutes: minutes is int && imageProbeIntervals.contains(minutes)
@@ -144,6 +156,7 @@ class TmdbPreferences {
 
   Map<String, Object> toJson() => {
     'cinematic': cinematic,
+    'externalEnrichment': externalEnrichment,
     'endpoint': endpoint.name,
     'imageEndpoint': imageEndpoint.name,
     'imageProbeMinutes': imageProbeMinutes,
@@ -154,6 +167,7 @@ class TmdbPreferences {
   bool operator ==(Object other) =>
       other is TmdbPreferences &&
       cinematic == other.cinematic &&
+      externalEnrichment == other.externalEnrichment &&
       endpoint == other.endpoint &&
       imageEndpoint == other.imageEndpoint &&
       imageProbeMinutes == other.imageProbeMinutes &&
@@ -161,6 +175,7 @@ class TmdbPreferences {
   @override
   int get hashCode => Object.hash(
     cinematic,
+    externalEnrichment,
     endpoint,
     imageEndpoint,
     imageProbeMinutes,

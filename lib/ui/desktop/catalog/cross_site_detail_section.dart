@@ -37,11 +37,6 @@ class _CrossSiteDetailSectionState extends State<_CrossSiteDetailSection> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && ModalRoute.of(context)?.isActive != false) {
-        unawaited(_search());
-      }
-    });
   }
 
   @override
@@ -169,8 +164,12 @@ class _CrossSiteDetailSectionState extends State<_CrossSiteDetailSection> {
     String? buttonLabel;
     if (_opening case final site?) {
       status = '正在打开 $site 的详情…';
-    } else if (result == null) {
+    } else if (_request != null) {
       status = '正在查找其他站点…';
+    } else if (result == null) {
+      status = '按需检索其他站源同名候选（不抢占当前播放带宽）';
+      buttonLabel = '查找其他站点';
+      action = _search;
     } else if (result.candidates.isNotEmpty) {
       final inline = _inlineCandidates(result).toSet();
       final remaining = result.candidates.where((item) => !inline.contains(item)).toList();

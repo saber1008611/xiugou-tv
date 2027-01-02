@@ -287,12 +287,16 @@ class UpdateController extends StateNotifier<UpdateUiState> {
         received: state.received,
         total: state.total,
         downloadedPath: path,
-        downloadError: '无法启动安装程序，请打开所在文件夹手动运行',
+        downloadError: _launcher.closesAppOnInstall
+            ? '无法启动安装程序，请打开所在文件夹手动运行'
+            : '无法调起系统安装器，请允许「安装未知应用」权限后重试',
       );
       return;
     }
-    await _beforeInstall();
-    await _closeApp();
+    if (_launcher.closesAppOnInstall) {
+      await _beforeInstall();
+      await _closeApp();
+    }
   }
 
   Future<void> skipCurrentVersion() async {

@@ -1,12 +1,12 @@
 class MdblistPreferences {
-  const MdblistPreferences({this.ratingsEnabled = true});
+  const MdblistPreferences({this.ratingsEnabled = false});
 
   final bool ratingsEnabled;
 
   factory MdblistPreferences.fromJson(Object? value) {
     if (value == null) return const MdblistPreferences();
     if (value is! Map) throw const FormatException('MDBList 设置格式无效');
-    final enabled = value['ratingsEnabled'] ?? true;
+    final enabled = value['ratingsEnabled'] ?? false;
     if (enabled is! bool) throw const FormatException('MDBList 设置格式无效');
     return MdblistPreferences(ratingsEnabled: enabled);
   }

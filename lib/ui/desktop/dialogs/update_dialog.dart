@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import '../../theme/xtv_icons.dart';
 import 'package:flutter/material.dart';
 
@@ -182,8 +184,10 @@ class UpdateDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-                '${result.manifest?.tag ?? ''} 只提供了便携版压缩包，无法自动安装。'
-                '请到发布页下载后手动替换。',
+                Platform.isAndroid
+                    ? '${result.manifest?.tag ?? ''} 暂未提供当前架构的 Android APK 安装包，请到发布页查看。'
+                    : '${result.manifest?.tag ?? ''} 只提供了便携版压缩包，无法自动安装。'
+                        '请到发布页下载后手动替换。',
                 style: TextStyle(
                     fontSize: AppType.label, color: palette.textMain)),
             const SizedBox(height: 14),
@@ -333,6 +337,7 @@ class UpdateDialog extends StatelessWidget {
       ]);
     }
     if (state.phase == UpdatePhase.ready) {
+      final android = Platform.isAndroid;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -343,27 +348,42 @@ class UpdateDialog extends StatelessWidget {
                 style:
                     TextStyle(fontSize: AppType.body, color: palette.success)),
           ]),
+          if (state.downloadError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(state.downloadError!,
+                  style:
+                      TextStyle(fontSize: AppType.body, color: palette.danger)),
+            ),
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              CurtainButton(
-                variant: CurtainButtonVariant.text,
-                onPressed: onOpenFolder,
-                label: '打开所在文件夹',
-              ),
-              const SizedBox(width: 8),
+              if (!android) ...[
+                CurtainButton(
+                  variant: CurtainButtonVariant.text,
+                  onPressed: onOpenFolder,
+                  label: '打开所在文件夹',
+                ),
+                const SizedBox(width: 8),
+              ],
               CurtainButton(
                 variant: CurtainButtonVariant.secondary,
                 onPressed: onClose,
                 label: '稍后',
               ),
               const SizedBox(width: 8),
-              CurtainButton(onPressed: onInstall, label: '立即安装并退出'),
+              CurtainButton(
+                onPressed: onInstall,
+                label: android ? '立即安装' : '立即安装并退出',
+              ),
             ],
           ),
           const SizedBox(height: 8),
-          Text('安装程序启动后本应用会退出；安装向导按提示下一步即可。',
+          Text(
+              android
+                  ? '将调起系统安装器覆盖升级，原有站源配置与观看记录均会保留。'
+                  : '安装程序启动后本应用会退出；安装向导按提示下一步即可。',
               style: TextStyle(fontSize: AppType.body, color: palette.textDim)),
         ],
       );
@@ -428,7 +448,10 @@ class UpdateDialog extends StatelessWidget {
   }
 
   Widget _footer(UpdateCheckResult? result, bool busy, AppPalette palette) {
-    if (busy || result?.status != UpdateCheckStatus.available || isPortable) {
+    if (Platform.isAndroid ||
+        busy ||
+        result?.status != UpdateCheckStatus.available ||
+        isPortable) {
       return const SizedBox.shrink();
     }
     return Text('未签名的安装包可能触发 Windows SmartScreen 提示，选择「仍要运行」即可。',

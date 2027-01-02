@@ -611,8 +611,12 @@ class UpdateDownloader {
         if (entity is! Directory || entity.path == keepPath) continue;
         await for (final child in entity.list(followLinks: false)) {
           if (child is! File) continue;
-          final name = p.basename(child.path);
-          if (!name.endsWith('.exe') && !name.endsWith('.part')) continue;
+          final name = p.basename(child.path).toLowerCase();
+          if (!name.endsWith('.exe') &&
+              !name.endsWith('.apk') &&
+              !name.endsWith('.part')) {
+            continue;
+          }
           try {
             final modified = (await child.stat()).modified;
             if (modified.isBefore(cutoff)) await child.delete();

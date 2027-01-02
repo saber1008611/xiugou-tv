@@ -58,26 +58,16 @@ extension _MpvHlsPlayback on MpvPlayerEngine {
       int session, int open) async {
     bool active() => _isCurrentSession(session) && _openEpoch == open &&
         identical(_currentSpec, spec) && _mpvOwnsPlayback && !_externalPlaybackPaused;
-    final plan = await hlsAds.prepareSplice();
     if (!active()) return null;
-    Media original() => _mpvMedia(spec, browserHeaders: playbackSettings.browserHeaders,
-        resumePosition: resume);
-    if (plan == null) return original();
-    HlsPlaybackFile file;
-    try {
-      file = await HlsPlaybackFile.create(plan.playlist);
-    } on FileSystemException {
-      return active() ? original() : null;
-    }
-    if (!active() || playbackSettings.hlsAdMode != HlsAdMode.autoSkip ||
-        !identical(hlsAds.report?.splice, plan)) {
-      await file.close();
-      return active() ? original() : null;
-    }
-    final media = original();
-    _hlsFile = file;
-    hlsAds.useSplice(plan);
-    return Media(file.path, httpHeaders: media.httpHeaders, start: media.start);
+    // Start playback immediately with the original stream URL instead of blocking
+    // first-frame startup on downloading and parsing full HLS manifests.
+    // Run ad analysis in the background so detected ad breaks still auto-skip.
+    unawaited(hlsAds.prepareSplice().catchError((Object _) => null));
+    return _mpvMedia(
+      spec,
+      browserHeaders: playbackSettings.browserHeaders,
+      resumePosition: resume,
+    );
   }
 
   Future<void> _seekAdInterval(Duration target) async {
