@@ -4,6 +4,21 @@
 /// 便于单元测试锁定取值。
 library;
 
+/// VOD HTTP reconnect options for ffmpeg's lavf stream layer.
+const String mpvVodReconnectStreamOptions =
+    'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=3';
+
+/// Shared `demuxer-lavf-o` options enabling HTTP keep-alive and multi-segment
+/// pipelining for non-proxied HLS / HTTP streams alongside media_kit's defaults.
+final String mpvDemuxerLavfOptions = [
+  'seg_max_retry=5',
+  'http_persistent=1',
+  'http_multiple=1',
+  'strict=experimental',
+  'allowed_extensions=ALL',
+  'protocol_whitelist=[${mpvProtocolWhitelist.join(',')}]',
+].join(',');
+
 /// HLS manifests are read sequentially; the demuxer still ranges media segments.
 String mpvVodManifestStreamOptions(String? url) {
   final uri = url == null ? null : Uri.tryParse(url.trim());
@@ -48,23 +63,29 @@ Map<String, String> sessionStreamProperties({
   required bool isLive,
   String? url,
   int cacheSecs = 30,
+  bool includeDemuxerLavf = true,
 }) => isLive
-    ? const {
+    ? {
         'cache-on-disk': 'no',
         'cache-pause-wait': '3',
         'network-timeout': '15',
         'curl-enabled': 'yes',
         'stream-lavf-o':
             'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5',
+        if (includeDemuxerLavf) 'demuxer-lavf-o': mpvDemuxerLavfOptions,
         'demuxer-max-bytes': '16777216', // 16 MiB
       }
     : {
         'cache-on-disk': 'no',
         'cache-pause-wait': '${cacheSecs.clamp(1, 2)}',
         'network-timeout': '60',
-        'stream-lavf-o': mpvVodManifestStreamOptions(url),
+        'stream-lavf-o': mpvVodManifestStreamOptions(url).isEmpty
+            ? mpvVodReconnectStreamOptions
+            : '${mpvVodManifestStreamOptions(url)},$mpvVodReconnectStreamOptions',
         // mpv's curl stream ignores stream-lavf-o and probes with a Range.
         'curl-enabled': mpvVodManifestStreamOptions(url).isEmpty ? 'yes' : 'no',
+        if (includeDemuxerLavf) 'demuxer-lavf-o': mpvDemuxerLavfOptions,
+        'demuxer-readahead-secs': '${cacheSecs.clamp(5, 300)}',
         'demuxer-max-bytes': '67108864', // 64 MiB
       };
 

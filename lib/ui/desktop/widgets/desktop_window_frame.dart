@@ -149,11 +149,16 @@ class DesktopWindowFrame extends StatelessWidget {
             // 沉浸期间**不再**用「顶部热区滑出标题栏」：浮出的标题栏正好压在
             // 播放页顶栏的返回按钮上，用户点不到返回（2026-10-27 实机反馈）。
             // 现在标题栏彻底不渲染，窗口三键与拖动由播放页顶栏接管。
-            final hideTitleBar = onSettingsBack == null && (pip || immersive);
-            final detailBack = hideTitleBar ? null : onDetailBack;
+            final isFullscreenMedia =
+                onSettingsBack == null && (pip || immersive);
+            final isDetailMode = onSettingsBack == null &&
+                !isFullscreenMedia &&
+                onDetailBack != null;
+            final hideTitleBar = isFullscreenMedia || isDetailMode;
+            final detailBack = isFullscreenMedia ? null : onDetailBack;
             final content = SafeArea(
               top: Theme.of(context).platform == TargetPlatform.android &&
-                  !hideTitleBar,
+                  !isFullscreenMedia,
               bottom: false,
               left: false,
               right: false,
@@ -187,27 +192,20 @@ class DesktopWindowFrame extends StatelessWidget {
                         Expanded(
                           child: _BottomDockScope(
                             inset:
-                                !hideTitleBar &&
-                                        detailBack == null &&
-                                        floatingBottomBar != null
+                                !hideTitleBar && floatingBottomBar != null
                                     ? kIosFloatingDockHeight +
                                           MediaQuery.paddingOf(context).bottom
                                     : 0,
                             child: _DetailBackScope(
-                              active: detailBack != null,
-                              originInset:
-                                  detailBack != null && !contentUnderlay
-                                      ? height
-                                      : 0,
+                              active: isDetailMode,
+                              originInset: 0,
                               child: child,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    if (!hideTitleBar &&
-                        detailBack == null &&
-                        floatingBottomBar != null)
+                    if (!hideTitleBar && floatingBottomBar != null)
                       Positioned(
                         left: 0,
                         right: 0,
@@ -253,7 +251,7 @@ class DesktopWindowFrame extends StatelessWidget {
             return Stack(
               fit: StackFit.expand,
               children: [
-                if (hideTitleBar)
+                if (isFullscreenMedia)
                   const ColoredBox(color: Colors.black)
                 else
                   const GlobalAmbientBackdrop(),

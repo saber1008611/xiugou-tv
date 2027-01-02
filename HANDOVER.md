@@ -1,5 +1,12 @@
 # 修狗TV 交接日志
 
+## 修狗TV 1.0.9 · 2027-01-02 · 全 FongMi 源 6 并发 HLS 加速、网速平滑、详情页无顶栏与 144Hz 触控修复
+
+- **全 FongMi 系 HLS 通用加速**：新增纯 Dart 回环多并发预取代理 `LocalHlsPrefetchProxy`（6 并发长连接、8 分片向前预取、主/子清单与密钥/InitMap 自动重写、Range 206、遇 `#EXT-X-BYTERANGE` 自动回落、有界内存淘汰、自动退避重试 3 次），彻底绕开 FFmpeg/libmpv 单线程串行与 TLS EOF（`tls: error:0A000126`）；实测 `GetAV` 同一地址从单连接 `430 KB/s` 跃升至 `2.5–11.59 MB/s`。同步补齐全局 `libmpv` 点播 `stream-lavf-o` 自动重连、`demuxer-lavf-o`（`http_persistent=1,http_multiple=1`）及 `demuxer-readahead-secs`。
+- **实时网速平滑防归零**：新增 `NetworkSpeedSmoother`（起播零延迟、EMA 抑制分片突发尖峰、播放期 HLS 分片间隙 `4s` 稳定保持、缓冲断流快速归零），控件隐藏期间保持后台预热（零 UI 重绘）；优先展示本地预取代理真实聚合下载速率。
+- **详情页无顶栏**：全端进入详情页隐藏 `DesktopTitleBar` 及多余返回按钮，去掉顶部 `56px` 留白，保留海报底图、`Esc` 返回与 Android 状态栏 `SafeArea`，直接由播放器左上角自带返回箭头负责返回。
+- **144 Hz 真机触控修复**：平板实测 `SurfaceFlinger` 为 `0.00%` 丢帧，顿挫根因是输入侧放大 `delta * speedMultiplier` 击穿 `ReaderDragMotion` 的 `18 px` 起步阈值导致空帧误刹车到 `2.5 px`。已改为仅在平滑输出侧缩放倍率并恢复 `_flingFriction = 3.4`，补充 144 Hz 交替空帧回归测试。
+
 ## 修狗TV 1.0.8 · 2027-01-02 · 全端平滑滚动、滑动速度调节与 TVBox 本地包导入
 
 - 从 1.0.7（c55fc31）继续。复用网格布局与分类条，修复斜滑被横向识别器提前接管、边界反向拖动被抵消，补齐 VeneraX 触屏估速策略，分离鼠标提示与长按。顶部背景覆盖状态栏安全区，保持控件位置。复用步骤、旧版复现与长帧数据见 [Android 滑动排查](ANDROID_SCROLL.md)。

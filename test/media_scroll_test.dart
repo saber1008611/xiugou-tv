@@ -391,6 +391,51 @@ void main() {
     expect(fast.fling, greaterThan(mid.fling * 1.4));
   });
 
+  testWidgets('144 Hz alternating gap-frame drag stays smooth at 1.5x and 2.5x', (
+    tester,
+  ) async {
+    for (final mult in [1.5, 2.5]) {
+      MediaScrollConfig.speedMultiplier = mult;
+      final controller = MediaScrollController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ListView.builder(
+            key: ValueKey('gap-$mult'),
+            controller: controller,
+            itemExtent: 60,
+            itemCount: 800,
+            itemBuilder: (_, i) => Text('row $i'),
+          ),
+        ),
+      );
+      const dt = Duration(microseconds: 6944);
+      final finger = await tester.startGesture(const Offset(300, 540));
+      final steps = <double>[];
+      var lastOffset = controller.offset;
+      // 14 px startup batch alternating with empty ticks: at 1.5x/2.5x,
+      // pre-scaling input would exceed ReaderDragMotion's 18 px threshold and
+      // clamp gap frames down to 2.5 px.
+      for (var i = 0; i < 20; i++) {
+        if (i.isEven) {
+          await finger.moveBy(const Offset(0, -14));
+        }
+        await tester.pump(dt);
+        steps.add(controller.offset - lastOffset);
+        lastOffset = controller.offset;
+      }
+      await finger.up();
+      await tester.pumpAndSettle();
+      // Once settled (after frame 6), no gap frame should brake to <= 3 px.
+      final steady = steps.sublist(6);
+      expect(
+        steady.every((step) => step > 3.0),
+        isTrue,
+        reason: 'multiplier $mult produced stalled gap frame: $steady',
+      );
+    }
+  });
+
   testWidgets(
     'desktop mediaScrollController scales wheel and drag offsets',
     (tester) async {

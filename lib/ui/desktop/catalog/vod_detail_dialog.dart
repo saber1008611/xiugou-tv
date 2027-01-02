@@ -943,7 +943,11 @@ Object _cinematicIdentity(VodItem item) =>
     item.id.trim().isNotEmpty ? (item.siteKey, item.id) : _detailIdentity(item);
 
 double _detailChromeHeight(BuildContext context) =>
-    context.isGlass ? desktopTitleBarHeightOf(context) : kDesktopTitleBarHeight;
+    DesktopWindowFrame.hasDetailBackButton(context)
+        ? 0
+        : (context.isGlass
+            ? desktopTitleBarHeightOf(context)
+            : kDesktopTitleBarHeight);
 
 ButtonStyle detailOverlayButtonStyle(
   BuildContext context, {

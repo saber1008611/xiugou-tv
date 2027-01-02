@@ -95,5 +95,63 @@ void main() {
       expect(formatNetworkSpeed(512 * 1024), '512 KB/s');
       expect(formatNetworkSpeed(2.5 * 1024 * 1024), '2.5 MB/s');
     });
+
+    test('NetworkSpeedSmoother smooths bursts, holds HLS gaps, and drops when buffering stalls', () {
+      final smoother = NetworkSpeedSmoother();
+      final t0 = DateTime(2027, 1, 2, 12, 0, 0);
+
+      // First positive sample shows immediately without zero-lag.
+      expect(smoother.addSample(2000 * 1024, isPlaying: true, now: t0), 2000 * 1024);
+      // EMA dampens sudden burst spikes.
+      final spiked = smoother.addSample(
+        5000 * 1024,
+        isPlaying: true,
+        now: t0.add(const Duration(milliseconds: 500)),
+      );
+      expect(spiked, closeTo(3200 * 1024, 1));
+
+      // Playing through an HLS segment gap holds steady inside 4 seconds.
+      final held = smoother.addSample(
+        0,
+        isPlaying: true,
+        now: t0.add(const Duration(seconds: 3)),
+      );
+      expect(held, closeTo(spiked, 1));
+
+      // Extended silence while playing decays gently and eventually zeroes.
+      final decayed = smoother.addSample(
+        0,
+        isPlaying: true,
+        now: t0.add(const Duration(seconds: 6)),
+      );
+      expect(decayed, lessThan(held));
+      expect(decayed, greaterThan(0));
+      expect(
+        smoother.addSample(
+          0,
+          isPlaying: true,
+          now: t0.add(const Duration(seconds: 14)),
+        ),
+        0,
+      );
+
+      // Buffering stall tolerates one jitter tick then zeroes quickly.
+      final t1 = t0.add(const Duration(seconds: 20));
+      smoother.addSample(1000 * 1024, isPlaying: false, now: t1);
+      expect(
+        smoother.addSample(0, isPlaying: false, now: t1.add(const Duration(milliseconds: 800))),
+        closeTo(1000 * 1024, 1),
+      );
+      final bufDecay = smoother.addSample(
+        0,
+        isPlaying: false,
+        now: t1.add(const Duration(milliseconds: 1600)),
+      );
+      expect(bufDecay, closeTo(400 * 1024, 1));
+      expect(
+        smoother.addSample(0, isPlaying: false, now: t1.add(const Duration(milliseconds: 2400))),
+        0,
+      );
+    });
   });
 }

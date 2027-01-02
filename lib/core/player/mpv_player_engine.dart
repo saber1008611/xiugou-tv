@@ -17,6 +17,7 @@ import 'hls_ad_analysis.dart';
 import 'hls_playback_file.dart';
 import 'hls_playlist_probe.dart' show isHlsProbeCandidate;
 import 'live_stream_tuning.dart';
+import 'local_hls_prefetch_proxy.dart';
 import 'local_subtitle_files.dart';
 import 'mpv_native_observation.dart';
 import 'mpv_pause_cache.dart';
@@ -135,7 +136,22 @@ class MpvPlayerEngine
   bool suppressAutoNextEpisode = false;
   Media? _timelineMedia;
   HlsPlaybackFile? _hlsFile;
+  LocalHlsPrefetchProxy? _hlsProxy;
+  String? _hlsProxySessionId;
   HlsAdAnalyzer _adAnalyzer = const HlsAdAnalyzer();
+
+  /// Real aggregated upstream throughput (B/s) when the current VOD HLS session
+  /// is routed through [LocalHlsPrefetchProxy], or `null` otherwise.
+  double? get activeProxyBytesPerSecond =>
+      (_hlsProxy != null && _hlsProxySessionId != null)
+          ? _hlsProxy!.currentBytesPerSecond
+          : null;
+
+  void _closeHlsProxySession() {
+    final id = _hlsProxySessionId;
+    _hlsProxySessionId = null;
+    if (id != null) _hlsProxy?.closeSession(id);
+  }
   bool _hlsRefreshPending = false;
   bool _hasVideoController = false;
   final _videoRevision = ValueNotifier<int>(0);
@@ -1385,8 +1401,10 @@ class MpvPlayerEngine
     final platform = _player.platform;
     if (platform is! NativePlayer) return;
     final properties = sessionStreamProperties(
-      isLive: spec.isLive, url: _hlsFile?.path ?? spec.url,
+      isLive: spec.isLive,
+      url: _hlsFile?.path ?? spec.url,
       cacheSecs: playbackSettings.cacheSecs,
+      includeDemuxerLavf: _dashInput == null,
     );
     _cacheBudget = int.parse(properties['demuxer-max-bytes']!);
     final writes = <Future<void>>[];
@@ -1411,6 +1429,7 @@ class MpvPlayerEngine
     _timelineMedia = null;
     _hlsRefreshPending = false;
     _retirePlaylist();
+    _closeHlsProxySession();
     hlsAds.useSplice(null);
     _clearCacheEvidence();
     _proxyTlsFailure = false;
@@ -1883,6 +1902,7 @@ class MpvPlayerEngine
       }
     }
     hlsAds.open(null, playbackSettings);
+    _closeHlsProxySession();
     _pauseIntent = false;
     _externalPlaybackPaused = false;
     _openingMedia = false;
@@ -2873,6 +2893,10 @@ class MpvPlayerEngine
     _clearPausedResume();
     cancelNextEpisodePreload();
     _disposed = true;
+    _closeHlsProxySession();
+    final hlsProxy = _hlsProxy;
+    _hlsProxy = null;
+    if (hlsProxy != null) unawaited(hlsProxy.dispose());
     hlsAds.dispose();
     for (final observer in _osdObservers.toList()) {
       observer.close();

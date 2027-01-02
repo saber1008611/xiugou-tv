@@ -63,6 +63,36 @@ extension _MpvHlsPlayback on MpvPlayerEngine {
     // first-frame startup on downloading and parsing full HLS manifests.
     // Run ad analysis in the background so detected ad breaks still auto-skip.
     unawaited(hlsAds.prepareSplice().catchError((Object _) => null));
+
+    // Route remote VOD HLS streams through the multi-connection loopback prefetch
+    // proxy so all FongMi sources benefit from concurrent segment downloading.
+    if (!spec.isLive &&
+        _hlsFile == null &&
+        _player.platform is NativePlayer &&
+        LocalHlsPrefetchProxy.isCandidate(spec.url)) {
+      try {
+        final proxy = _hlsProxy ??= LocalHlsPrefetchProxy();
+        final headers = withBrowserHeaderFallbacks(
+          spec.headers,
+          spec.url,
+          enabled: playbackSettings.browserHeaders,
+        );
+        final reg = await proxy.register(spec.url, headers: headers);
+        if (!active()) {
+          proxy.closeSession(reg.sessionId);
+          return null;
+        }
+        _hlsProxySessionId = reg.sessionId;
+        final start = resume ?? spec.startPosition;
+        return Media(
+          reg.localUri.toString(),
+          start: start == null || start.inMilliseconds == 0 ? null : start,
+        );
+      } catch (error) {
+        _recentLogs.add('[hls-prefetch] fallback direct: $error');
+      }
+    }
+
     return _mpvMedia(
       spec,
       browserHeaders: playbackSettings.browserHeaders,

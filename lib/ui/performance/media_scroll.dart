@@ -173,7 +173,9 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
       super.applyUserOffset(delta);
       return;
     }
-    _motion.add(delta * MediaScrollConfig.speedMultiplier);
+    // Feed unscaled touch pixels into ReaderDragMotion so its 144 Hz cadence
+    // and gap-allowance thresholds stay identical to the 1:1 baseline.
+    _motion.add(delta);
     _pump();
   }
 
@@ -216,8 +218,9 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
         : _motion.advance(_hz, elapsedFrames: frames);
     final before = pixels;
     if (step != 0) {
-      // Keep the subpixel remainder from rounding an incremental position.
-      final requested = step + _roundingError;
+      // Scale only after smoothing so speed multipliers never break drag thresholds.
+      final requested =
+          step * MediaScrollConfig.speedMultiplier + _roundingError;
       super.applyUserOffset(requested);
       // Only pixel alignment is recoverable. Never carry rejected distance.
       _roundingError = atEdge || outOfRange ? 0 : requested - (before - pixels);
@@ -306,8 +309,7 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
   double _flingPeriod = 0;
   bool _isWheelFling = false;
   static const double _wheelFriction = 7.5;
-  double get _flingFriction =>
-      3.4 / (0.85 + 0.15 * MediaScrollConfig.speedMultiplier);
+  static const double _flingFriction = 3.4;
   double get _activeFriction =>
       _isWheelFling ? _wheelFriction : _flingFriction;
 
@@ -350,10 +352,11 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
     // The last pointer batch can be a fraction of a frame. Treating it as
     // one whole frame used to brake the strip for 2-3 frames after lift-off.
     _releaseLead = 0;
+    final remaining = _motion.remaining * MediaScrollConfig.speedMultiplier;
     if (!isWheel &&
         velocity.abs() >= _cutoff &&
-        _motion.remaining * velocity <= 0) {
-      _releaseLead = -_motion.remaining / velocity;
+        remaining * velocity <= 0) {
+      _releaseLead = -remaining / velocity;
       // At a lower presentation cadence a steady drag can cover more
       // distance per frame than velocity / refreshRate. Starting at the
       // nominal period would brake for one frame at lift. Seed the existing
@@ -408,7 +411,9 @@ class _MediaPosition extends ScrollPositionWithSingleContext {
     // Only pointer input is batched. The analytic fling already has a
     // continuous velocity. Integrate a partial tick across the hand-off.
     final drainDrag = _motion.pending;
-    var step = drainDrag ? _motion.advance(_hz) : 0.0;
+    var step = drainDrag
+        ? _motion.advance(_hz) * MediaScrollConfig.speedMultiplier
+        : 0.0;
     if (!drainDrag && speed != 0) {
       final lead = math.min(dt, _releaseLead);
       _releaseLead -= lead;
